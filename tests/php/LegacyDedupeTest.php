@@ -82,7 +82,7 @@ test('dedupe: fusiona la mejor marca con su fecha, mueve comentarios y corrige e
     Progress::upsert($user->id, $d2->id, 25, 390);                  // menos puntos pero más porcentaje
     Progress::upsert($friend->id, $d2->id, 50, 999);                 // otro jugador en un duplicado
     Ranking::recompute($user->id);
-    assertSame(3, Ranking::findByUser($user->id)->levelsPlayed, 'antes: cada duplicado contaba como un nivel');
+    assertSame(0, Ranking::findByUser($user->id)->levelsPlayed, 'son privados: no cuentan en el global');
 
     $pdo->prepare('INSERT INTO comments (user_id, level_id, body) VALUES (?, ?, ?)')->execute([$friend->id, $d1->id, 'bien']);
 
@@ -99,7 +99,9 @@ test('dedupe: fusiona la mejor marca con su fecha, mueve comentarios y corrige e
     assertSame('2026-07-08 04:03:06', $mine->bestRunAt, 'con la fecha en que se logró esa marca');
     assertSame(999, Progress::findByUserAndLevel($friend->id, $keeper->id)->points, 'la marca de otro jugador también pasa');
 
-    assertSame(1, Ranking::findByUser($user->id)->levelsPlayed, 'después: un nivel');
+    assertTrue(in_array($user->id, $report['users_recomputed'], true), 'se recalcula el ranking de quien tenía marcas');
+    makePublic(Level::findById($keeper->id), "levels/{$keeper->id}.mp3");
+    assertSame(1, Ranking::findByUser($user->id)->levelsPlayed, 'publicado: un nivel, no tres');
     assertSame(3223, Ranking::findByUser($user->id)->totalPoints);
 
     $stmt = $pdo->prepare('SELECT level_id FROM comments WHERE user_id = ?');

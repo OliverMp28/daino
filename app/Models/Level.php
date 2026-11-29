@@ -224,6 +224,7 @@ final class Level
             'id'       => $this->id,
         ]);
         $this->reload();
+        Ranking::recomputeForLevel($this->id);
     }
 
     /** Aprobado por quien modera: público (si esperaba) y revisado. */
@@ -235,6 +236,7 @@ final class Level
              WHERE id = :id AND file_path IS NOT NULL',
         )->execute(['id' => $this->id]);
         $this->reload();
+        Ranking::recomputeForLevel($this->id);
     }
 
     private function reload(): void
@@ -690,6 +692,7 @@ final class Level
              WHERE id = :id",
         )->execute(['id' => $this->id]);
         $this->reload();
+        Ranking::recomputeForLevel($this->id);
     }
 
     public function delete(): void

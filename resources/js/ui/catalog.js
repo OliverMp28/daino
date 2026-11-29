@@ -1032,7 +1032,7 @@ function withdrawTexts(state) {
     if (state === PUBLISH_STATE.PUBLIC) {
         return {
             confirm: 'Sí, retirar',
-            explain: 'Sale del catálogo: su audio se borra del servidor y su ranking deja de verse. Si la vuelves a publicar, el ranking empieza de cero. Pulsa otra vez para confirmar.',
+            explain: 'Sale del catálogo: su audio se borra del servidor y su ranking deja de verse y sus puntos dejan de contar en el global. Si la vuelves a publicar, el ranking empieza de cero. Pulsa otra vez para confirmar.',
             done: 'Retirado del catálogo. Sigue en «Míos», solo para ti.',
         };
     }

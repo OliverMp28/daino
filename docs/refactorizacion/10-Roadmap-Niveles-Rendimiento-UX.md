@@ -2081,6 +2081,7 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 - Qué se puede publicar lo dice `PublishPolicy` al subir, al reintentar y al confirmar: autor bloqueado, audio bloqueado y cupos (`PUBLISH_MAX_PER_USER`, `PUBLISH_MAX_ANALYZING`).
 - Quien modera ve y juega lo que espera revisión, nunca los privados de otros. El nombre no se cambia con el nivel publicado o esperando. Publicado no se borra: se retira primero.
 - Una marca solo se guarda en un nivel que quien juega puede ver.
+- El ranking global cuenta solo niveles publicados (oficiales o no): sus marcas entran al publicarse o aprobarse y salen al retirarse, sin borrarse (`Ranking::recomputeForLevel`, desde `Level`). Migración 017.
 
 **Analizador.** El proceso hijo se cierra tras `ANALYZER_CHILD_IDLE_SECONDS` (60) sin trabajos. Medido con la imagen de producción (0,5 CPU, 1 hilo, 1200 MB, canción de 2:44): con el hijo vivo, 688 MB de memoria propia (`anon`; 772 MiB en `docker stats`); cerrado, 17 MB (120-180 MiB en `docker stats`: lo demás es caché de disco que el sistema recupera). Volver a cargarlo: 238 s la canción frente a 152 s con el hijo vivo, en un portátil lento (+86 s); la primera tras desplegar, 284 s (compila numba).
 

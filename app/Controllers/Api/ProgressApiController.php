@@ -15,7 +15,7 @@ use App\Services\Moderators;
 /**
  * ProgressApiController — POST /api/progress.
  *
- * Único endpoint que dispara `Ranking::recompute` (sync, mismo request).
+ * Recalcula el ranking de quien juega (`Ranking::recompute`, mismo request).
  * `Progress::upsert` no degrada (GREATEST en SQL); el ranking se recalcula
  * desde la fuente de verdad (`progress`) tras cada upsert.
  *

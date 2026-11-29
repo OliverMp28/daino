@@ -40,7 +40,7 @@ final class Ranking
     public static function topN(int $n = 10, int $offset = 0): array
     {
         $stmt = Database::getInstance()->prepare(
-            'SELECT * FROM rankings ORDER BY total_points DESC, levels_played DESC LIMIT :n OFFSET :off',
+            'SELECT * FROM rankings WHERE levels_played > 0 ORDER BY total_points DESC, levels_played DESC LIMIT :n OFFSET :off',
         );
         $stmt->bindValue(':n', $n, \PDO::PARAM_INT);
         $stmt->bindValue(':off', $offset, \PDO::PARAM_INT);
@@ -50,23 +50,25 @@ final class Ranking
 
     public static function countAll(): int
     {
-        $stmt = Database::getInstance()->query('SELECT COUNT(*) AS c FROM rankings');
+        $stmt = Database::getInstance()->query('SELECT COUNT(*) AS c FROM rankings WHERE levels_played > 0');
         $row = $stmt->fetch();
         return $row === false ? 0 : (int) $row['c'];
     }
 
     /**
-     * Recalcula el agregado desde `progress` y hace upsert.
+     * Recalcula el agregado desde `progress` y hace upsert. Solo cuentan los niveles
+     * publicados (oficiales o no): uno privado solo lo puede jugar su autor.
      */
     public static function recompute(int $userId): self
     {
         $pdo = Database::getInstance();
         $stmt = $pdo->prepare(
             'SELECT
-                COALESCE(SUM(points), 0)              AS total_points,
-                COALESCE(ROUND(AVG(percentage)), 0)   AS avg_percentage,
-                COUNT(*)                              AS levels_played
-             FROM progress WHERE user_id = :user_id',
+                COALESCE(SUM(p.points), 0)              AS total_points,
+                COALESCE(ROUND(AVG(p.percentage)), 0)   AS avg_percentage,
+                COUNT(*)                                AS levels_played
+             FROM progress AS p JOIN levels AS l ON l.id = p.level_id
+             WHERE p.user_id = :user_id AND l.is_public = TRUE',
         );
         $stmt->execute(['user_id' => $userId]);
         $agg = $stmt->fetch();
@@ -94,6 +96,21 @@ final class Ranking
             throw new RuntimeException("Ranking::recompute no pudo recuperar la fila tras upsert (user_id={$userId}).");
         }
         return $row;
+    }
+
+    /**
+     * Recalcula a quienes tienen marca en un nivel: al entrar en el catálogo o salir
+     * de él, sus puntos empiezan o dejan de contar. Las marcas no se tocan.
+     */
+    public static function recomputeForLevel(int $levelId): void
+    {
+        $stmt = Database::getInstance()->prepare(
+            'SELECT user_id FROM progress WHERE level_id = :level_id ORDER BY user_id',
+        );
+        $stmt->execute(['level_id' => $levelId]);
+        foreach ($stmt->fetchAll(\PDO::FETCH_COLUMN) as $userId) {
+            self::recompute((int) $userId);
+        }
     }
 
     /**

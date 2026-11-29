@@ -510,6 +510,49 @@ test('solo se guardan marcas de un nivel que quien juega puede ver', function ()
     assertSame(404, $post(makeUser()), 'retirado');
 });
 
+test('el ranking global cuenta solo lo publicado: entra al publicar o aprobar y sale al retirar', function (): void {
+    $author = makeUser();
+    $player = makeUser();
+    $total = static fn (User $u): array => [Ranking::findByUser($u->id)->totalPoints, Ranking::findByUser($u->id)->levelsPlayed];
+    $listed = static fn (User $u): bool => in_array($u->id, array_map(static fn (Ranking $r): int => $r->userId, Ranking::topN(50)), true);
+    $post = static function (User $who, Level $level, int $points): void {
+        AuthContext::set($who);
+        $status = (new ProgressApiController())->store(Request::make('POST', '/', ['level_id' => $level->id, 'percentage' => 50, 'points' => $points]))->status();
+        assertSame(200, $status);
+    };
+
+    $level = draftLevel($author, 'justo');
+    $post($author, $level, 90_000_000);
+    assertSame([0, 0], $total($author), 'su nivel privado no suma');
+    assertSame(false, $listed($author), 'ni sale en la lista con cero');
+
+    makePublic($level, "levels/{$level->id}.mp3");
+    assertSame([90_000_000, 1], $total($author), 'publicado, sí');
+    assertSame(true, $listed($author));
+    $post($player, $level, 700);
+
+    $other = publicLevel($author, 'justo-2', 'Otra canción');
+    $post($player, $other, 30);
+    assertSame([730, 2], $total($player));
+
+    PublishService::unpublish(Level::findById($level->id));
+    assertSame([30, 1], $total($player), 'retirado por su autor deja de contar, y solo ese');
+    assertSame([0, 0], $total($author));
+    assertSame(700, Progress::findByUserAndLevel($player->id, $level->id)->points, 'la marca se guarda');
+
+    asModerator(function (User $moderator) use ($other, $player, $total): void {
+        ModerationService::remove(Level::findById($other->id), 'other', $moderator);
+        assertSame([0, 0], $total($player), 'retirado por moderación, tampoco');
+    });
+
+    $waiting = confirmableLevel($author, 'justo-3', 'Tercera canción');
+    $post($author, $waiting, 500);
+    $waiting->goPublic(awaitReview: true, reviewed: false);
+    assertSame([0, 0], $total($author), 'esperando revisión aún no');
+    $waiting->approve();
+    assertSame([500, 1], $total($author), 'aprobado, sí');
+});
+
 test('HEAD responde como su GET', function (): void {
     $router = new Router();
     $router->get('/hola', static fn (): Response => Response::json(['ok' => true]));
