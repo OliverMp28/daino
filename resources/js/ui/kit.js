@@ -54,6 +54,44 @@ export function button(label, className = 'daino-btn', opts = {}) {
     return b;
 }
 
+/** Cuánto espera armado un botón de dos pulsaciones a la segunda. */
+export const CONFIRM_MS = 6000;
+
+/**
+ * Botón que se confirma con una segunda pulsación. No con `window.confirm()`: dentro
+ * del portal de Vout el navegador no deja abrir diálogos del sistema (el iframe va
+ * sin `allow-modals`) y el botón no haría nada.
+ *
+ * @param {{ label: string, confirm: string, className?: string, onConfirm: () => void,
+ *           onArm?: () => void, onDisarm?: () => void }} cfg
+ *        `confirm`: lo que dice ya armado. `onArm`: para explicar qué va a pasar.
+ */
+export function confirmButton({ label, confirm, className = 'daino-btn daino-btn--danger', onConfirm, onArm, onDisarm }) {
+    const b = button(label, className);
+    let timer = null;
+    const disarm = () => {
+        clearTimeout(timer);
+        timer = null;
+        delete b.dataset.armed;
+        setLabel(b, label);
+    };
+    b.addEventListener('click', () => {
+        if (timer === null) {
+            b.dataset.armed = 'true';
+            setLabel(b, confirm);
+            onArm?.();
+            timer = setTimeout(() => {
+                disarm();
+                onDisarm?.();
+            }, CONFIRM_MS);
+            return;
+        }
+        disarm();
+        onConfirm();
+    });
+    return b;
+}
+
 /** Enlace con aspecto de botón (navega: iniciar sesión). */
 export function linkButton(label, href, className = 'daino-btn') {
     const a = document.createElement('a');

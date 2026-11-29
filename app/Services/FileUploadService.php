@@ -200,6 +200,24 @@ final class FileUploadService
     }
 
     /**
+     * Lo que ocupan los audios de los jugadores y lo que queda en el disco.
+     *
+     * @return array{files: int, bytes: int, free_bytes: ?int}
+     */
+    public static function uploadsUsage(): array
+    {
+        $dir = self::storageBase();
+        $files = 0;
+        $bytes = 0;
+        foreach (glob($dir . '/*.mp3') ?: [] as $path) {
+            $files++;
+            $bytes += (int) @filesize($path);
+        }
+        $free = is_dir($dir) ? @disk_free_space($dir) : false;
+        return ['files' => $files, 'bytes' => $bytes, 'free_bytes' => $free === false ? null : (int) $free];
+    }
+
+    /**
      * SHA-256 del contenido de un upload ya validado. Identifica el audio por
      * sus bytes: es lo que se compara con el hash con el que se generó el chart.
      *

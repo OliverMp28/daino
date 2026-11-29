@@ -48,7 +48,7 @@ test('dedupe: agrupa por usuario, título limpio, duración y BPM; se queda la p
     $other = makeUser('otro');
     $a = legacyLevel($user, 'Sugar Red.mp3.mp3');
     $public = legacyLevel($user, 'Sugar Red.mp3');
-    $public->setPublic(true, 'levels/x.mp3');
+    makePublic($public, 'levels/x.mp3');
     $c = legacyLevel($user, 'sugar red.mp3.mp3');                 // mayúsculas distintas: mismo nivel
     legacyLevel($user, 'Sugar Red.mp3', ['duration_sec' => 41]);    // otra duración: no es el mismo
     legacyLevel($other, 'Sugar Red.mp3.mp3');                       // otro usuario: no se fusiona

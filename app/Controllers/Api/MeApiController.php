@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\AuthContext;
 use App\Core\Request;
 use App\Core\Response;
+use App\Services\Moderators;
 
 /**
  * GET /api/me — identidad del portador del Bearer (Ola 2, defecto D12).
@@ -20,6 +21,6 @@ final class MeApiController
 {
     public function show(Request $req): Response
     {
-        return Response::json(['user' => AuthContext::user()->publicProfile()]);
+        return Response::json(['user' => Moderators::ownProfile(AuthContext::user())]);
     }
 }

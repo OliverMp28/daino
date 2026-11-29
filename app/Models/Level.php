@@ -10,7 +10,7 @@ use RuntimeException;
  * Level — nivel generado a partir de un MP3.
  *
  * Local-First por defecto: `filePath` es null y `isPublic = false`. Solo cuando
- * el usuario publica (`setPublic(true, $path)`) se sube el MP3. El CHECK del
+ * el usuario publica (PublishService) se sube el MP3. El CHECK del
  * schema garantiza la coherencia.
  *
  * Ola 3: un nivel guarda también su chart y la identidad de su audio
@@ -33,7 +33,7 @@ final class Level
      * `analysis_json` aquí: de las variantes solo interesa si existen.
      */
     private const LIST_COLUMNS = 'id, user_id, title, artist, duration_sec, duration_ms, bpm, bpm_exact, game_speed,
-        difficulty, difficulty_requested, scene, scene_auto, fx_auto, file_path, audio_sha256, generator_seed, is_public, pending_public, chart_status, chart_version,
+        difficulty, difficulty_requested, scene, scene_auto, fx_auto, file_path, audio_sha256, generator_seed, is_public, pending_public, review_pending, published_at, reviewed_at, chart_status, chart_version,
         chart_hash, difficulty_ceiling, (chart_variants_json IS NOT NULL) AS has_variants, is_official, official_slug, created_at, updated_at';
 
     /** Pestañas públicas del catálogo. */
@@ -59,6 +59,22 @@ final class Level
             'is_public = TRUE',
             'is_official DESC, IF(is_official, difficulty, 0) ASC, IF(is_official, title, \'\') ASC, created_at DESC, id DESC',
         ],
+    ];
+
+    /**
+     * Listas de quien modera (T07): solo niveles de jugadores que han pasado por
+     * publicar. Los privados de los demás no salen en ninguna.
+     */
+    public const MODERATION_NEW    = 'new';
+    public const MODERATION_PUBLIC = 'public';
+
+    private const MODERATION_SQL = [
+        // Lo que espera aprobación, primero: hay alguien esperando.
+        self::MODERATION_NEW    => [
+            'l.is_official = FALSE AND (l.review_pending = TRUE OR (l.is_public = TRUE AND l.reviewed_at IS NULL))',
+            'l.review_pending DESC, COALESCE(l.published_at, l.updated_at) DESC, l.id DESC',
+        ],
+        self::MODERATION_PUBLIC => ['l.is_official = FALSE AND l.is_public = TRUE', 'l.published_at DESC, l.id DESC'],
     ];
 
     public function __construct(
@@ -92,6 +108,11 @@ final class Level
         public string $generatorSeed,
         public bool $isPublic,
         public bool $pendingPublic,
+        /** T07: su autor confirmó la publicación y espera que se apruebe. */
+        public bool $reviewPending,
+        public ?string $publishedAt,
+        /** Cuándo lo miró quien modera (null en un nivel público: sin revisar). */
+        public ?string $reviewedAt,
         public string $chartStatus,
         public ?int $chartVersion,
         public ?string $chartHash,
@@ -111,12 +132,23 @@ final class Level
     }
 
     /**
+     * Quién puede verlo y jugarlo: público, cualquiera; si no, su autor; y lo que
+     * espera revisión, también quien modera. Los privados de otros, nadie más.
+     */
+    public function visibleTo(?User $viewer, bool $moderator): bool
+    {
+        return $this->isPublic
+            || ($viewer !== null && $viewer->id === $this->userId)
+            || ($moderator && $this->reviewPending);
+    }
+
+    /**
      * Analizado por el servidor y pendiente de que su autor elija la dificultad
      * y confirme la publicación.
      */
     public function publishReady(): bool
     {
-        return $this->hasVariants && !$this->isPublic && !$this->pendingPublic;
+        return $this->hasVariants && !$this->isPublic && !$this->pendingPublic && !$this->reviewPending;
     }
 
     /**
@@ -171,17 +203,120 @@ final class Level
     }
 
     /**
-     * Confirma la publicación de un nivel listo: público con el chart elegido y
-     * sin variantes (un nivel publicado tiene una sola dificultad; la BD lo exige).
+     * Publica el nivel con el chart que tiene, o lo deja esperando a que se
+     * apruebe. Sin variantes: la dificultad queda fijada (un nivel publicado tiene
+     * una sola; la BD lo exige).
+     *
+     * @param bool $reviewed  Ya está visto por quien modera (lo publica él mismo).
      */
-    public function confirmPublic(): void
+    public function goPublic(bool $awaitReview, bool $reviewed): void
     {
         Database::getInstance()->prepare(
-            'UPDATE levels SET is_public = TRUE, pending_public = FALSE, chart_variants_json = NULL WHERE id = :id AND file_path IS NOT NULL',
+            'UPDATE levels
+             SET is_public = :public, review_pending = :review, pending_public = FALSE, chart_variants_json = NULL,
+                 published_at = IF(:public2, NOW(), NULL), reviewed_at = IF(:reviewed, NOW(), NULL)
+             WHERE id = :id AND file_path IS NOT NULL',
+        )->execute([
+            'public'   => $awaitReview ? 0 : 1,
+            'public2'  => $awaitReview ? 0 : 1,
+            'review'   => $awaitReview ? 1 : 0,
+            'reviewed' => !$awaitReview && $reviewed ? 1 : 0,
+            'id'       => $this->id,
+        ]);
+        $this->reload();
+    }
+
+    /** Aprobado por quien modera: público (si esperaba) y revisado. */
+    public function approve(): void
+    {
+        Database::getInstance()->prepare(
+            'UPDATE levels
+             SET is_public = TRUE, published_at = IF(review_pending, NOW(), published_at), review_pending = FALSE, reviewed_at = NOW()
+             WHERE id = :id AND file_path IS NOT NULL',
         )->execute(['id' => $this->id]);
-        $this->isPublic = true;
-        $this->pendingPublic = false;
-        $this->hasVariants = false;
+        $this->reload();
+    }
+
+    private function reload(): void
+    {
+        $fresh = self::findById($this->id) ?? throw new RuntimeException("El nivel {$this->id} ya no existe.");
+        foreach (['filePath', 'isPublic', 'pendingPublic', 'reviewPending', 'publishedAt', 'reviewedAt', 'hasVariants', 'updatedAt'] as $field) {
+            $this->{$field} = $fresh->{$field};
+        }
+    }
+
+    /** El nivel, bloqueado hasta el final de la transacción. null si no existe. */
+    public static function lock(int $id): ?self
+    {
+        Database::getInstance()->prepare('SELECT id FROM levels WHERE id = :id FOR UPDATE')->execute(['id' => $id]);
+        return self::findById($id);
+    }
+
+    /**
+     * Niveles de jugadores con ese audio en el servidor (publicados o en camino).
+     *
+     * @return list<self>
+     */
+    public static function findSubmittedByAudio(string $audioSha256): array
+    {
+        return self::findSubmitted('audio_sha256 = :v', $audioSha256);
+    }
+
+    /** @return list<self> */
+    public static function findSubmittedByUser(int $userId): array
+    {
+        return self::findSubmitted('user_id = :v', $userId);
+    }
+
+    /** @return list<self> */
+    private static function findSubmitted(string $condition, int|string $value): array
+    {
+        $stmt = Database::getInstance()->prepare(
+            'SELECT ' . self::LIST_COLUMNS . " FROM levels WHERE is_official = FALSE AND file_path IS NOT NULL AND {$condition} FOR UPDATE",
+        );
+        $stmt->execute(['v' => $value]);
+        return array_map(self::fromRow(...), $stmt->fetchAll());
+    }
+
+    /**
+     * @param string $filter  Una de las constantes MODERATION_*.
+     * @return list<self>
+     */
+    public static function findForModeration(string $filter, string $search, int $limit, int $offset): array
+    {
+        [$where, $order] = self::MODERATION_SQL[$filter];
+        [$searchSql, $params] = self::moderationSearch($search);
+        $columns = implode(', ', array_map(
+            static fn (string $c): string => str_starts_with($c, '(') ? str_replace('chart_variants_json', 'l.chart_variants_json', $c) : 'l.' . $c,
+            array_map('trim', explode(',', self::LIST_COLUMNS)),
+        ));
+        $stmt = Database::getInstance()->prepare(
+            "SELECT {$columns} FROM levels l LEFT JOIN users u ON u.id = l.user_id
+             WHERE {$where} {$searchSql} ORDER BY {$order} LIMIT {$limit} OFFSET {$offset}",
+        );
+        $stmt->execute($params);
+        return array_map(self::fromRow(...), $stmt->fetchAll());
+    }
+
+    public static function countForModeration(string $filter, string $search = ''): int
+    {
+        [$where] = self::MODERATION_SQL[$filter];
+        [$searchSql, $params] = self::moderationSearch($search);
+        $stmt = Database::getInstance()->prepare(
+            "SELECT COUNT(*) FROM levels l LEFT JOIN users u ON u.id = l.user_id WHERE {$where} {$searchSql}",
+        );
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** @return array{0: string, 1: array<string, string>} */
+    private static function moderationSearch(string $search): array
+    {
+        if ($search === '') {
+            return ['', []];
+        }
+        $like = Database::likePattern($search);
+        return ['AND (l.title LIKE :q1 OR l.artist LIKE :q2 OR u.username LIKE :q3)', ['q1' => $like, 'q2' => $like, 'q3' => $like]];
     }
 
     public static function findById(int $id): ?self
@@ -318,7 +453,7 @@ final class Level
      */
     public static function publicTitleExistsForUser(int $userId, string $title, ?int $excludeId = null): bool
     {
-        $sql = 'SELECT 1 FROM levels WHERE user_id = :user_id AND title = :title AND (is_public = TRUE OR pending_public = TRUE)';
+        $sql = 'SELECT 1 FROM levels WHERE user_id = :user_id AND title = :title AND (is_public = TRUE OR pending_public = TRUE OR review_pending = TRUE)';
         $params = ['user_id' => $userId, 'title' => $title];
         if ($excludeId !== null) {
             $sql .= ' AND id <> :exclude';
@@ -533,27 +668,28 @@ final class Level
         $this->audioSha256 = $audioSha256;
     }
 
-    /**
-     * Cambio de visibilidad. Si se publica, exige path; el CHECK del schema lo
-     * fuerza también a nivel BD para defensa en profundidad.
-     */
-    public function setPublic(bool $public, ?string $filePath = null): void
+    /** El audio del nivel ya está en el servidor, en esa ruta relativa. */
+    public function setFilePath(string $filePath): void
     {
-        if ($public && $filePath === null && $this->filePath === null) {
-            throw new RuntimeException('No se puede publicar un nivel sin file_path.');
-        }
-        $stmt = Database::getInstance()->prepare(
-            'UPDATE levels SET is_public = :is_public, file_path = COALESCE(:file_path, file_path) WHERE id = :id',
-        );
-        $stmt->execute([
-            'is_public' => $public ? 1 : 0,
-            'file_path' => $filePath,
-            'id'        => $this->id,
-        ]);
-        $this->isPublic = $public;
-        if ($filePath !== null) {
-            $this->filePath = $filePath;
-        }
+        Database::getInstance()->prepare('UPDATE levels SET file_path = :path WHERE id = :id')
+            ->execute(['path' => $filePath, 'id' => $this->id]);
+        $this->filePath = $filePath;
+    }
+
+    /**
+     * Fuera del catálogo, de la cola de revisión y del servidor: privado y sin audio.
+     * Volver a publicarlo empieza de cero (también su revisión).
+     */
+    public function withdraw(): void
+    {
+        Database::getInstance()->prepare(
+            "UPDATE levels
+             SET is_public = FALSE, pending_public = FALSE, review_pending = FALSE, published_at = NULL, reviewed_at = NULL,
+                 file_path = NULL, chart_variants_json = NULL,
+                 chart_status = IF(chart_status = 'analyzing', 'none', chart_status)
+             WHERE id = :id",
+        )->execute(['id' => $this->id]);
+        $this->reload();
     }
 
     public function delete(): void
@@ -587,6 +723,9 @@ final class Level
             generatorSeed:     (string) $row['generator_seed'],
             isPublic:          (bool) $row['is_public'],
             pendingPublic:     (bool) $row['pending_public'],
+            reviewPending:     (bool) $row['review_pending'],
+            publishedAt:       $row['published_at'] === null ? null : (string) $row['published_at'],
+            reviewedAt:        $row['reviewed_at'] === null ? null : (string) $row['reviewed_at'],
             chartStatus:       (string) $row['chart_status'],
             chartVersion:      $row['chart_version'] === null ? null : (int) $row['chart_version'],
             chartHash:         $row['chart_hash'] === null ? null : (string) $row['chart_hash'],

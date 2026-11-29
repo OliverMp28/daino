@@ -190,6 +190,7 @@ idéntico. El charter la usa para la altura de las notas del vuelo (charter 11+)
 | `ANALYZER_MEM_LIMIT` | 3g | Memoria del contenedor |
 | `ANALYZER_POLL_SECONDS` | 2 | Espera entre consultas con la cola vacía |
 | `ANALYZER_MAX_TASKS_PER_CHILD` | 20 | Reciclado del proceso hijo (acota fugas nativas) |
+| `ANALYZER_CHILD_IDLE_SECONDS` | 60 | Sin trabajos ese tiempo, el hijo se cierra y libera su memoria. 0: tras cada canción. Negativo: nunca |
 
 Memoria medida (Sep 2026, analizador 2): el proceso que analiza una canción de
 3-4 min llega a **640-890 MB de pico**, casi todo PyTorch y el modelo de
@@ -197,6 +198,10 @@ beat_this; la armonía añade unos pocos MB. El `ANALYZER_MEM_LIMIT` de 3g es pa
 desarrollo: en un servidor pequeño hay que ajustarlo midiendo el contenedor
 entero con `docker stats` durante un trabajo real (proceso padre, hijo y el
 charter de Node).
+
+Sin trabajos (T07, Nov 2026): con el hijo vivo el contenedor ocupa **688 MB** propios; al cerrarse
+(`ANALYZER_CHILD_IDLE_SECONDS`), **17 MB**. `docker stats` enseña 120-180 MiB porque cuenta caché
+de disco, que el sistema recupera. El siguiente análisis paga la carga de PyTorch y librosa.
 
 Garantías del worker (cada una con su test en `tests/test_worker.py`):
 

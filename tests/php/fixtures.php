@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 use App\Controllers\Api\LevelApiController;
 use App\Core\Request;
+use App\Models\Level;
 use App\Models\User;
 
 // --------------------------- Fixtures ---------------------------
@@ -18,6 +19,13 @@ function makeUser(string $name = 'tester'): User
         'vout_id'  => sprintf('%08x-0000-4000-8000-%012x', random_int(0, 0xFFFFFFFF), random_int(0, 0xFFFFFFFFFFFF)),
         'username' => $name . random_int(1000, 9999),
     ]);
+}
+
+/** Publica un nivel sin pasar por el analizador ni por la revisión. */
+function makePublic(Level $level, string $path): void
+{
+    $level->setFilePath($path);
+    $level->goPublic(awaitReview: false, reviewed: false);
 }
 
 function sha(string $seed): string

@@ -21,23 +21,25 @@ export { DIFFICULTY_NAMES };
 
 /** Qué pasa al pulsar un nivel en el catálogo. */
 export const PLAY_MODE = Object.freeze({
-    /** Audio en el servidor: se juega directamente. */
+    /** Audio en el servidor, o guardado en este navegador: se juega directamente. */
     CATALOG: 'catalog',
-    /** Nivel privado propio: el audio está en el equipo del jugador (D11). */
+    /** Nivel privado propio cuya canción no está en este navegador: hay que aportarla (una vez). */
     NEEDS_FILE: 'needs-file',
     /** Todavía no se puede jugar (analizándose) o no es tuyo ni público: se abre la ficha. */
     UNAVAILABLE: 'unavailable',
 });
 
-/** @typedef {'public' | 'mine'} CatalogTab */
+/** @typedef {'public' | 'mine' | 'moderate'} CatalogTab */
 
 /**
  * @param {boolean} authenticated
+ * @param {boolean} [canModerate]  Modera las canciones de los jugadores (T07).
  * @returns {Array<{ id: CatalogTab, label: string }>}
  */
-export function tabsFor(authenticated) {
+export function tabsFor(authenticated, canModerate = false) {
     const tabs = [{ id: 'public', label: 'Todos' }];
     if (authenticated) tabs.push({ id: 'mine', label: 'Míos' });
+    if (authenticated && canModerate) tabs.push({ id: 'moderate', label: 'Moderar' });
     return tabs;
 }
 
@@ -71,33 +73,35 @@ export function difficultyView(difficulty) {
 
 /**
  * @param {object} level
+ * @param {{ localAudio?: boolean }} [opts]  Su canción está guardada en este navegador (T07).
  * @returns {PLAY_MODE[keyof PLAY_MODE]}
  */
-export function playModeFor(level) {
+export function playModeFor(level, { localAudio = false } = {}) {
     if (level.is_public === true && level.has_audio === true) return PLAY_MODE.CATALOG;
     if (level.is_mine !== true) return PLAY_MODE.UNAVAILABLE;
     // Se está analizando: su chart va a cambiar. Se juega cuando esté listo.
     if (level.pending_public === true) return PLAY_MODE.UNAVAILABLE;
-    // Audio subido (listo para publicar, o con el análisis fallido): su autor lo
-    // juega desde el servidor, sin volver a elegir el archivo.
-    if (level.has_audio === true) return PLAY_MODE.CATALOG;
+    // Audio subido (listo para publicar, esperando revisión, o con el análisis
+    // fallido) o guardado aquí: su autor lo juega sin volver a elegir el archivo.
+    if (level.has_audio === true || localAudio) return PLAY_MODE.CATALOG;
     return PLAY_MODE.NEEDS_FILE;
 }
 
 /** Texto de la acción principal de cada modo (tarjeta y ficha). */
 const PLAY_LABELS = Object.freeze({
     [PLAY_MODE.CATALOG]: 'Jugar',
-    [PLAY_MODE.NEEDS_FILE]: 'Elegir MP3 y jugar',
+    [PLAY_MODE.NEEDS_FILE]: 'Elegir su MP3',
     [PLAY_MODE.UNAVAILABLE]: 'Ver detalles',
 });
 
 /**
  * @param {object} level  Fila de GET /api/levels.
  * @param {{ points: number, percentage: number } | null} [localBest]
+ * @param {{ localAudio?: boolean }} [opts]
  */
-export function cardView(level, localBest = null) {
+export function cardView(level, localBest = null, opts = {}) {
     const best = mergeBest(level.my_best, localBest);
-    const playMode = playModeFor(level);
+    const playMode = playModeFor(level, opts);
     const publish = publishView(level);
     // La insignia ya dice "Oficial": un oficial sin artista no repite nada.
     let byline;
@@ -112,7 +116,7 @@ export function cardView(level, localBest = null) {
     const duration = formatDuration(level.duration_ms ? level.duration_ms / 1000 : level.duration_sec);
     let actionLabel;
     if (playMode === PLAY_MODE.CATALOG) actionLabel = `Jugar «${title}»`;
-    else if (playMode === PLAY_MODE.NEEDS_FILE) actionLabel = `Elegir el MP3 de «${title}» y jugar`;
+    else if (playMode === PLAY_MODE.NEEDS_FILE) actionLabel = `Elegir el MP3 de «${title}» para jugarlo`;
     else actionLabel = `«${title}»: ${publish.state === PUBLISH_STATE.ANALYZING ? 'analizándose, ver progreso' : 'ver detalles'}`;
 
     return {

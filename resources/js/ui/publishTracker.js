@@ -14,10 +14,12 @@
 //     vuelva al menú.
 //   - Cerrar sesión detiene todo.
 
-import { request as apiRequest } from '../api/client.js';
+import { fetchBinary, request as apiRequest, upload as apiUpload } from '../api/client.js';
 import { createAnalysisWatcher } from '../api/analysisWatcher.js';
-import { getLevels, invalidateLevels, markLevelsStale, patchCachedLevel } from '../api/levelsCache.js';
+import { getLevels, invalidateLevels, markLevelsStale, patchCachedLevel, removeCachedLevel } from '../api/levelsCache.js';
 import { createLocalBests } from '../storage/localBests.js';
+import { sha256Hex } from '../storage/hash.js';
+import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { DIFFICULTY_NAMES } from '../game/levels/difficulty.js';
 import { failureView } from './publishModel.js';
 import { showToast } from './toast.js';
@@ -119,10 +121,72 @@ export async function confirmPublish(level) {
         markLevelsStale();
         return { ok: true, level: res.data };
     }
+    // Con la revisión encendida no sale todavía: espera a que se apruebe (T07).
+    if (res.ok && res.data?.moderation?.state === 'review') {
+        patchCachedLevel(res.data);
+        return { ok: true, level: res.data };
+    }
     const message = res.status === 409 && res.data?.error === 'duplicate_title'
-        ? 'Ya tienes un nivel público con ese título.'
+        ? 'Ya tienes un nivel público con ese título. Cámbiale el nombre a este.'
         : (res.data?.message ?? `No se pudo publicar (error ${res.status}).`);
     return { ok: false, message };
+}
+
+/**
+ * Paso 1 de publicar: sube la canción para que el servidor la analice. Sin
+ * analizador, la publica (o la deja esperando revisión) ya.
+ *
+ * @param {{ id: number, title: string, audio_sha256?: string | null }} level
+ * @param {Blob} blob  La canción: la guardada aquí, o el archivo recién elegido.
+ * @returns {Promise<{ ok: true, level: object, analyzing: boolean } | { ok: false, message: string }>}
+ */
+export async function submitSong(level, blob) {
+    // El nivel es de ESE audio: con otro, cada obstáculo caería fuera de su golpe. El
+    // servidor lo comprueba también; aquí se dice antes de subir megas para nada.
+    if (typeof level.audio_sha256 === 'string' && await sha256Hex(await blob.arrayBuffer()) !== level.audio_sha256) {
+        return { ok: false, message: `Ese MP3 no es el de «${level.title}». Tiene que ser el mismo archivo; otra canción es otro nivel.` };
+    }
+    // Queda guardada: no se vuelve a pedir.
+    void ownSongs.add(level.audio_sha256, blob);
+
+    const fd = new FormData();
+    fd.append('file', blob, 'cancion.mp3');
+    const res = await apiUpload(`/api/levels/${level.id}/upload`, fd);
+    if (res.ok && res.data?.id === level.id) {
+        patchCachedLevel(res.data);
+        if (res.status === 202) trackPublish(res.data);
+        else invalidateLevels('public');
+        return { ok: true, level: res.data, analyzing: res.status === 202 };
+    }
+    let message = res.data?.message ?? `No se pudo publicar (error ${res.status}).`;
+    if (res.status === 409 && res.data?.error === 'duplicate_title') message = 'Ya tienes un nivel público con ese título. Cámbiale el nombre a este.';
+    else if (res.status === 413) message = 'Archivo demasiado grande.';
+    else if (res.status === 422) message = res.data?.fields?.file ?? 'El archivo no es válido.';
+    else if (res.status === 0) message = 'No hay conexión con el servidor.';
+    return { ok: false, message };
+}
+
+/**
+ * Guarda aquí la canción de un nivel propio antes de que su audio desaparezca del
+ * servidor. Lo hace posible volver a jugarlo o publicarlo. Si no se puede, se sigue:
+ * su autor tiene el archivo original.
+ *
+ * @param {{ id: number, audio_sha256?: string | null }} level
+ */
+async function keepSong(level) {
+    const sha = level.audio_sha256;
+    if (typeof sha !== 'string' || ownSongs.has(sha)) return;
+    try {
+        let bytes = await sharedLevelCache().getAudio(sha);
+        if (bytes === null) {
+            const res = await fetchBinary(`/api/levels/${level.id}/file`);
+            if (!res.ok) return;
+            bytes = await res.arrayBuffer();
+        }
+        if (await sha256Hex(bytes) === sha) await ownSongs.add(sha, new Blob([bytes], { type: 'audio/mpeg' }));
+    } catch (err) {
+        console.info('[publishTracker] no se pudo guardar la canción:', err?.message ?? err);
+    }
 }
 
 /**
@@ -133,13 +197,51 @@ export async function confirmPublish(level) {
  * @returns {Promise<{ ok: true, level: object } | { ok: false, message: string }>}
  */
 export async function withdrawPublish(level) {
+    await keepSong(level);
     const res = await apiRequest('POST', `/api/levels/${level.id}/visibility`, { body: { is_public: false } });
     if (res.ok && res.data?.id === level.id) {
         patchCachedLevel({ ...res.data, analysis: null });
         invalidateLevels('public');
         return { ok: true, level: res.data };
     }
-    return { ok: false, message: res.data?.message ?? `No se pudo cancelar la publicación (error ${res.status}).` };
+    return { ok: false, message: res.data?.message ?? `No se pudo retirar (error ${res.status}).` };
+}
+
+/**
+ * Borra un nivel propio sin publicar: su ficha, sus marcas y la canción guardada aquí.
+ *
+ * @param {{ id: number, audio_sha256?: string | null }} level
+ * @returns {Promise<{ ok: true } | { ok: false, message: string }>}
+ */
+export async function deleteLevel(level) {
+    const res = await apiRequest('DELETE', `/api/levels/${level.id}`);
+    // Un 404 es que ya no estaba (borrado en otra pestaña): el resultado es el mismo.
+    if (!res.ok && res.status !== 404) {
+        return { ok: false, message: res.data?.message ?? `No se pudo borrar (error ${res.status}).` };
+    }
+    removeCachedLevel(level.id);
+    markLevelsStale();
+    localBests.forget(level.id);
+    await ownSongs.remove(level.audio_sha256);
+    return { ok: true };
+}
+
+/**
+ * Cambia el título y el artista de un nivel propio sin publicar.
+ *
+ * @param {{ id: number }} level
+ * @param {{ title: string, artist: string }} details
+ * @returns {Promise<{ ok: true, level: object } | { ok: false, message: string }>}
+ */
+export async function changeDetails(level, details) {
+    const res = await apiRequest('POST', `/api/levels/${level.id}/details`, { body: details });
+    if (res.ok && res.data?.level) {
+        patchCachedLevel(res.data.level);
+        return { ok: true, level: res.data.level };
+    }
+    const message = res.status === 422 ? 'El título no puede quedar vacío (ni pasar de 120 letras).'
+        : (res.data?.message ?? `No se pudo cambiar el nombre (error ${res.status}).`);
+    return { ok: false, message };
 }
 
 /**

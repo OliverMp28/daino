@@ -71,6 +71,8 @@ services:
       ANALYZER_TORCH_THREADS: ${ANALYZER_TORCH_THREADS:-4}
       ANALYZER_JOB_TIMEOUT_SECONDS: ${ANALYZER_JOB_TIMEOUT_SECONDS:-900}
       ANALYZER_POLL_SECONDS: ${ANALYZER_POLL_SECONDS:-2}
+      ANALYZER_CHILD_IDLE_SECONDS: ${ANALYZER_CHILD_IDLE_SECONDS:-60}
+      ANALYZER_MAX_TASKS_PER_CHILD: ${ANALYZER_MAX_TASKS_PER_CHILD:-20}
     # Solo lo que usa y en solo lectura (escribe únicamente en BD). NUNCA la raíz
     # del proyecto: ahí están .env (secretos OAuth, APP_KEY), storage/sessions
     # (tokens de sesión) y el volcado del legacy con datos personales.

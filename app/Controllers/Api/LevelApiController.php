@@ -16,6 +16,9 @@ use App\Models\User;
 use App\Services\ChartValidator;
 use App\Services\FileUploadService;
 use App\Services\LevelPresenter;
+use App\Services\Moderators;
+use App\Services\PublishDenied;
+use App\Services\PublishPolicy;
 use App\Services\PublishService;
 use App\Services\SceneCatalog;
 use PDOException;
@@ -36,6 +39,8 @@ use PDOException;
  *   - POST /api/levels/{id}/analysis     (auth)    reintentar el análisis tras un fallo (solo el autor)
  *   - POST /api/levels/{id}/difficulty   (auth)    dificultad de un nivel listo para publicar (solo el autor)
  *   - POST /api/levels/{id}/scene        (auth)    escenario del nivel, en cualquier estado (solo el autor, T02)
+ *   - POST /api/levels/{id}/details      (auth)    título y artista, antes de publicar (solo el autor, T07)
+ *   - DELETE /api/levels/{id}            (auth)    borrar un nivel propio sin publicar (T07)
  *
  * Autoría: cualquier mutación valida `$level->userId === AuthContext::user()->id`,
  * 403 si no.
@@ -299,6 +304,13 @@ final class LevelApiController
             ]);
         }
 
+        // Bloqueos y cupos (T07), también antes de mover el archivo.
+        try {
+            PublishPolicy::assertCanStart($user, $level, $uploadedSha);
+        } catch (PublishDenied $e) {
+            return self::denied($e);
+        }
+
         // Anti-spam de título: chequear duplicado ANTES de mover el archivo.
         if (Level::publicTitleExistsForUser($user->id, $level->title, $level->id)) {
             return Response::json(
@@ -311,10 +323,11 @@ final class LevelApiController
         $level->setAudioHashIfMissing($uploadedSha);
 
         // Ola 4: con analizador, el nivel queda pendiente hasta que el servidor
-        // lo analiza (202 + estado del análisis); sin él, se publica ya (200).
+        // lo analiza (202 + estado del análisis); sin él, se publica ya, o queda
+        // esperando revisión si está encendida (200).
         $result = PublishService::requestPublish($level, $relative, $uploadedSha);
         $fresh = Level::findById($level->id) ?? $level;
-        return Response::json(self::serialize($fresh), $result['published'] ? 200 : 202);
+        return Response::json(self::serialize($fresh), $result['analyzing'] ? 202 : 200);
     }
 
     /**
@@ -356,7 +369,10 @@ final class LevelApiController
             return Response::json(['error' => 'analyzer_disabled', 'message' => 'El análisis en servidor no está activo.'], 409);
         }
         try {
+            PublishPolicy::assertCanStart(AuthContext::user(), $level, $level->audioSha256);
             $job = PublishService::retry($level);
+        } catch (PublishDenied $e) {
+            return self::denied($e);
         } catch (\DomainException $e) {
             return $e->getMessage() === 'no_audio'
                 ? Response::json(['error' => 'no_audio', 'message' => 'Sube primero el MP3 del nivel.'], 409)
@@ -430,6 +446,54 @@ final class LevelApiController
     }
 
     /**
+     * Título y artista de un nivel propio (T07). Nace llamándose como el archivo;
+     * se corrige antes de publicarlo. Publicado ya no: quien lo revisó y quien lo
+     * tiene en su lista lo conocen por ese nombre.
+     *   200  aplicado
+     *   404  no existe o no es tuyo
+     *   409  published
+     *
+     * @param array<string, string> $params
+     */
+    public function changeDetails(Request $req, array $params): Response
+    {
+        $level = self::ownLevel(self::parseId($params));
+        if ($level === null) {
+            return Response::json(['error' => 'not_found'], 404);
+        }
+        if ($level->isPublic || $level->reviewPending) {
+            return Response::json(['error' => 'published', 'message' => 'Un nivel publicado ya no cambia de nombre.'], 409);
+        }
+        $title  = Validator::string($req->input('title'), ['min' => 1, 'max' => self::TITLE_MAX_LEN, 'field' => 'title']);
+        $artist = Validator::string($req->input('artist'), ['min' => 0, 'max' => self::ARTIST_MAX_LEN, 'required' => false, 'field' => 'artist']);
+        $level->updateMetadata(['title' => $title, 'artist' => $artist === '' ? null : $artist]);
+        return Response::json(['level' => self::serialize($level)]);
+    }
+
+    /**
+     * Borra un nivel propio sin publicar, con sus marcas (T07). Uno publicado se
+     * retira primero.
+     *   204  borrado
+     *   404  no existe o no es tuyo
+     *   409  published
+     *
+     * @param array<string, string> $params
+     */
+    public function destroy(Request $req, array $params): Response
+    {
+        $level = self::ownLevel(self::parseId($params));
+        if ($level === null) {
+            return Response::json(['error' => 'not_found'], 404);
+        }
+        try {
+            PublishService::delete($level);
+        } catch (\DomainException) {
+            return Response::json(['error' => 'published', 'message' => 'Retíralo primero del catálogo.'], 409);
+        }
+        return Response::noContent();
+    }
+
+    /**
      * @param array<string, string> $params
      */
     public function streamFile(Request $req, array $params): Response
@@ -469,6 +533,9 @@ final class LevelApiController
 
         $isPublic = Validator::bool($req->input('is_public'), ['field' => 'is_public']);
 
+        if ($isPublic && ($level->isPublic || $level->reviewPending)) {
+            return Response::json(self::serialize($level));
+        }
         if ($isPublic) {
             // Pasar a público exige tener file_path. Si nunca hubo upload,
             // forzamos al user a llamar a /upload primero (que internamente
@@ -483,23 +550,30 @@ final class LevelApiController
                 );
             }
             // Analizado y con la dificultad elegida por su autor: esta es la
-            // confirmación del segundo paso, y publica ya.
+            // confirmación del segundo paso, y publica ya (o pasa a revisión).
             if ($level->publishReady()) {
                 try {
-                    return Response::json(self::serialize(PublishService::confirmPublish($level)));
+                    return Response::json(self::serialize(PublishService::confirmPublish($level, $user)));
+                } catch (PublishDenied $e) {
+                    return self::denied($e);
                 } catch (\DomainException) {
                     return Response::json(['error' => 'not_ready', 'message' => 'El nivel ya no está listo para publicar.'], 409);
                 }
             }
+            try {
+                PublishPolicy::assertCanStart($user, $level, $level->audioSha256);
+            } catch (PublishDenied $e) {
+                return self::denied($e);
+            }
             // Con analizador, publicar pasa SIEMPRE por el análisis del servidor:
             // este camino no puede saltárselo.
-            if (!$level->isPublic && PublishService::analyzerEnabled()) {
+            if (PublishService::analyzerEnabled()) {
                 if (!AnalysisJob::hasActive($level->id)) {
                     PublishService::retry($level);
                 }
                 return Response::json(self::serialize(Level::findById($level->id) ?? $level), 202);
             }
-            $level->setPublic(true);
+            PublishService::goPublic($level);
         } else {
             // Pasar a privado: cancela un análisis en curso, borra el archivo
             // físico y resetea file_path. Para volver a publicar, se re-sube.
@@ -521,22 +595,19 @@ final class LevelApiController
     }
 
     /**
-     * Nivel si quien pregunta puede verlo: público, o privado y es su autor.
-     * Un privado ajeno devuelve null (→ 404, no 403) para no filtrar que existe.
+     * Nivel si quien pregunta puede verlo (`Level::visibleTo`). Un privado ajeno
+     * devuelve null (→ 404, no 403) para no filtrar que existe.
      */
     private static function visibleLevel(int $id): ?Level
     {
         $level = Level::findById($id);
-        if ($level === null) {
-            return null;
-        }
-        if (!$level->isPublic) {
-            $user = AuthContext::tryUser();
-            if ($user === null || $user->id !== $level->userId) {
-                return null;
-            }
-        }
-        return $level;
+        $viewer = AuthContext::tryUser();
+        return $level !== null && $level->visibleTo($viewer, Moderators::includes($viewer)) ? $level : null;
+    }
+
+    private static function denied(PublishDenied $e): Response
+    {
+        return Response::json(['error' => $e->error, 'message' => $e->getMessage()], $e->status);
     }
 
     /**

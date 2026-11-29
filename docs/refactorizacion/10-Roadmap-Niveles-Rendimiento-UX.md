@@ -6,7 +6,7 @@
 >
 > **Autoridad.** Los docs 04, 05, 07 y `vout-integration/integration-guide.md` siguen por encima de este. Este doc **modifica el doc 06 §4.1** (ver Ola 2) y **sustituye** la descripción de generación de niveles del doc 08 § Bloque 5. Todo lo demás del 06 y del 08 sigue vigente.
 >
-> **Estado:** Olas 0, 1, 2, 3, 4 y 5 ✅ completas (Sep 2026), con los afinados tras el playtest de la Ola 5 (publicación, analizador, velocidad, y tamaños de pantalla con reintentos), la **Ola 6a** ✅ (bases de los modos de movimiento + antigravedad, con la progresión de velocidad más marcada) y la **Ola 6b** ✅ (reparto de modos por el carácter de cada tramo y vuelo), con sus ajustes tras el playtest (tramos en los cambios que se oyen, clímax desde su drop y modos que entran y salen con la música; y la dificultad que se siente: más densidad, menos silencios de juego y más velocidad; y la dificultad que se juega: acciones solo sobre golpes que suenan y acentos que exigen precisión, calibrados con un jugador de referencia), y la **Ola 6c** ✅ (anillos de salto, vuelo en frases encadenadas con la altura de la melodía, efectos nuevos del chart y exigencia por dificultad igual en cualquier canción). La Ola 7 (ediciones del autor y editor) queda **aplazada como futura actualización**. Los trabajos **T05** (rendimiento en cualquier equipo, Oct 2026: T05.1-T05.4 ✅, probado en un Android) y **T06** (una dirección para cada pantalla, Oct 2026: T06.1 ✅) viven al final de la sección 3.
+> **Estado:** Olas 0, 1, 2, 3, 4 y 5 ✅ completas (Sep 2026), con los afinados tras el playtest de la Ola 5 (publicación, analizador, velocidad, y tamaños de pantalla con reintentos), la **Ola 6a** ✅ (bases de los modos de movimiento + antigravedad, con la progresión de velocidad más marcada) y la **Ola 6b** ✅ (reparto de modos por el carácter de cada tramo y vuelo), con sus ajustes tras el playtest (tramos en los cambios que se oyen, clímax desde su drop y modos que entran y salen con la música; y la dificultad que se siente: más densidad, menos silencios de juego y más velocidad; y la dificultad que se juega: acciones solo sobre golpes que suenan y acentos que exigen precisión, calibrados con un jugador de referencia), y la **Ola 6c** ✅ (anillos de salto, vuelo en frases encadenadas con la altura de la melodía, efectos nuevos del chart y exigencia por dificultad igual en cualquier canción). La Ola 7 (ediciones del autor y editor) queda **aplazada como futura actualización**. Los trabajos **T05** (rendimiento en cualquier equipo, Oct 2026: T05.1-T05.4 ✅, probado en un Android) **T06** (una dirección para cada pantalla, Oct 2026: T06.1 ✅) y **T07** (canciones de jugadores, Nov 2026: T07.1-T07.3 ✅) viven al final de la sección 3.
 
 ---
 
@@ -2064,6 +2064,30 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 
 - [x] **T06.1** Direcciones, historial, enlaces a niveles y compartir.
 - [ ] **T06.2** Probarlo en el móvil: atrás del sistema, compartir y recargar.
+
+### T07 — Canciones de jugadores: subir, publicar y moderar (Nov 2026)
+
+> Trabajo **T07** del índice (`TRABAJOS.md`). Salió de la primera prueba en producción con el analizador encendido. Refina la Ola 4 (publicar) y la Ola 3 (qué guarda el navegador).
+
+**El problema.** (1) Un nivel privado no tenía su audio en ninguna parte: jugarlo pedía el MP3 y publicarlo lo volvía a pedir, y parecía que se podía cambiar la canción (no: el hash se comprueba). (2) Un nivel publicado no se podía retirar desde la ficha, ni borrar uno propio, ni cambiarle el nombre (el del archivo). (3) Quien lleva Daino no podía hacer nada con lo que suben los jugadores sin tocar la base de datos. (4) El analizador se quedaba con ~840 MB sin trabajos.
+
+**La canción propia se guarda en el navegador.** Almacén `own` de IndexedDB (`storage/levelCache.js`, v2) con presupuesto aparte del catálogo; `storage/ownSongs.js` lleva la lista de hashes en memoria para saberlo al pintar. Se guarda al registrar el nivel o al volver a aportar el archivo, y al retirar (antes de que desaparezca del servidor). Con ella, jugar y publicar no piden nada. Solo si no está (otro equipo, datos borrados) se pide, una vez, y se comprueba antes de subir que es el mismo archivo. Sigue siendo Local-First: nada sale del equipo hasta publicar.
+
+**Moderar, dentro del juego.** Pestaña «Moderar» del catálogo (`/niveles/moderar`, chunk aparte) para los `vout_id` de `MODERATOR_VOUT_IDS`: nuevas, publicadas, retiradas y autores, con búsqueda; jugar, aprobar, retirar con motivo, permitir de nuevo, bloquear autor, y el interruptor «Revisar antes de publicar» (`app_settings`, apagado de fábrica). La protección es del servidor (`ModeratorMiddleware`, 404 a los demás).
+
+**Reglas.**
+- Un solo paso al catálogo (`PublishService::goPublic`, respeta el interruptor) y una sola salida (`withdrawInTransaction`); los archivos se borran después de confirmar la transacción.
+- "Retirado por moderación" es que el hash del audio está en `audio_blocks`: ni borrar y resubir, ni otra cuenta con el mismo archivo, lo esquivan. Salen a la vez todas las copias. Los oficiales no se tocan.
+- Qué se puede publicar lo dice `PublishPolicy` al subir, al reintentar y al confirmar: autor bloqueado, audio bloqueado y cupos (`PUBLISH_MAX_PER_USER`, `PUBLISH_MAX_ANALYZING`).
+- Quien modera ve y juega lo que espera revisión, nunca los privados de otros. El nombre no se cambia con el nivel publicado o esperando. Publicado no se borra: se retira primero.
+- Una marca solo se guarda en un nivel que quien juega puede ver.
+
+**Analizador.** El proceso hijo se cierra tras `ANALYZER_CHILD_IDLE_SECONDS` (60) sin trabajos. Medido con la imagen de producción (0,5 CPU, 1 hilo, 1200 MB, canción de 2:44): con el hijo vivo, 688 MB de memoria propia (`anon`; 772 MiB en `docker stats`); cerrado, 17 MB (120-180 MiB en `docker stats`: lo demás es caché de disco que el sistema recupera). Volver a cargarlo: 238 s la canción frente a 152 s con el hijo vivo, en un portátil lento (+86 s); la primera tras desplegar, 284 s (compila numba).
+
+- [x] **T07.1** Canción propia guardada, publicar sin repetir el MP3, retirar, borrar y renombrar.
+- [x] **T07.2** Moderación en el servidor y pestaña «Moderar».
+- [x] **T07.3** Memoria del analizador en reposo.
+- [ ] **T07.4** Probarlo en producción (dentro de Vout y en el móvil).
 
 ---
 

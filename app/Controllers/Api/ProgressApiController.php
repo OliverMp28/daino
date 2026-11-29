@@ -10,6 +10,7 @@ use App\Core\Validator;
 use App\Models\Level;
 use App\Models\Progress;
 use App\Models\Ranking;
+use App\Services\Moderators;
 
 /**
  * ProgressApiController — POST /api/progress.
@@ -31,10 +32,10 @@ final class ProgressApiController
         $percentage = Validator::int($req->input('percentage'), ['min' => 0,   'max' => 100,        'field' => 'percentage']);
         $points    = Validator::int($req->input('points'),     ['min' => 0,   'max' => 100_000_000, 'field' => 'points']);
 
-        // Verificar que el level existe (FK también lo impondría con un 500
-        // genérico; un 404 explícito es mejor UX y debug).
+        // Solo de un nivel que quien juega puede ver: uno retirado o el privado de
+        // otro no existen para él (T07).
         $level = Level::findById($levelId);
-        if ($level === null) {
+        if ($level === null || !$level->visibleTo($user, Moderators::includes($user))) {
             return Response::json(
                 ['error' => 'not_found', 'message' => "Level {$levelId} no existe."],
                 404,

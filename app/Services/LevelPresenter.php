@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\AnalysisJob;
+use App\Models\AudioBlock;
 use App\Models\Level;
 use App\Models\Progress;
 use App\Models\User;
@@ -43,9 +44,13 @@ final class LevelPresenter
             array_filter($levels, static fn (Level $l): bool => $l->userId === $viewer->id),
         ));
         $jobs = AnalysisJob::latestForLevels($ownIds);
+        $removed = $ownIds === [] ? [] : AudioBlock::reasonsFor(array_values(array_filter(array_map(
+            static fn (Level $l): ?string => in_array($l->id, $ownIds, true) ? $l->audioSha256 : null,
+            $levels,
+        ))));
 
         return array_map(
-            static fn (Level $l): array => self::shape($l, $viewer, $authors, $players, $bests, $jobs),
+            static fn (Level $l): array => self::shape($l, $viewer, $authors, $players, $bests, $jobs, $removed),
             $levels,
         );
     }
@@ -63,9 +68,10 @@ final class LevelPresenter
      * @param array<int, int> $players
      * @param array<int, array{points: int, percentage: int}> $bests
      * @param array<int, AnalysisJob> $jobs
+     * @param array<string, string> $removed  Audios retirados por moderación y su motivo.
      * @return array<string, mixed>
      */
-    private static function shape(Level $level, ?User $viewer, array $authors, array $players, array $bests, array $jobs): array
+    private static function shape(Level $level, ?User $viewer, array $authors, array $players, array $bests, array $jobs, array $removed): array
     {
         $isMine = $viewer !== null && $level->userId === $viewer->id;
         // La dificultad la elige el autor ANTES de publicar, entre las que la
@@ -112,6 +118,8 @@ final class LevelPresenter
             'pending_public' => $level->pendingPublic,
             // Analizado y a la espera de que su autor elija dificultad y lo publique.
             'publish_ready'  => $ready,
+            // T07: qué dice la moderación de un nivel propio (null: nada que decir).
+            'moderation'     => $isMine ? self::moderation($level, $viewer, $removed) : null,
             'created_at'     => $level->createdAt,
             'updated_at'     => $level->updatedAt,
             // Ola 2: lo que pinta una tarjeta.
@@ -122,5 +130,23 @@ final class LevelPresenter
             'analysis'       => $isMine && isset($jobs[$level->id]) ? $jobs[$level->id]->summary() : null,
             'difficulty_choice' => $choice,
         ];
+    }
+
+    /**
+     * @param array<string, string> $removed
+     * @return array{state: 'review'|'removed'|'author_blocked', reason: ?string}|null
+     */
+    private static function moderation(Level $level, User $viewer, array $removed): ?array
+    {
+        if ($level->reviewPending) {
+            return ['state' => 'review', 'reason' => null];
+        }
+        if ($level->isPublic) {
+            return null;
+        }
+        if ($level->audioSha256 !== null && isset($removed[$level->audioSha256])) {
+            return ['state' => 'removed', 'reason' => $removed[$level->audioSha256]];
+        }
+        return $viewer->publishBlockedAt !== null ? ['state' => 'author_blocked', 'reason' => null] : null;
     }
 }

@@ -169,6 +169,19 @@ export function patchCachedLevel(level) {
     }
 }
 
+/**
+ * Quita un nivel de las pestañas cacheadas (se ha borrado).
+ *
+ * @param {number} id
+ */
+export function removeCachedLevel(id) {
+    for (const entry of cache.values()) {
+        if (!entry.page) continue;
+        const items = entry.page.items.filter((l) => l.id !== id);
+        if (items.length < entry.page.items.length) entry.page = { items, total: Math.max(0, entry.page.total - 1) };
+    }
+}
+
 async function fetchPage(tab, offset) {
     const res = await apiRequest('GET', `/api/levels?scope=${tab}&limit=${PAGE_SIZE}&offset=${offset}`);
     if (!res.ok || !Array.isArray(res.data?.items)) {

@@ -14,6 +14,8 @@ use RuntimeException;
  *    `App\Controllers\Controller::method`.
  *  - Middleware: por grupo (`group(['middleware' => [...]], ...)`) y por
  *    ruta (encadenable: `->middleware($mw)`). Sin globales.
+ *  - HEAD se atiende como su GET (PHP no manda el cuerpo): lo usan los monitores y
+ *    quien prepara la vista previa de un enlace.
  *  - 404 / 405 plain text. La diferenciación HTML/JSON según prefijo se
  *    afina en bloques posteriores.
  *
@@ -73,7 +75,7 @@ final class Router
 
     public function dispatch(Request $request): Response
     {
-        $method = $request->method();
+        $method = $request->method() === 'HEAD' ? 'GET' : $request->method();
         $path = $request->path();
 
         $methodAllowed = [];

@@ -26,7 +26,8 @@ import {
     listKeys, clearAll,
 } from './settings.js';
 import { DINO_SKINS, normalizeSkinId } from '../game/assets/pixelart.js';
-import { button, closeButton, el, linkButton, px, range, segmented, setLabel } from './kit.js';
+import { button, closeButton, confirmButton, el, linkButton, px, range, segmented, setLabel } from './kit.js';
+import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 import { spriteEl } from './pixel/sprite.js';
 import { formatPoints } from './catalogModel.js';
@@ -34,9 +35,6 @@ import { rankingGhosts, rankingRow } from './rankingRow.js';
 import { signInNote } from './signIn.js';
 
 const MODAL_ROOT_ID = 'modal-root';
-
-/** Cuánto dura armado "Borrar datos locales" esperando la segunda pulsación. */
-const CLEAR_CONFIRM_MS = 6000;
 
 /** Nombres de los niveles de calidad (los de QUALITY_TIERS, game/RenderProfile.js). */
 const QUALITY_NAMES = Object.freeze({ high: 'Alta', medium: 'Media', low: 'Baja' });
@@ -351,35 +349,34 @@ export function openSettingsModal(opts = {}) {
     }));
 
     // ----- Borrar datos locales -----
-    const keys = listKeys();
-    const stored = 'Volumen, preferencias y las marcas que hiciste sin sesión, guardados en este navegador.';
-    const clearNote = el('p', 'daino-field__hint', keys.length === 0 ? 'No hay nada guardado en este navegador.' : stored);
-    const clearBtn = button('Borrar', 'daino-btn daino-btn--sm daino-btn--danger');
-    clearBtn.disabled = keys.length === 0;
-    // Se confirma con una segunda pulsación, no con `window.confirm()`: dentro del
-    // portal de Vout el navegador no deja abrir diálogos del sistema (el iframe va
-    // sin `allow-modals`) y el botón no hacía nada.
-    let armed = null;
-    const disarm = () => {
-        clearTimeout(armed);
-        armed = null;
-        setLabel(clearBtn, 'Borrar');
-    };
-    clearBtn.addEventListener('click', () => {
-        if (armed === null) {
-            setLabel(clearBtn, 'Sí, borrar');
-            clearNote.textContent = 'Se borran el volumen, las preferencias y las marcas guardadas sin sesión. Pulsa otra vez para confirmar.';
-            armed = setTimeout(() => {
-                disarm();
-                clearNote.textContent = stored;
-            }, CLEAR_CONFIRM_MS);
-            return;
-        }
-        disarm();
-        clearAll();
-        clearNote.textContent = 'Borrados. Recarga la página para volver a los valores de fábrica.';
-        clearBtn.disabled = true;
+    const stored = 'Volumen, preferencias, las marcas que hiciste sin sesión y las canciones de tus niveles, guardados en este navegador.';
+    const clearNote = el('p', 'daino-field__hint', stored);
+    const clearBtn = confirmButton({
+        label: 'Borrar',
+        confirm: 'Sí, borrar',
+        className: 'daino-btn daino-btn--sm daino-btn--danger',
+        onArm: () => {
+            const songs = ownSongs.size;
+            const also = songs === 0 ? '' : ` También ${songs === 1 ? 'la canción de un nivel tuyo' : `las canciones de ${songs} niveles tuyos`}: para jugar los privados tendrás que volver a elegir su MP3.`;
+            clearNote.textContent = `Se borran el volumen, las preferencias y las marcas guardadas sin sesión.${also} Pulsa otra vez para confirmar.`;
+        },
+        onDisarm: () => { clearNote.textContent = stored; },
+        onConfirm: async () => {
+            clearBtn.disabled = true;
+            clearAll();
+            await sharedLevelCache().clear();
+            await ownSongs.refresh();
+            clearNote.textContent = 'Borrados. Recarga la página para volver a los valores de fábrica.';
+        },
     });
+    const keys = listKeys();
+    const nothing = () => keys.length === 0 && ownSongs.size === 0;
+    const showStored = () => {
+        clearBtn.disabled = nothing();
+        clearNote.textContent = nothing() ? 'No hay nada guardado en este navegador.' : stored;
+    };
+    showStored();
+    void ownSongs.ready().then(showStored);
     body.appendChild(field({ label: 'Datos locales', aside: clearBtn, hint: clearNote }));
 
     const dialog = createModal('settings', { title: 'Ajustes', body });

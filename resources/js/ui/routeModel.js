@@ -3,11 +3,12 @@
 //   /                     el menú
 //   /niveles              el catálogo
 //   /niveles/mios         el catálogo, en «Míos»
+//   /niveles/moderar      el catálogo, en «Moderar» (T07; solo para quien modera)
 //   /niveles/12-one-day   la ficha de un nivel (lo que se comparte). El número es
 //                         el nivel; lo que sigue al guion es solo para leerlo y no
 //                         cuenta: /niveles/12 y /niveles/12-lo-que-sea son lo mismo.
 //
-// Las tres primeras son un sitio donde estar. Jugar no tiene dirección propia: se
+// Las cuatro primeras son un sitio donde estar. Jugar no tiene dirección propia: se
 // juega "encima" de la del nivel (o de la del menú, con una canción propia), en una
 // entrada del historial aparte. Por eso un LUGAR es una ruta más "¿se está jugando?".
 //
@@ -25,7 +26,8 @@
 // Pura, sin DOM: se prueba en Node.
 
 export const LEVELS_PATH = '/niveles';
-const MINE = 'mios';
+/** El trozo de dirección de cada pestaña del catálogo (la de todos no lleva). */
+const TAB_PATHS = Object.freeze({ mine: 'mios', moderate: 'moderar' });
 /** Marca, en la clave de una entrada, de que es la de una partida. */
 const PLAY_MARK = '#play';
 /** Lo más largo que se deja el trozo legible de la dirección de un nivel. */
@@ -33,8 +35,8 @@ const SLUG_MAX = 48;
 
 /**
  * @typedef {{ name: 'menu' }
- *   | { name: 'levels', tab: 'public' | 'mine' }
- *   | { name: 'level', id: number, tab?: 'public' | 'mine', title?: string | null }} Route
+ *   | { name: 'levels', tab: import('./catalogModel.js').CatalogTab }
+ *   | { name: 'level', id: number, tab?: import('./catalogModel.js').CatalogTab, title?: string | null }} Route
  *          `tab` de un nivel: la pestaña del catálogo que tiene detrás.
  * @typedef {{ route: Route, playing: boolean }} Place
  */
@@ -59,7 +61,7 @@ export function parsePath(pathname) {
     if (parts.length === 0) return MENU;
     if (`/${parts[0]}` !== LEVELS_PATH || parts.length > 2) return null;
     if (parts.length === 1) return { name: 'levels', tab: 'public' };
-    if (parts[1] === MINE) return { name: 'levels', tab: 'mine' };
+    for (const [tab, name] of Object.entries(TAB_PATHS)) if (parts[1] === name) return { name: 'levels', tab };
     const m = /^([1-9]\d{0,9})(?:-.*)?$/.exec(parts[1]);
     return m ? { name: 'level', id: Number(m[1]) } : null;
 }
@@ -87,7 +89,7 @@ export function slugify(title) {
  * @param {Route} route
  */
 export function routePath(route) {
-    if (route.name === 'levels') return route.tab === 'mine' ? `${LEVELS_PATH}/${MINE}` : LEVELS_PATH;
+    if (route.name === 'levels') return TAB_PATHS[route.tab] ? `${LEVELS_PATH}/${TAB_PATHS[route.tab]}` : LEVELS_PATH;
     if (route.name === 'level') {
         const slug = slugify(route.title);
         return `${LEVELS_PATH}/${route.id}${slug ? `-${slug}` : ''}`;

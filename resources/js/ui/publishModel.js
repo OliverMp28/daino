@@ -10,8 +10,12 @@
 // el nivel queda LISTO PARA PUBLICAR, su autor elige la dificultad entre las que
 // la canción admite (`difficultyChoiceView`) y confirma. Publicado, su
 // dificultad queda fija para todos.
+//
+// T07: además puede esperar a que lo aprueben (REVIEW) o haberse retirado por
+// moderación (REMOVED). Y un nivel propio se puede retirar, borrar y renombrar.
 
 import { DIFFICULTY_NAMES, autoDifficulty } from '../game/levels/difficulty.js';
+import { removedText } from './moderationReasons.js';
 
 /** En qué punto está un nivel respecto al catálogo público. */
 export const PUBLISH_STATE = Object.freeze({
@@ -23,8 +27,12 @@ export const PUBLISH_STATE = Object.freeze({
     READY: 'ready',
     /** El análisis falló: sigue privado, con su audio en el servidor. */
     FAILED: 'failed',
+    /** Su autor ya lo confirmó: espera a que lo apruebe quien modera. */
+    REVIEW: 'review',
     /** En el catálogo. */
     PUBLIC: 'public',
+    /** Retirado por moderación: solo lo ve su autor y no se puede volver a publicar. */
+    REMOVED: 'removed',
 });
 
 /**
@@ -49,13 +57,15 @@ export const STAGE_LABELS = Object.freeze({
 
 /**
  * Fallos que conoce la UI. `retryable`: volver a analizar el MISMO audio puede
- * salir bien (un corte, un tiempo agotado). Si el problema es el archivo, lo
- * que hay que hacer es publicarlo de nuevo con otro, no reintentar.
+ * salir bien (un corte, un tiempo agotado). `reupload`: lo que falla es la copia
+ * del servidor, y subirla otra vez lo arregla. Si el problema es el archivo, ni lo
+ * uno ni lo otro: el nivel es de ESE audio (otro no se admite), así que se borra y
+ * se sube la canción en otro MP3.
  */
 const FAILURES = Object.freeze({
-    decode_failed: { message: 'El archivo no se pudo leer como audio. Publícalo de nuevo con un MP3 válido.', retryable: false },
-    audio_missing: { message: 'El audio ya no está en el servidor. Vuelve a publicarlo.', retryable: false },
-    audio_mismatch: { message: 'El audio del servidor no es el del nivel. Vuelve a publicarlo con el MP3 original.', retryable: false },
+    decode_failed: { message: 'El archivo no se pudo leer como audio. Borra este nivel y sube la canción en otro MP3.', retryable: false },
+    audio_missing: { message: 'El audio ya no está en el servidor. Publícalo de nuevo.', retryable: false, reupload: true },
+    audio_mismatch: { message: 'El audio del servidor no es el del nivel. Publícalo de nuevo.', retryable: false, reupload: true },
     timeout: { message: 'La canción tardó demasiado en analizarse.', retryable: true },
     analyzer_crashed: { message: 'El analizador tuvo un problema.', retryable: true },
     lease_expired: { message: 'El analizador tuvo un problema.', retryable: true },
@@ -71,6 +81,8 @@ const UNKNOWN_FAILURE = Object.freeze({ message: 'El analizador falló por un mo
  */
 export function publishStateFor(level) {
     if (level?.is_public === true) return PUBLISH_STATE.PUBLIC;
+    if (level?.moderation?.state === 'review') return PUBLISH_STATE.REVIEW;
+    if (level?.moderation?.state === 'removed') return PUBLISH_STATE.REMOVED;
     if (level?.pending_public === true) return PUBLISH_STATE.ANALYZING;
     if (level?.publish_ready === true) return PUBLISH_STATE.READY;
     // Un fallo solo cuenta mientras el audio sigue subido: si después lo retiró
@@ -81,7 +93,7 @@ export function publishStateFor(level) {
 
 /**
  * @param {string | null | undefined} code
- * @returns {{ message: string, retryable: boolean }}
+ * @returns {{ message: string, retryable: boolean, reupload?: boolean }}
  */
 export function failureView(code) {
     return (typeof code === 'string' && Object.hasOwn(FAILURES, code)) ? FAILURES[code] : UNKNOWN_FAILURE;
@@ -140,27 +152,54 @@ export function analysisView(summary) {
  *
  * `canPublish`: se puede empezar a publicar (subir el MP3 para analizarlo).
  * `canConfirm`: está listo y su autor puede publicarlo ya, con la dificultad elegida.
+ * `canWithdraw`: se puede dar marcha atrás; `withdrawLabel` dice a qué.
+ * `canDelete`, `canRename`: nivel propio que no está (ni va a estar) a la vista de todos.
+ * `notice`: lo que su autor tiene que saber de la moderación.
  *
  * @param {object} level
  * @returns {{ state: string, badge: string | null, canPublish: boolean, canConfirm: boolean, canRetry: boolean,
- *             analysis: ReturnType<typeof analysisView> }}
+ *             canWithdraw: boolean, withdrawLabel: string | null, canDelete: boolean, canRename: boolean,
+ *             notice: string | null, analysis: ReturnType<typeof analysisView> }}
  */
 export function publishView(level) {
     const state = publishStateFor(level);
     const own = level?.is_mine === true && level?.is_official !== true;
+    const blocked = level?.moderation?.state === 'author_blocked';
     const analysis = state === PUBLISH_STATE.ANALYZING || state === PUBLISH_STATE.FAILED ? analysisView(level.analysis) : null;
+    const submitted = state === PUBLISH_STATE.PUBLIC || state === PUBLISH_STATE.REVIEW;
+    const view = {
+        state,
+        badge: own ? 'Privado' : null,
+        canPublish: false,
+        canConfirm: false,
+        canRetry: false,
+        canWithdraw: false,
+        withdrawLabel: null,
+        canDelete: own && !submitted,
+        canRename: own && !submitted,
+        notice: blocked ? 'Tu cuenta no puede publicar canciones. Puedes seguir jugando las tuyas.' : null,
+        analysis: null,
+    };
     switch (state) {
         case PUBLISH_STATE.PUBLIC:
-            return { state, badge: null, canPublish: false, canConfirm: false, canRetry: false, analysis: null };
+            return { ...view, badge: null, canWithdraw: own, withdrawLabel: 'Retirar' };
+        case PUBLISH_STATE.REVIEW:
+            return { ...view, badge: 'En revisión', canWithdraw: own, withdrawLabel: 'Retirar', notice: 'Está esperando a que la revisen. Aparecerá en el catálogo cuando se apruebe.' };
+        case PUBLISH_STATE.REMOVED:
+            return { ...view, badge: 'Retirada', notice: removedText(level.moderation.reason) };
         case PUBLISH_STATE.ANALYZING:
             // Sin resumen todavía (la lista llegó justo antes del trabajo): en cola.
-            return { state, badge: 'Analizando', canPublish: false, canConfirm: false, canRetry: false, analysis: analysis ?? analysisView({ status: 'queued', attempts: 0 }) };
+            return { ...view, badge: 'Analizando', canWithdraw: own, withdrawLabel: 'Cancelar', analysis: analysis ?? analysisView({ status: 'queued', attempts: 0 }) };
         case PUBLISH_STATE.READY:
-            return { state, badge: 'Listo para publicar', canPublish: false, canConfirm: own, canRetry: false, analysis: null };
+            return { ...view, badge: 'Listo para publicar', canConfirm: own && !blocked, canWithdraw: own, withdrawLabel: 'No publicar' };
         case PUBLISH_STATE.FAILED:
-            return { state, badge: 'Sin publicar', canPublish: own, canConfirm: false, canRetry: own && (analysis?.canRetry ?? false), analysis };
+            return {
+                ...view, badge: 'Sin publicar', analysis,
+                canPublish: own && !blocked && failureView(level.analysis?.error?.code).reupload === true,
+                canRetry: own && !blocked && (analysis?.canRetry ?? false),
+            };
         default:
-            return { state, badge: own ? 'Privado' : null, canPublish: own, canConfirm: false, canRetry: false, analysis: null };
+            return { ...view, canPublish: own && !blocked };
     }
 }
 

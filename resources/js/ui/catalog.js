@@ -18,6 +18,11 @@
 //   - El escenario (T02) se elige en cualquier nivel propio, también publicado:
 //     no cambia el nivel que se juega, solo lo que se ve.
 //
+// Canciones de jugadores (T07): la canción propia se guarda en este navegador
+// (storage/ownSongs.js), así que un nivel privado se juega y se publica sin volver a
+// elegir el MP3; se retira, se borra y se renombra desde su ficha. Quien modera
+// tiene una pestaña más, «Moderar», que se carga aparte (ui/moderation.js).
+//
 // Su aspecto (T04, doc 12): la portada de cada nivel es una miniatura de su
 // escenario a una hora del cielo (coverModel.js, pixel/cover.js), y bajo ella una
 // línea dice hasta dónde has llegado. Las piezas (botones, etiquetas, estrellas)
@@ -35,15 +40,16 @@
 //     (`catalogView`, `onCatalogView`) y el router pone la dirección; y abre la
 //     ficha de un nivel por su número cuando alguien llega con un enlace.
 
-import { isAuthenticated, request as apiRequest, upload as apiUpload, getUser } from '../api/client.js';
+import { isAuthenticated, request as apiRequest, getUser } from '../api/client.js';
 import {
-    getLevels, invalidateLevels, loadMoreLevels, peekLevels, patchCachedLevel,
+    getLevels, loadMoreLevels, peekLevels,
 } from '../api/levelsCache.js';
 import { requestCatalogPlay, requestPrefetch } from './playRequests.js';
-import { canOpenFilePicker, pickFileViaInput, uploadMaxMb } from './upload.js';
+import { canOpenFilePicker, pickFileViaInput, uploadMaxMb, validateMp3 } from './upload.js';
 import { createLocalBests } from '../storage/localBests.js';
+import { ownSongs } from '../storage/ownSongs.js';
 import { cardView, emptyView, sceneChoiceView, tabsFor, PLAY_MODE, formatPoints } from './catalogModel.js';
-import { button, closeButton, el, labelOf, px, pxWords, setLabel, setTag, stars, tag } from './kit.js';
+import { button, closeButton, confirmButton, el, labelOf, px, pxWords, setLabel, setTag, stars, tag } from './kit.js';
 import { paintCover } from './pixel/coverImage.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 import { rankingGhosts, rankingRow } from './rankingRow.js';
@@ -55,9 +61,10 @@ import { routePath } from './routeModel.js';
 import { shareLink } from './share.js';
 import { analysisView, difficultyChoiceView, PUBLISH_STATE } from './publishModel.js';
 import {
-    LEVEL_UPDATED_EVENT, changeDifficulty, changeScene, confirmPublish, retryAnalysis, subscribeAnalysis, trackPending,
-    trackPublish, withdrawPublish,
+    LEVEL_UPDATED_EVENT, changeDetails, changeDifficulty, changeScene, confirmPublish, deleteLevel, retryAnalysis,
+    submitSong, subscribeAnalysis, trackPending, withdrawPublish,
 } from './publishTracker.js';
+import { MODERATION_COUNT_EVENT, newSongsCount } from './moderationCount.js';
 
 const DIALOG_ID = 'modal-catalog';
 const SKELETON_CARDS = 8;
@@ -68,8 +75,10 @@ const localBests = createLocalBests();
 const ui = {
     /** @type {HTMLDialogElement | null} */
     dialog: null,
-    /** @type {'public' | 'mine'} */
+    /** @type {import('./catalogModel.js').CatalogTab} */
     tab: 'public',
+    /** Pestaña pedida que aún no existe para quien mira: la sesión puede llegar tarde. */
+    wantedTab: null,
     /** @type {object | null} nivel abierto en la ficha */
     detail: null,
     /** Contador para descartar respuestas de una vista que ya no está. */
@@ -93,7 +102,7 @@ const viewListeners = new Set();
  * Qué enseña el catálogo ahora: cerrado, la rejilla de una pestaña o la ficha de
  * un nivel (`level`; solo con su número mientras llega de un enlace).
  *
- * @returns {{ open: boolean, tab: 'public' | 'mine', level: { id: number, title: string | null } | null }}
+ * @returns {{ open: boolean, tab: import('./catalogModel.js').CatalogTab, level: { id: number, title: string | null } | null }}
  */
 export function catalogView() {
     const open = ui.dialog?.open === true;
@@ -120,12 +129,22 @@ function releaseSubscriptions() {
     ui.unsubscribers = [];
 }
 
+/** Las pestañas de quien mira ahora. */
+function availableTabs() {
+    return tabsFor(isAuthenticated(), getUser()?.can_moderate === true);
+}
+
+/** Qué enseña un nivel: su marca guardada aquí y si su canción está en este navegador. */
+function viewOf(level) {
+    return cardView(level, localBests.get(level.id), { localAudio: ownSongs.has(level.audio_sha256) });
+}
+
 // --------------------------- API pública ---------------------------
 
 /**
  * Abre el catálogo, en la rejilla o directamente en la ficha de un nivel.
  *
- * @param {{ tab?: 'public' | 'mine', level?: object, levelId?: number, focusLevelId?: number | null }} [opts]
+ * @param {{ tab?: import('./catalogModel.js').CatalogTab, level?: object, levelId?: number, focusLevelId?: number | null }} [opts]
  *        `focusLevelId`: tarjeta que recibe el foco y se trae a la vista (al
  *        volver de una partida con "Niveles", el nivel que se acaba de jugar).
  *        `levelId`: abre la ficha de ese nivel sin tenerlo aún (un enlace).
@@ -133,7 +152,8 @@ function releaseSubscriptions() {
 export function openCatalog(opts = {}) {
     const dialog = ensureDialog();
     const wanted = opts.tab ?? ui.tab;
-    ui.tab = tabsFor(isAuthenticated()).some((t) => t.id === wanted) ? wanted : 'public';
+    ui.tab = availableTabs().some((t) => t.id === wanted) ? wanted : 'public';
+    ui.wantedTab = wanted === ui.tab ? null : wanted;
     ui.detail = null;
     ui.pendingLevelId = null;
     ui.focusLevelId = opts.focusLevelId ?? null;
@@ -162,7 +182,7 @@ async function openDetailById(id, opts = {}) {
     const show = (level) => {
         // Un nivel propio sin publicar vive en «Míos»: "Volver" lleva ahí.
         const tab = level.is_mine === true && level.is_public !== true ? 'mine' : 'public';
-        if (tab !== ui.tab && tabsFor(isAuthenticated()).some((t) => t.id === tab)) {
+        if (tab !== ui.tab && availableTabs().some((t) => t.id === tab)) {
             ui.tab = tab;
             renderShell();
         }
@@ -170,6 +190,7 @@ async function openDetailById(id, opts = {}) {
         openDetail(level, null);
     };
 
+    await ownSongs.ready();
     // ¿Está ya entre lo que se ha cargado? (volver con "adelante" a una ficha).
     for (const tab of opts.fresh ? [] : ['public', 'mine']) {
         const known = peekLevels(tab)?.items.find((l) => l.id === id);
@@ -272,7 +293,13 @@ function ensureDialog() {
     // se cierra cambia las pestañas disponibles.
     const onAuthChange = () => {
         if (!dialog.open) return;
-        if (ui.tab === 'mine' && !isAuthenticated()) ui.tab = 'public';
+        const tabs = availableTabs();
+        if (ui.wantedTab !== null && ui.detail === null && tabs.some((t) => t.id === ui.wantedTab)) {
+            ui.tab = ui.wantedTab;
+            ui.wantedTab = null;
+            viewChanged();
+        }
+        if (!tabs.some((t) => t.id === ui.tab)) ui.tab = 'public';
         const levelId = ui.detail?.id ?? ui.pendingLevelId;
         renderShell();
         // Con una ficha abierta se vuelve a pedir el nivel: con otra sesión cambia lo
@@ -313,7 +340,7 @@ function renderShell() {
     title.id = `${DIALOG_ID}-title`;
 
     // Sin sesión hay una sola colección: sin pestañas que no llevan a ningún sitio.
-    const available = tabsFor(isAuthenticated());
+    const available = availableTabs();
     const tabs = el('div', 'daino-catalog__tabs');
     if (available.length > 1) {
         tabs.setAttribute('role', 'tablist');
@@ -324,12 +351,14 @@ function renderShell() {
             btn.className = 'daino-catalog__tab';
             btn.dataset.interactive = 'true';
             btn.appendChild(pixelText(tab.label));
+            if (tab.id === 'moderate') paintCount(btn, newSongsCount());
             btn.setAttribute('role', 'tab');
             btn.dataset.tab = tab.id;
             btn.setAttribute('aria-selected', String(tab.id === ui.tab));
             btn.addEventListener('click', () => {
                 if (ui.tab === tab.id && ui.detail === null) return;
                 ui.tab = tab.id;
+                ui.wantedTab = null;
                 ui.detail = null;
                 ui.pendingLevelId = null;
                 for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === tab.id));
@@ -362,6 +391,18 @@ function renderShell() {
     dialog.replaceChildren(shell);
 }
 
+/** Cuántas canciones hay sin revisar, en su pestaña (null: aún no se sabe). */
+function paintCount(tabBtn, count) {
+    tabBtn.querySelector('.daino-catalog__count')?.remove();
+    if (count > 0) tabBtn.appendChild(px(String(count), 'daino-catalog__count'));
+    tabBtn.setAttribute('aria-label', count > 0 ? `Moderar: ${count} sin revisar` : 'Moderar');
+}
+
+window.addEventListener(MODERATION_COUNT_EVENT, (ev) => {
+    const tabBtn = ui.dialog?.querySelector('.daino-catalog__tab[data-tab="moderate"]');
+    if (tabBtn) paintCount(tabBtn, ev.detail.count);
+});
+
 function mainEl() {
     return ui.dialog.querySelector(`#${DIALOG_ID}-main`);
 }
@@ -372,6 +413,18 @@ async function renderGrid() {
     const seq = ++ui.renderSeq;
     const tab = ui.tab;
     const main = mainEl();
+
+    if (tab === 'moderate') {
+        releaseSubscriptions();
+        main.replaceChildren();
+        const { mountModeration } = await import('./moderation.js');
+        if (seq !== ui.renderSeq) return;
+        ui.unsubscribers.push(mountModeration(main));
+        return;
+    }
+    // Qué hace pulsar una tarjeta depende de si su canción está guardada aquí.
+    await ownSongs.ready();
+    if (seq !== ui.renderSeq) return;
 
     // Lo cacheado se pinta YA (aunque esté pasado); la red solo lo refresca.
     const stale = peekLevels(tab);
@@ -490,7 +543,7 @@ function paintGrid(main, tab, page) {
  * entera, que JUEGA, y el de detalles, que abre la ficha.
  */
 function renderCard(level) {
-    const view = cardView(level, localBests.get(level.id));
+    const view = viewOf(level);
     const li = el('li', 'daino-card');
     li.dataset.mode = view.playMode;
 
@@ -537,7 +590,7 @@ function renderCard(level) {
 
     const foot = el('div', 'daino-card__foot');
     if (needsFile) {
-        foot.append(px('Juega con tu MP3', 'daino-card__best is-empty'));
+        foot.append(px('Falta su MP3', 'daino-card__best is-empty'));
     } else if (view.best) {
         const pct = px(view.best.percentage, 'daino-card__best');
         if (view.best.completed) pct.dataset.done = 'true';
@@ -594,7 +647,7 @@ function openDetail(level, fromButton, opts = {}) {
         ui.returnFocus = `${kind}[data-level-id="${CSS.escape(fromButton.dataset.levelId)}"]`;
     }
     const seq = ++ui.renderSeq;
-    const view = cardView(level, localBests.get(level.id));
+    const view = viewOf(level);
     const publish = view.publish;
     const main = mainEl();
     main.innerHTML = '';
@@ -659,7 +712,7 @@ function openDetail(level, fromButton, opts = {}) {
         status.textContent = 'Este nivel no tiene audio publicado.';
     }
     if (view.playMode === PLAY_MODE.NEEDS_FILE) {
-        status.textContent = 'Es privado: su audio está en tu equipo. Para jugarlo, elige el MP3 con el que lo creaste.';
+        status.textContent = 'Su canción no está en este navegador: creaste el nivel en otro, o se borraron sus datos. Elige el mismo MP3 (otro no vale) y queda guardada.';
     }
 
     // Un nivel publicado tiene una dirección que cualquiera puede abrir (T06).
@@ -676,9 +729,10 @@ function openDetail(level, fromButton, opts = {}) {
     }
     if (publish.canPublish) {
         const failed = publish.state === PUBLISH_STATE.FAILED;
-        const start = button(failed ? 'Publicar de nuevo…' : 'Publicar…');
-        start.addEventListener('click', () => { void publishLevel(level, start, status); });
+        const start = button(failed ? 'Publicar de nuevo' : 'Publicar');
+        start.addEventListener('click', () => { void publishLevel(level, start, status, guarded); });
         actions.appendChild(start);
+        guarded.push(start);
     }
 
     let choice = null;
@@ -688,25 +742,21 @@ function openDetail(level, fromButton, opts = {}) {
         confirm.addEventListener('click', () => { void confirmLevelPublish(level, confirm, status, guarded); });
         actions.appendChild(confirm);
         guarded.push(confirm);
-
-        const withdraw = el('button', 'daino-detail__withdraw', 'No publicar');
-        withdraw.type = 'button';
-        withdraw.dataset.interactive = 'true';
-        withdraw.title = 'Vuelve a ser privado y su audio se borra del servidor';
-        withdraw.addEventListener('click', () => { void withdrawLevel(level, withdraw, status); });
-        actions.appendChild(withdraw);
-        guarded.push(withdraw);
-
         choice = renderDifficultyChoice(level, guarded, status);
     }
 
     // Orden de lectura: primero la dificultad (se elige antes de jugar o publicar).
     if (choice !== null) info.appendChild(choice);
     info.append(actions, status);
+    if (publish.notice !== null) {
+        const notice = el('p', 'daino-detail__notice', publish.notice);
+        notice.dataset.state = publish.state;
+        info.appendChild(notice);
+    }
     if (publish.canPublish && publish.state === PUBLISH_STATE.PRIVATE) {
         info.appendChild(el('p', 'daino-detail__hint', serverAnalysisOn()
-            ? 'Publicar sube tu MP3 y lo analizamos a fondo. Después eliges su dificultad —solo las que admita la canción— y lo publicas.'
-            : 'Publicar sube tu MP3 y lo publica al momento, tal como lo juegas ahora. El análisis a fondo en el servidor no está activo: por ahora no se puede elegir otra dificultad.'));
+            ? 'Publicar sube tu canción y la analizamos a fondo. Después eliges su dificultad —solo las que admita— y lo confirmas.'
+            : 'Publicar sube tu canción y la publica al momento, tal como la juegas ahora. El análisis a fondo en el servidor no está activo: por ahora no se puede elegir otra dificultad.'));
     }
     if (publish.canConfirm) {
         info.appendChild(el('p', 'daino-detail__hint',
@@ -716,6 +766,8 @@ function openDetail(level, fromButton, opts = {}) {
     if (publish.analysis !== null) {
         info.appendChild(renderAnalysisPanel(level, publish));
     }
+    const manage = renderManage(level, publish, status, guarded);
+    if (manage !== null) info.appendChild(manage);
     const sceneChoice = renderSceneChoice(level, status);
     if (sceneChoice !== null) info.appendChild(sceneChoice);
 
@@ -828,53 +880,59 @@ function serverAnalysisOn() {
     return document.querySelector('meta[name="daino:server-analysis"]')?.getAttribute('content') !== 'off';
 }
 
-/** Paso 1: sube el MP3 del nivel privado para que el servidor lo analice. */
-async function publishLevel(level, btn, status) {
-    // El nivel es privado: su MP3 está en el equipo del autor. El servidor
-    // comprueba que el archivo es exactamente el del chart.
-    if (!canOpenFilePicker()) return;
-    const file = await new Promise((resolve) => {
+/**
+ * Paso 1: sube la canción para que el servidor la analice. La guardada en este
+ * navegador, sin preguntar nada; solo si no está se pide el archivo.
+ */
+async function publishLevel(level, btn, status, guarded) {
+    status.textContent = '';
+    // El selector solo se abre dentro del clic: primero lo que se sabe sin esperar.
+    let blob = null;
+    if (ownSongs.has(level.audio_sha256)) blob = await ownSongs.blob(level.audio_sha256);
+    if (blob === null) {
+        blob = await pickSong();
+        if (blob === null) return;
+        const problem = validateMp3(blob);
+        if (problem !== null) {
+            status.textContent = problem;
+            return;
+        }
+    }
+
+    for (const b of guarded) b.disabled = true;
+    const original = labelOf(btn);
+    setLabel(btn, 'Subiendo…');
+    const res = await submitSong(level, blob);
+    if (!res.ok) {
+        for (const b of guarded) b.disabled = false;
+        setLabel(btn, original);
+        status.textContent = res.message;
+        return;
+    }
+    // La ficha pasa a enseñar el progreso; el tracker sigue aunque se cierre.
+    if (ui.detail?.id === level.id) openDetail({ ...level, ...res.level }, null);
+    if (res.analyzing) showToast('Subida. La estamos analizando: cuando termine, eliges su dificultad y la publicas.', 'info');
+    else announcePublished(res.level);
+}
+
+/** Lo que pasó al publicar: ya está en el catálogo, o espera a que la aprueben. */
+function announcePublished(level, difficultyName = '') {
+    showToast(level.is_public === true
+        ? `¡Publicado${difficultyName ? ` en ${difficultyName}` : ''}! Ya aparece en el catálogo.`
+        : 'Enviado. Aparecerá en el catálogo cuando lo revisen.', 'info');
+}
+
+/** El MP3 que elija el jugador, o null. */
+function pickSong() {
+    if (!canOpenFilePicker()) return Promise.resolve(null);
+    return new Promise((resolve) => {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'audio/mpeg,.mp3';
-        input.onchange = (e) => resolve(e.target.files[0] ?? null);
+        input.onchange = () => resolve(input.files?.[0] ?? null);
         input.oncancel = () => resolve(null);
         input.click();
     });
-    if (file === null) return;
-
-    btn.disabled = true;
-    const original = labelOf(btn);
-    setLabel(btn, 'Subiendo…');
-    status.textContent = '';
-
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await apiUpload(`/api/levels/${level.id}/upload`, fd);
-
-    if (res.status === 202 && res.data?.id === level.id) {
-        // Subido; el servidor lo analiza. La ficha pasa a enseñar el progreso y
-        // el tracker sigue aunque se cierre: al terminar, se elige la dificultad.
-        patchCachedLevel(res.data);
-        trackPublish(res.data);
-        if (ui.detail?.id === level.id) openDetail(res.data, null);
-        showToast('Subido. Lo estamos analizando: cuando termine, eliges su dificultad y lo publicas.', 'info');
-        return;
-    }
-    if (res.ok && res.data?.id === level.id) {
-        // Sin analizador en el servidor: publicado al instante con el chart local.
-        patchCachedLevel(res.data);
-        invalidateLevels('public');
-        if (ui.detail?.id === level.id) openDetail(res.data, null);
-        showToast('¡Publicado! Ya aparece en el catálogo.', 'info');
-        return;
-    }
-    btn.disabled = false;
-    setLabel(btn, original);
-    status.textContent = res.status === 409 ? 'Ya tienes un nivel público con ese título.'
-        : res.status === 413 ? 'Archivo demasiado grande.'
-            : res.status === 422 ? (res.data?.fields?.file ?? 'El archivo no es válido.')
-                : `No se pudo publicar (error ${res.status}).`;
 }
 
 /** Paso 2: publica ya, con la dificultad elegida. */
@@ -888,21 +946,167 @@ async function confirmLevelPublish(level, btn, status, guarded) {
         return;
     }
     if (ui.detail?.id === level.id) openDetail({ ...level, ...res.level }, null);
-    const name = DIFFICULTY_NAMES[res.level.difficulty] ?? '';
-    showToast(`¡Publicado${name ? ` en ${name}` : ''}! Ya aparece en el catálogo.`, 'info');
+    announcePublished(res.level, DIFFICULTY_NAMES[res.level.difficulty] ?? '');
 }
 
-async function withdrawLevel(level, btn, status) {
-    btn.disabled = true;
-    status.textContent = '';
-    const res = await withdrawPublish(level);
-    if (!res.ok) {
-        btn.disabled = false;
-        status.textContent = res.message;
-        return;
+/**
+ * Lo que se puede hacer con un nivel propio además de jugarlo y publicarlo:
+ * cambiarle el nombre, retirarlo o borrarlo. Debajo de jugar y publicar, más pequeño
+ * y sin color de acción: no es a lo que se viene.
+ *
+ * @returns {HTMLElement | null}
+ */
+function renderManage(level, publish, status, guarded) {
+    if (!publish.canRename && !publish.canWithdraw && !publish.canDelete) return null;
+    const box = el('div', 'daino-manage');
+    const row = el('div', 'daino-manage__row');
+    const note = el('p', 'daino-manage__note');
+    note.setAttribute('role', 'status');
+    const explain = (text) => {
+        note.textContent = text;
+        // Lo que se va a perder tiene que leerse antes de la segunda pulsación.
+        if (text !== '') note.scrollIntoView({ block: 'nearest' });
+    };
+    const busy = (on) => { for (const b of guarded) b.disabled = on; };
+
+    if (publish.canRename) {
+        const rename = button('Cambiar nombre', 'daino-btn daino-btn--sm');
+        rename.addEventListener('click', () => { openRename(level, box, row); });
+        row.appendChild(rename);
+        guarded.push(rename);
     }
-    if (ui.detail?.id === level.id) openDetail({ ...level, ...res.level, analysis: null }, null);
-    showToast('No se publicará: vuelve a ser privado y su audio se ha borrado del servidor.', 'info');
+    if (publish.canWithdraw) {
+        const what = withdrawTexts(publish.state);
+        const withdraw = confirmButton({
+            label: publish.withdrawLabel,
+            confirm: what.confirm,
+            className: 'daino-btn daino-btn--sm daino-btn--danger',
+            onArm: () => explain(what.explain),
+            onDisarm: () => explain(''),
+            onConfirm: async () => {
+                busy(true);
+                explain('');
+                status.textContent = '';
+                const res = await withdrawPublish(level);
+                if (!res.ok) {
+                    busy(false);
+                    status.textContent = res.message;
+                    return;
+                }
+                if (ui.detail?.id === level.id) openDetail({ ...level, ...res.level, analysis: null }, null);
+                showToast(what.done, 'info');
+            },
+        });
+        row.appendChild(withdraw);
+        guarded.push(withdraw);
+    }
+    if (publish.canDelete) {
+        const remove = confirmButton({
+            label: 'Borrar',
+            confirm: 'Sí, borrar',
+            className: 'daino-btn daino-btn--sm daino-btn--danger',
+            onArm: () => explain('Se borran el nivel, sus marcas y la canción guardada en este navegador. Pulsa otra vez para confirmar.'),
+            onDisarm: () => explain(''),
+            onConfirm: async () => {
+                busy(true);
+                explain('');
+                const res = await deleteLevel(level);
+                if (!res.ok) {
+                    busy(false);
+                    status.textContent = res.message;
+                    return;
+                }
+                showToast(`«${level.title}» se ha borrado.`, 'info');
+                if (ui.detail?.id === level.id) closeDetail();
+            },
+        });
+        row.appendChild(remove);
+        guarded.push(remove);
+    }
+    box.append(row, note);
+    return box;
+}
+
+/** Qué se avisa y qué se dice al dar marcha atrás, según en qué punto estaba. */
+function withdrawTexts(state) {
+    if (state === PUBLISH_STATE.PUBLIC) {
+        return {
+            confirm: 'Sí, retirar',
+            explain: 'Sale del catálogo: su audio se borra del servidor y su ranking deja de verse. Si la vuelves a publicar, el ranking empieza de cero. Pulsa otra vez para confirmar.',
+            done: 'Retirado del catálogo. Sigue en «Míos», solo para ti.',
+        };
+    }
+    if (state === PUBLISH_STATE.ANALYZING) {
+        return {
+            confirm: 'Sí, cancelar',
+            explain: 'Deja de analizarse y su audio se borra del servidor. Pulsa otra vez para confirmar.',
+            done: 'Cancelado: sigue siendo privado.',
+        };
+    }
+    return {
+        confirm: 'Sí, no publicar',
+        explain: 'Vuelve a ser privado y su audio se borra del servidor. Pulsa otra vez para confirmar.',
+        done: 'No se publicará: vuelve a ser privado y su audio se ha borrado del servidor.',
+    };
+}
+
+/** El nombre de un nivel nace siendo el del archivo: aquí se corrige, en la propia ficha. */
+function openRename(level, box, row) {
+    row.hidden = true;
+    const editor = el('div', 'daino-manage__editor');
+    const title = textInput('Título', level.title, 120);
+    const artist = textInput('Artista', level.artist ?? '', 120);
+    const error = el('p', 'daino-manage__note');
+    error.setAttribute('role', 'alert');
+    const save = button('Guardar', 'daino-btn daino-btn--sm daino-btn--strong');
+    const cancel = button('Cancelar', 'daino-btn daino-btn--sm');
+    const close = () => {
+        editor.remove();
+        row.hidden = false;
+        row.querySelector('button')?.focus();
+    };
+    const submit = async () => {
+        save.disabled = true;
+        error.textContent = '';
+        const res = await changeDetails(level, { title: title.input.value.trim(), artist: artist.input.value.trim() });
+        if (!res.ok) {
+            save.disabled = false;
+            error.textContent = res.message;
+            return;
+        }
+        if (ui.detail?.id === level.id) openDetail({ ...level, ...res.level }, null, { focus: '.daino-manage button' });
+    };
+    save.addEventListener('click', () => { void submit(); });
+    cancel.addEventListener('click', close);
+    // Sin <form>: el iframe de Vout no deja enviarlos. Enter guarda; Esc deja de editar
+    // (y no cierra la ficha).
+    editor.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && ev.target instanceof HTMLInputElement) void submit();
+        if (ev.key === 'Escape') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            close();
+        }
+    });
+    const buttons = el('div', 'daino-manage__row');
+    buttons.append(save, cancel);
+    editor.append(title.field, artist.field, buttons, error);
+    box.prepend(editor);
+    title.input.focus();
+    title.input.select();
+}
+
+function textInput(label, value, maxLength) {
+    const field = el('label', 'daino-manage__field');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'daino-input';
+    input.value = value;
+    input.maxLength = maxLength;
+    input.autocomplete = 'off';
+    input.dataset.interactive = 'true';
+    field.append(px(label, 'daino-manage__label'), input);
+    return { field, input };
 }
 
 async function retryLevelAnalysis(level, btn, status) {

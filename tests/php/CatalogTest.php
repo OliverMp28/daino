@@ -53,7 +53,7 @@ function makeUserLevel(\App\Models\User $user, string $name, bool $public): Leve
         'generator_seed' => '1', 'audio_sha256' => sha("user-{$name}"),
     ]);
     if ($public) {
-        $level->setPublic(true, "levels/{$level->id}.mp3");
+        makePublic($level, "levels/{$level->id}.mp3");
     }
     return $level;
 }
@@ -294,7 +294,7 @@ test('GET /api/me devuelve el perfil público del portador del token', function 
     $user = makeUser('embebido');
     AuthContext::set($user);
     $data = decode((new MeApiController())->show(Request::make('GET', '/api/me')));
-    assertSame(['user' => ['vout_id' => $user->voutId, 'username' => $user->username, 'avatar_url' => null]], $data);
+    assertSame(['user' => ['vout_id' => $user->voutId, 'username' => $user->username, 'avatar_url' => null, 'can_moderate' => false]], $data);
 });
 
 test('D21: la shell deja que Vout la embeba, y solo Vout', function (): void {

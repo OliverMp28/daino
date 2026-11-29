@@ -42,7 +42,7 @@ function publicLevelTitled(string $title): Level
         'user_id' => $user->id, 'title' => $title, 'duration_sec' => 157, 'difficulty' => 2,
         'generator_seed' => '1', 'audio_sha256' => sha('enlace-' . $title),
     ]);
-    $level->setPublic(true, "levels/{$level->id}.mp3");
+    makePublic($level, "levels/{$level->id}.mp3");
     return Level::findById($level->id);
 }
 

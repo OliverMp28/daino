@@ -17,6 +17,7 @@ use App\Services\PublishService;
  *   /                      el menú
  *   /niveles               el catálogo
  *   /niveles/mios          el catálogo, en «Míos»
+ *   /niveles/moderar       el catálogo, en «Moderar» (T07)
  *   /niveles/12-one-day    la ficha de un nivel: lo que se comparte
  *
  * Qué se enseña en cada una lo decide el cliente (resources/js/ui/routeModel.js);
@@ -60,7 +61,7 @@ final class HomeController
     public function level(Request $req, array $params): Response
     {
         $ref = $params['ref'] ?? '';
-        if ($ref === 'mios') {
+        if ($ref === 'mios' || $ref === 'moderar') {
             return self::catalogPage();
         }
         if (preg_match('/^([1-9]\d{0,9})(?:-.*)?$/', $ref, $m) !== 1) {

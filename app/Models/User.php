@@ -24,6 +24,8 @@ final class User
         public ?string $avatarUrl,
         public readonly string $createdAt,
         public ?string $lastLoginAt,
+        /** T07: desde cuándo no puede publicar canciones (null: puede). */
+        public ?string $publishBlockedAt = null,
     ) {
     }
 
@@ -151,6 +153,39 @@ final class User
         }
     }
 
+    public function setPublishBlocked(bool $blocked): void
+    {
+        $value = $blocked ? ($this->publishBlockedAt ?? date('Y-m-d H:i:s')) : null;
+        Database::getInstance()->prepare('UPDATE users SET publish_blocked_at = :at WHERE id = :id')
+            ->execute(['at' => $value, 'id' => $this->id]);
+        $this->publishBlockedAt = $value;
+    }
+
+    /**
+     * Autores que no pueden publicar, el último bloqueado primero.
+     *
+     * @return list<array{vout_id: string, username: string, avatar_url: ?string, blocked_at: string}>
+     */
+    public static function publishBlocked(string $search, int $limit, int $offset): array
+    {
+        $stmt = Database::getInstance()->prepare(
+            "SELECT vout_id, username, avatar_url, publish_blocked_at AS blocked_at FROM users
+             WHERE publish_blocked_at IS NOT NULL AND username LIKE :q
+             ORDER BY publish_blocked_at DESC, id DESC LIMIT {$limit} OFFSET {$offset}",
+        );
+        $stmt->execute(['q' => Database::likePattern($search)]);
+        return $stmt->fetchAll();
+    }
+
+    public static function countPublishBlocked(string $search = ''): int
+    {
+        $stmt = Database::getInstance()->prepare(
+            'SELECT COUNT(*) FROM users WHERE publish_blocked_at IS NOT NULL AND username LIKE :q',
+        );
+        $stmt->execute(['q' => Database::likePattern($search)]);
+        return (int) $stmt->fetchColumn();
+    }
+
     public function delete(): void
     {
         $stmt = Database::getInstance()->prepare('DELETE FROM users WHERE id = :id');
@@ -169,6 +204,7 @@ final class User
             avatarUrl:   $row['avatar_url'] === null ? null : (string) $row['avatar_url'],
             createdAt:   (string) $row['created_at'],
             lastLoginAt: $row['last_login_at'] === null ? null : (string) $row['last_login_at'],
+            publishBlockedAt: ($row['publish_blocked_at'] ?? null) === null ? null : (string) $row['publish_blocked_at'],
         );
     }
 }

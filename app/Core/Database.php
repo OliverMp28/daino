@@ -49,6 +49,37 @@ final class Database
     }
 
     /**
+     * Ejecuta `$fn` en una transacción, o en la que ya hubiera abierta (que la
+     * confirma o la revierte quien la abrió).
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public static function transaction(callable $fn): mixed
+    {
+        $pdo = self::getInstance();
+        if ($pdo->inTransaction()) {
+            return $fn();
+        }
+        $pdo->beginTransaction();
+        try {
+            $result = $fn();
+            $pdo->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Texto de búsqueda como patrón de LIKE ("contiene"), con sus comodines escapados. */
+    public static function likePattern(string $text): string
+    {
+        return '%' . addcslashes($text, '\\%_') . '%';
+    }
+
+    /**
      * Reset de la instancia. Solo para tests; en runtime nunca debería usarse.
      */
     public static function reset(): void

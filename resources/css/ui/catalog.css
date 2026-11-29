@@ -490,23 +490,6 @@ dialog.daino-catalog[open] {
     color: var(--d-mute);
 }
 
-.daino-detail__withdraw {
-    padding: 0.4rem 0.35rem;
-    border: none;
-    background: transparent;
-    color: var(--d-mute);
-    font: inherit;
-    font-size: 0.85rem;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    cursor: pointer;
-}
-
-.daino-detail__withdraw:hover:not(:disabled) { color: var(--d-bone); }
-.daino-detail__withdraw:disabled { opacity: 0.45; cursor: not-allowed; }
-.daino-detail__withdraw:focus-visible,
-.daino-detail__withdraw[data-pointed] { outline: var(--u2) solid var(--d-spike); outline-offset: var(--u2); }
-
 /* ----- Lo que elige el autor: dificultad (Ola 5) y escenario (T02.1) ----- */
 
 .daino-choice {

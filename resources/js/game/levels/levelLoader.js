@@ -13,11 +13,12 @@
 //   - loadLocal(file)           "Subir mi canción". El análisis (lo caro) se
 //                               cachea por hash del archivo: soltar el mismo MP3
 //                               otra vez no lo vuelve a analizar.
-//   - loadLocal(file, {level})  Ola 2, defecto D11: un nivel PRIVADO propio. Su
-//                               audio no está en el servidor (Local-First), así
-//                               que el jugador aporta el archivo y se comprueba
-//                               que es exactamente el del nivel antes de usar
-//                               su chart guardado.
+//   - loadCatalog de un nivel PRIVADO propio (T07): su audio no está en el servidor
+//                               (Local-First) sino guardado en este navegador.
+//   - loadLocal(file, {level})  El mismo nivel cuando su canción NO está aquí (otro
+//                               equipo, datos borrados): el jugador aporta el
+//                               archivo y se comprueba que es exactamente el del
+//                               nivel antes de usar su chart guardado.
 //
 //   - prefetchCatalog(level)    Ola 2: al abrir la ficha de un nivel se
 //                               descargan audio y chart en paralelo y el audio
@@ -44,7 +45,7 @@ export const LOAD_STAGE = Object.freeze({
 
 export class LevelLoadError extends Error {
     /**
-     * @param {'network'|'not_found'|'audio_mismatch'|'decode_failed'} code
+     * @param {'network'|'not_found'|'audio_mismatch'|'audio_not_here'|'decode_failed'} code
      * @param {string} message
      * @param {unknown} [cause]
      */
@@ -64,6 +65,7 @@ export class LevelLoadError extends Error {
  * @property {string} sha256
  * @property {string} title
  * @property {number | null} levelId
+ * @property {Blob} [audioBlob]  Solo de un archivo local: sus bytes, los que dieron `sha256`.
  * @property {{ decoded: boolean, audio: boolean, analysis: boolean, chart: boolean, prefetched: boolean }} fromCache
  */
 
@@ -209,6 +211,7 @@ export function createLevelLoader(deps) {
             const bytes = await file.arrayBuffer();
             // Hash ANTES de decodificar: decodeAudioData desengancha el buffer.
             const sha256 = await hash(bytes);
+            const audioBlob = new Blob([bytes], { type: 'audio/mpeg' });
 
             if (level !== null && typeof level.audio_sha256 === 'string' && level.audio_sha256 !== sha256) {
                 // Comprobarlo ANTES de decodificar: con otro audio el chart del
@@ -232,6 +235,7 @@ export function createLevelLoader(deps) {
                 audioBuffer, chart, analysis, sha256,
                 title: level !== null ? level.title : stripExtension(file.name),
                 levelId: level !== null ? level.id : null,
+                audioBlob,
                 fromCache,
             };
         },
@@ -274,6 +278,8 @@ export function createLevelLoader(deps) {
                 let bytes = expectedSha !== null ? await cache.getAudio(expectedSha) : null;
                 if (bytes !== null) {
                     fromCache.audio = true;
+                } else if (level.has_audio === false) {
+                    throw new LevelLoadError('audio_not_here', `La canción de «${level.title}» ya no está guardada en este navegador. Elige su MP3 para jugarla.`);
                 } else {
                     ({ bytes, sha: sha256 } = await downloadVerified(level, onStage));
                 }

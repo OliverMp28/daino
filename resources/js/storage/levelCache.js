@@ -2,8 +2,12 @@
 //
 // Responde a "¿por qué a la segunda vez vuelve a descargarse?". Guarda, por
 // hash del audio:
-//   - audio    Bytes del MP3 de niveles del catálogo (no de archivos locales:
-//              esos ya están en el disco del usuario y no los duplicamos).
+//   - audio    Bytes del MP3 de niveles del catálogo.
+//   - own      Bytes de las canciones propias (T07): el MP3 con el que el jugador
+//              creó un nivel suyo. Sin él, un nivel privado no se puede jugar ni
+//              publicar (su audio no está en el servidor), y pedir otra vez el
+//              archivo cada vez es lo que había. Presupuesto aparte: lo que se
+//              juega del catálogo, que se puede volver a bajar, no las desaloja.
 //   - analysis Resultado del análisis — lo caro. Reanalizar el mismo archivo
 //              pasa de ~1 s a 0.
 //   - charts   Charts descargados del servidor, por nivel y versión.
@@ -23,21 +27,29 @@
 //     analizar. Jamás debe impedir jugar.
 
 const DB_NAME = 'daino';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const STORES = Object.freeze(['audio', 'analysis', 'charts', 'own']);
 
 export const DEFAULT_LIMITS = Object.freeze({
     /** ~40 canciones de 5-6 MB. */
     audioMaxBytes: 250 * 1024 * 1024,
     audioMaxEntries: 60,
+    ownMaxBytes: 400 * 1024 * 1024,
+    ownMaxEntries: 100,
     analysisMaxEntries: 300,
     chartMaxEntries: 500,
 });
 
 /**
  * @typedef {Object} LevelCache
- * @property {(sha: string) => Promise<ArrayBuffer|null>} getAudio
+ * @property {(sha: string) => Promise<ArrayBuffer|null>} getAudio  Del catálogo o propia.
  * @property {(sha: string) => Promise<boolean>} hasAudio
  * @property {(sha: string, bytes: ArrayBuffer|Uint8Array) => Promise<void>} putAudio
+ * @property {(sha: string) => Promise<Blob|null>} getOwn
+ * @property {(sha: string, blob: Blob) => Promise<void>} putOwn
+ * @property {(sha: string) => Promise<void>} dropOwn
+ * @property {() => Promise<string[]>} ownHashes  Canciones propias guardadas aquí.
+ * @property {() => Promise<void>} clear  Lo borra todo.
  * @property {(sha: string, analyzerKey: string) => Promise<object|null>} getAnalysis
  * @property {(sha: string, analyzerKey: string, analysis: object) => Promise<void>} putAnalysis
  * @property {(key: string) => Promise<object|null>} getChart
@@ -79,7 +91,7 @@ export function createLevelCache(opts = {}) {
  */
 export function createMemoryLevelCache(opts = {}) {
     const limits = { ...DEFAULT_LIMITS, ...(opts.limits ?? {}) };
-    const stores = { audio: new Map(), analysis: new Map(), charts: new Map() };
+    const stores = { audio: new Map(), analysis: new Map(), charts: new Map(), own: new Map() };
     let clock = 0;
 
     function touch(store, key) {
@@ -106,10 +118,27 @@ export function createMemoryLevelCache(opts = {}) {
             const rec = touch('audio', sha);
             // Copia: quien decodifique el buffer lo desengancha (detach) y
             // dejaría inservible la entrada cacheada.
-            return rec === undefined ? null : rec.bytes === 0 ? new ArrayBuffer(0) : rec.data.slice(0);
+            if (rec !== undefined) return rec.bytes === 0 ? new ArrayBuffer(0) : rec.data.slice(0);
+            return (await touch('own', sha)?.blob.arrayBuffer()) ?? null;
         },
         async hasAudio(sha) {
-            return stores.audio.has(sha);
+            return stores.audio.has(sha) || stores.own.has(sha);
+        },
+        async getOwn(sha) {
+            return touch('own', sha)?.blob ?? null;
+        },
+        async putOwn(sha, blob) {
+            stores.own.set(sha, { key: sha, blob, bytes: blob.size, lastUsed: ++clock });
+            evict('own', limits.ownMaxEntries, limits.ownMaxBytes);
+        },
+        async dropOwn(sha) {
+            stores.own.delete(sha);
+        },
+        async ownHashes() {
+            return [...stores.own.keys()];
+        },
+        async clear() {
+            for (const map of Object.values(stores)) map.clear();
         },
         async putAudio(sha, bytes) {
             const data = toArrayBuffer(bytes);
@@ -150,14 +179,22 @@ function createIdbLevelCache({ limits }) {
             const req = indexedDB.open(DB_NAME, DB_VERSION);
             req.onupgradeneeded = () => {
                 const db = req.result;
-                for (const name of ['audio', 'analysis', 'charts']) {
+                for (const name of STORES) {
                     if (!db.objectStoreNames.contains(name)) {
                         const store = db.createObjectStore(name, { keyPath: 'key' });
                         store.createIndex('lastUsed', 'lastUsed');
                     }
                 }
             };
-            req.onsuccess = () => resolve(req.result);
+            req.onsuccess = () => {
+                // Otra pestaña con una versión más nueva de Daino: se suelta la base
+                // para no impedirle actualizarla (aquí se sigue sin caché).
+                req.result.onversionchange = () => {
+                    req.result.close();
+                    disabled = true;
+                };
+                resolve(req.result);
+            };
             req.onerror = () => reject(req.error);
             // Otra pestaña con una versión vieja abierta: no esperar para siempre.
             req.onblocked = () => reject(new Error('IndexedDB bloqueada por otra pestaña'));
@@ -238,17 +275,45 @@ function createIdbLevelCache({ limits }) {
         kind: 'indexeddb',
         getAudio(sha) {
             return safely('getAudio', null, async (db) => {
-                const rec = await getRecord(db, 'audio', sha);
+                const rec = await getRecord(db, 'audio', sha) ?? await getRecord(db, 'own', sha);
                 return rec === undefined ? null : await rec.blob.arrayBuffer();
+            });
+        },
+        getOwn(sha) {
+            return safely('getOwn', null, async (db) => (await getRecord(db, 'own', sha))?.blob ?? null);
+        },
+        putOwn(sha, blob) {
+            return safely('putOwn', undefined, (db) => putAndEvict(db, 'own', {
+                key: sha, blob, bytes: blob.size, lastUsed: Date.now(),
+            }, limits.ownMaxEntries, limits.ownMaxBytes));
+        },
+        dropOwn(sha) {
+            return safely('dropOwn', undefined, async (db) => {
+                const tx = db.transaction('own', 'readwrite');
+                tx.objectStore('own').delete(sha);
+                await txDone(tx);
+            });
+        },
+        ownHashes() {
+            return safely('ownHashes', [], async (db) => {
+                const tx = db.transaction('own', 'readonly');
+                return (await reqToPromise(tx.objectStore('own').getAllKeys())).map(String);
+            });
+        },
+        clear() {
+            return safely('clear', undefined, async (db) => {
+                const tx = db.transaction([...STORES], 'readwrite');
+                for (const name of STORES) tx.objectStore(name).clear();
+                await txDone(tx);
             });
         },
         hasAudio(sha) {
             // Sin leer el Blob ni tocar el "último uso": solo decide si hace
             // falta descargar (precarga especulativa).
             return safely('hasAudio', false, async (db) => {
-                const tx = db.transaction('audio', 'readonly');
-                const n = await reqToPromise(tx.objectStore('audio').count(sha));
-                return n > 0;
+                const tx = db.transaction(['audio', 'own'], 'readonly');
+                const counts = await Promise.all(['audio', 'own'].map((name) => reqToPromise(tx.objectStore(name).count(sha))));
+                return counts.some((n) => n > 0);
             });
         },
         putAudio(sha, bytes) {

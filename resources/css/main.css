@@ -17,6 +17,7 @@
  *   hud.css         HUD de la partida
  *   dialogs.css     paneles (ranking, perfil, ajustes, subir canción), avisos y carga
  *   catalog.css     catálogo de niveles y ficha
+ *   moderation.css  niveles propios (retirar, borrar, renombrar) y «Moderar»
  *   run.css         panel de pausa y de resultados
  *   dev.css         herramientas de desarrollo y de prueba (`bun run dev`, `?perf=1`, `?voutdebug=1`)
  */
@@ -29,5 +30,6 @@
 @import "./ui/hud.css";
 @import "./ui/dialogs.css";
 @import "./ui/catalog.css";
+@import "./ui/moderation.css";
 @import "./ui/run.css";
 @import "./ui/dev.css";

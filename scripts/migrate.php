@@ -74,7 +74,14 @@ foreach ($pending as $file) {
     }
     echo "Aplicando: {$file} ... ";
     try {
-        $pdo->exec($sql);
+        // Sentencia a sentencia: `exec` solo informa del error de la primera, y un
+        // fallo en las demás se daría por aplicado.
+        $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);   // varias sentencias por consulta
+        $result = $pdo->query($sql);
+        while ($result !== false && $result->nextRowset()) {
+            // cada paso lanza si su sentencia falló
+        }
+        $result = null;
         $stmt = $pdo->prepare('INSERT INTO _migrations (name) VALUES (:name)');
         $stmt->execute(['name' => $file]);
         echo "OK\n";

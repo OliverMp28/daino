@@ -183,11 +183,17 @@ test('tarjeta de comunidad y propias: autor, publicar, y qué hace pulsarla en c
     const view = cardView(privateMine);
     assert.equal(view.players, null, 'en lo privado el único jugador es su autor: no se cuenta');
     assert.equal(view.playMode, PLAY_MODE.NEEDS_FILE);
-    assert.equal(view.playLabel, 'Elegir MP3 y jugar');
-    assert.match(view.actionLabel, /^Elegir el MP3 de «HOPE» y jugar/);
+    assert.equal(view.playLabel, 'Elegir su MP3');
+    assert.match(view.actionLabel, /^Elegir el MP3 de «HOPE» para jugarlo/);
     assert.equal(view.canPublish, true);
     assert.equal(view.badge, 'Privado');
     assert.equal(view.byline, 'Tu nivel', 'lo tuyo no dice "por <tu nombre>"');
+
+    // Con la canción guardada en este navegador se juega sin elegir nada (T07).
+    const here = cardView(privateMine, null, { localAudio: true });
+    assert.deepEqual([here.playMode, here.playLabel, here.canPublish], [PLAY_MODE.CATALOG, 'Jugar', true]);
+    assert.equal(playModeFor({ ...privateMine, pending_public: true }, { localAudio: true }), PLAY_MODE.UNAVAILABLE, 'analizándose: su chart va a cambiar');
+    assert.equal(playModeFor({ ...privateMine, is_mine: false }, { localAudio: true }), PLAY_MODE.UNAVAILABLE, 'lo ajeno privado, no');
 
     // Listo para publicar: su audio está en el servidor, su autor lo prueba sin elegir el archivo.
     const ready = cardView({ ...privateMine, has_audio: true, publish_ready: true });
@@ -205,6 +211,8 @@ test('tarjeta de comunidad y propias: autor, publicar, y qué hace pulsarla en c
 test('pestañas: una vista para todo lo jugable y "Míos" solo con sesión; vacíos ofrecen subir canción', () => {
     assert.deepEqual(tabsFor(false).map((t) => t.id), ['public']);
     assert.deepEqual(tabsFor(true).map((t) => t.id), ['public', 'mine']);
+    assert.deepEqual(tabsFor(true, true).map((t) => t.id), ['public', 'mine', 'moderate'], 'quien modera');
+    assert.deepEqual(tabsFor(false, true).map((t) => t.id), ['public'], 'sin sesión no se modera');
     for (const tab of ['public', 'mine']) assert.equal(emptyView(tab).action, 'upload');
 });
 

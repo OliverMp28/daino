@@ -83,7 +83,7 @@ test('con analizador, publicar deja el nivel pendiente y encola su análisis (no
         assertSame(null, \App\Models\Progress::findByUserAndLevel($author->id, $level->id), 'la marca de la versión privada no pasa al publicado');
         assertSame(0, \App\Models\Ranking::findByUser($author->id)->totalPoints, 'y el ranking global se recalcula sin ella');
 
-        assertSame(false, $result['published']);
+        assertSame(true, $result['analyzing']);
         $fresh = Level::findById($level->id);
         assertSame(false, $fresh->isPublic, 'no aparece en el catálogo hasta estar analizado');
         assertSame(true, $fresh->pendingPublic);
@@ -103,7 +103,7 @@ test('sin analizador, publicar es inmediato como en la Ola 3 (el sistema degrada
     withAnalyzer(false, function (): void {
         $level = privateLevelWithChart(makeUser(), 'sin-analizador');
         $result = PublishService::requestPublish($level, "levels/{$level->id}.mp3", $level->audioSha256);
-        assertSame(true, $result['published']);
+        assertSame(false, $result['analyzing']);
         assertSame(true, Level::findById($level->id)->isPublic);
         assertSame(null, AnalysisJob::latestForLevel($level->id));
     });

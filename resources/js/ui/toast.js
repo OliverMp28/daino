@@ -8,6 +8,11 @@
 // toast normal quedaba TAPADO por el catálogo. Un popover abierto después entra
 // en la misma capa, encima del diálogo. Sin soporte de popover se degrada al
 // comportamiento anterior.
+//
+// Los que ya había se apartan hacia arriba: dos avisos seguidos se leen los dos.
+
+/** Aire entre dos avisos apilados. */
+const TOAST_GAP_PX = 8;
 
 /**
  * @param {string} message
@@ -22,9 +27,16 @@ export function showToast(message, severity = 'error', durationMs = 4000) {
     el.textContent = message;
     const usePopover = typeof el.showPopover === 'function';
     if (usePopover) el.popover = 'manual';
+    const previous = [...document.querySelectorAll('.daino-toast')];
     document.body.appendChild(el);
     if (usePopover) {
         try { el.showPopover(); } catch { /* sin top layer: queda como antes */ }
+    }
+    for (const old of previous) {
+        if (!(old instanceof HTMLElement)) continue;
+        const lift = Number(old.dataset.lift ?? 0) + el.offsetHeight + TOAST_GAP_PX;
+        old.dataset.lift = String(lift);
+        old.style.translate = `0 ${-lift}px`;
     }
     setTimeout(() => { el.remove(); }, durationMs);
 }

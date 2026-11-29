@@ -29,6 +29,7 @@ declare(strict_types=1);
 use App\Core\Response;
 use App\Core\Router;
 use App\Middleware\AuthMiddleware;
+use App\Middleware\ModeratorMiddleware;
 use App\Middleware\SoftAuthMiddleware;
 
 $router->group(['prefix' => '/api'], static function (Router $r): void {
@@ -75,7 +76,21 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
         $r->post('/levels/{id}/difficulty',  'Api\\LevelApiController@changeDifficulty');
         // T02: escenario de un nivel propio, en cualquier estado (no toca el chart).
         $r->post('/levels/{id}/scene',       'Api\\LevelApiController@changeScene');
+        // T07: nombre y borrado de un nivel propio sin publicar.
+        $r->post('/levels/{id}/details',     'Api\\LevelApiController@changeDetails');
+        $r->delete('/levels/{id}',           'Api\\LevelApiController@destroy');
 
         $r->post('/comments', 'Api\\CommentApiController@store');
+
+        // -------- Moderación (T07): solo MODERATOR_VOUT_IDS --------
+        $r->group(['prefix' => '/moderation', 'middleware' => [ModeratorMiddleware::class]], static function (Router $r): void {
+            $r->get('/summary',               'Api\\ModerationApiController@summary');
+            $r->get('/items',                 'Api\\ModerationApiController@items');
+            $r->post('/levels/{id}/approve',  'Api\\ModerationApiController@approve');
+            $r->post('/levels/{id}/remove',   'Api\\ModerationApiController@remove');
+            $r->post('/audio/{sha}/allow',    'Api\\ModerationApiController@allow');
+            $r->post('/authors/{vout}/block', 'Api\\ModerationApiController@block');
+            $r->post('/settings',             'Api\\ModerationApiController@settings');
+        });
     });
 });

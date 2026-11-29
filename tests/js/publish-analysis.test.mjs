@@ -80,9 +80,12 @@ test('vista de publicación: qué se puede hacer en cada estado', () => {
     assert.equal(analyzing.analysis.tone, 'waiting', 'sin resumen todavía: en cola');
 
     const failedRetryable = publishView(mine({ has_audio: true, analysis: { status: 'failed', error: { code: 'timeout' } } }));
-    assert.deepEqual([failedRetryable.badge, failedRetryable.canPublish, failedRetryable.canRetry], ['Sin publicar', true, true]);
+    assert.deepEqual([failedRetryable.badge, failedRetryable.canPublish, failedRetryable.canRetry], ['Sin publicar', false, true], 'el audio está bien en el servidor: se reintenta, no se vuelve a subir');
     const failedFile = publishView(mine({ has_audio: true, analysis: { status: 'failed', error: { code: 'decode_failed' } } }));
-    assert.deepEqual([failedFile.canPublish, failedFile.canRetry], [true, false]);
+    assert.deepEqual([failedFile.canPublish, failedFile.canRetry, failedFile.canDelete], [false, false, true],
+        'el nivel es de ESE archivo: otro no se admite, así que se borra y se sube la canción en otro MP3');
+    const lost = publishView(mine({ has_audio: true, analysis: { status: 'failed', error: { code: 'audio_missing' } } }));
+    assert.deepEqual([lost.canPublish, lost.canRetry], [true, false], 'se perdió la copia del servidor: subirla otra vez lo arregla');
 
     assert.deepEqual([publishView(mine()).badge, publishView(mine()).canPublish], ['Privado', true]);
     assert.equal(publishView(mine({ is_public: true })).canPublish, false);

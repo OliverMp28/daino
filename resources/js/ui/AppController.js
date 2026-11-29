@@ -43,7 +43,7 @@ import { createWorkerAnalyzer, spawnAnalysisWorker } from '../game/levels/analys
 import { GameSession } from '../game/GameSession.js';
 import { getAudioEngine } from '../game/audio/sharedEngine.js';
 import { ANALYSIS_SAMPLE_RATE } from '../game/audio/AudioEngine.js';
-import { createLevelCache } from '../storage/levelCache.js';
+import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { sha256Hex } from '../storage/hash.js';
 import { createLocalBests, mergeBest } from '../storage/localBests.js';
 import * as menu from './menu.js';
@@ -101,7 +101,7 @@ const attempts = createAttemptCounter();
  *   loaded: object,
  *   levelId: number | null,          progreso en el servidor (solo con sesión)
  *   catalogLevelId: number | null,   nivel del catálogo (marca local y "Niveles")
- *   catalogTab: 'public' | 'mine',
+ *   catalogTab: import('./catalogModel.js').CatalogTab,
  *   best: { points: number, percentage: number } | null,   marca antes del intento en curso
  *   attempt: number,
  *   sections: Array<object>,
@@ -119,7 +119,7 @@ let offCatalogView = null;
 /**
  * Lo que se está cargando para jugar, antes de que exista `run`: el nivel del
  * catálogo (su dirección es la de la partida) o una canción propia (`id` null).
- * @type {{ id: number | null, title: string | null, tab: 'public' | 'mine' } | null}
+ * @type {{ id: number | null, title: string | null, tab: import('./catalogModel.js').CatalogTab } | null}
  */
 let loadingPlay = null;
 /** Adónde se está saliendo de la partida, mientras dura el fundido. @type {import('./routeModel.js').Route | null} */
@@ -158,7 +158,7 @@ export function start(cfg) {
     engineApi = cfg.engine;
 
     loader = createLevelLoader({
-        cache: createLevelCache(),
+        cache: sharedLevelCache(),
         // Con el Bearer de la sesión: el autor juega su nivel listo para
         // publicar desde el audio del servidor (sin volver a elegir el MP3).
         fetchAudio: (url) => fetchBinary(url),
@@ -445,9 +445,11 @@ async function handlePlayRequest(request) {
         hideHint();
         menu.setVisible(true);
         setState(STATE.MENU);
+        // La canción propia ya no estaba aquí: el catálogo tiene que pedirla.
+        if (err instanceof LevelLoadError && err.code === 'audio_not_here') await ownSongs.refresh();
         // Si venía del catálogo, se vuelve a él, en la misma pestaña: el jugador
         // reintenta (o elige el archivo correcto) sin buscar el nivel otra vez.
-        if (request.level) openCatalog({ tab: request.level.is_mine && request.level.is_public !== true ? 'mine' : undefined });
+        if (request.level) openCatalog({ tab: catalogTabFor(request.level) });
         // DESPUÉS de abrir el catálogo: la top layer apila por orden de
         // apertura, y un aviso abierto antes quedaría debajo del diálogo.
         showToast(err instanceof LevelLoadError ? err.message : 'No se pudo preparar el nivel. Inténtalo de nuevo.');
@@ -501,6 +503,10 @@ async function handlePlayRequest(request) {
     }
     if (seq !== playRequestSeq) return;
 
+    // Una canción propia con su nivel registrado se guarda aquí (T07): jugarla otra vez
+    // y publicarla no vuelven a pedir el archivo. Sin esperar: no retrasa la partida.
+    if (loaded.audioBlob && levelMeta?.is_mine === true) void ownSongs.add(loaded.sha256, loaded.audioBlob);
+
     // El escenario del nivel (T02): sus capas se descargan ahora, con el aviso de
     // carga aún en pantalla, y se pone al empezar, bajo el fundido.
     const scene = await engineApi.loadScene(playSceneId(levelMeta));
@@ -525,7 +531,7 @@ async function handlePlayRequest(request) {
         loaded,
         levelId,
         catalogLevelId: loaded.levelId,
-        catalogTab: catalogTabFor(request.level),
+        catalogTab: catalogTabFor(levelMeta),
         best: loaded.levelId !== null ? mergeBest(request.level?.my_best, localBests.get(loaded.levelId)) : null,
         attempt: 0,
         sections: loaded.chart.events.filter((e) => e.type === 'section'),
@@ -546,8 +552,12 @@ async function handlePlayRequest(request) {
     });
 }
 
-/** Pestaña del catálogo donde vive un nivel (un nivel propio sin publicar, en «Míos»). */
+/**
+ * Pestaña del catálogo de la que viene un nivel: un nivel propio sin publicar vive en
+ * «Míos», y el que se juega moderando vuelve a «Moderar» (T07).
+ */
 function catalogTabFor(level) {
+    if (level?.from_moderation === true) return 'moderate';
     return level?.is_mine === true && level.is_public !== true ? 'mine' : 'public';
 }
 

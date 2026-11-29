@@ -126,6 +126,9 @@ class FakeAnalyzer:
             raise self.error
         return self.analysis
 
+    def release_if_idle(self, idle_seconds):
+        return False
+
     def close(self):
         pass
 

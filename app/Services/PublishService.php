@@ -6,8 +6,10 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\Env;
 use App\Models\AnalysisJob;
+use App\Models\AppSetting;
 use App\Models\Level;
 use App\Models\Progress;
+use App\Models\User;
 
 /**
  * Publicación de niveles con análisis en servidor (Ola 4) y dificultad elegida
@@ -30,6 +32,10 @@ use App\Models\Progress;
  * Python) se publica al instante con el chart del cliente, como en la Ola 3: el
  * sistema degrada, no se rompe (y sin análisis del servidor no hay dificultades
  * con sentido que ofrecer).
+ *
+ * T07: todos los caminos al catálogo pasan por `goPublic()`, que respeta el
+ * interruptor "Revisar antes de publicar" (ui de moderación), y todas las salidas
+ * por `withdrawInTransaction()`. Qué se puede publicar lo dice PublishPolicy.
  */
 final class PublishService
 {
@@ -43,16 +49,21 @@ final class PublishService
      * privada se borran: el nivel publicado se genera de nuevo en el servidor y
      * esas marcas no son de ese chart.
      *
-     * @return array{published: bool, job: ?AnalysisJob}
+     * @return array{analyzing: bool, job: ?AnalysisJob}
      */
     public static function requestPublish(Level $level, string $relativePath, string $audioSha256): array
     {
         if (!self::analyzerEnabled()) {
-            $level->setPublic(true, $relativePath);
-            return ['published' => true, 'job' => null];
+            Database::transaction(static function () use ($level, $relativePath): void {
+                $level->setFilePath($relativePath);
+                if (!$level->isPublic && !$level->reviewPending) {
+                    self::goPublic($level);
+                }
+            });
+            return ['analyzing' => false, 'job' => null];
         }
 
-        $job = self::transaction(static function () use ($level, $relativePath, $audioSha256): AnalysisJob {
+        $job = Database::transaction(static function () use ($level, $relativePath, $audioSha256): AnalysisJob {
             $pdo = Database::getInstance();
             $pdo->prepare('SELECT id FROM levels WHERE id = :id FOR UPDATE')->execute(['id' => $level->id]);
             AnalysisJob::cancelActiveForLevel($level->id);
@@ -60,6 +71,7 @@ final class PublishService
                 "UPDATE levels
                  SET file_path = :path,
                      pending_public = (is_public = FALSE),
+                     review_pending = FALSE,
                      chart_variants_json = NULL,
                      chart_status = IF(chart_status IN ('none', 'failed'), 'analyzing', chart_status)
                  WHERE id = :id",
@@ -75,7 +87,7 @@ final class PublishService
                 AnalysisJob::PRIORITY_INTERACTIVE,
             );
         });
-        return ['published' => false, 'job' => $job];
+        return ['analyzing' => true, 'job' => $job];
     }
 
     /**
@@ -87,7 +99,7 @@ final class PublishService
         if ($level->filePath === null) {
             throw new \DomainException('no_audio');
         }
-        return self::transaction(static function () use ($level): AnalysisJob {
+        return Database::transaction(static function () use ($level): AnalysisJob {
             $pdo = Database::getInstance();
             $pdo->prepare('SELECT id FROM levels WHERE id = :id FOR UPDATE')->execute(['id' => $level->id]);
             if (AnalysisJob::hasActive($level->id)) {
@@ -96,6 +108,7 @@ final class PublishService
             $pdo->prepare(
                 "UPDATE levels
                  SET pending_public = (is_public = FALSE),
+                     review_pending = FALSE,
                      chart_status = IF(chart_status IN ('none', 'failed'), 'analyzing', chart_status)
                  WHERE id = :id",
             )->execute(['id' => $level->id]);
@@ -121,13 +134,11 @@ final class PublishService
      */
     public static function changeDifficulty(Level $level, ?int $requested): Level
     {
-        return self::transaction(static function () use ($level, $requested): Level {
-            $pdo = Database::getInstance();
-            $pdo->prepare('SELECT id FROM levels WHERE id = :id FOR UPDATE')->execute(['id' => $level->id]);
-            $fresh = Level::findById($level->id) ?? throw new \DomainException('not_ready');
+        return Database::transaction(static function () use ($level, $requested): Level {
+            $fresh = Level::lock($level->id) ?? throw new \DomainException('not_ready');
             // Todas las comprobaciones ANTES de escribir: si esta llamada va
             // dentro de una transacción ajena, un fallo no puede dejar nada a medias.
-            if ($fresh->isPublic) {
+            if ($fresh->isPublic || $fresh->reviewPending) {
                 throw new \DomainException('difficulty_fixed');
             }
             if ($fresh->pendingPublic) {
@@ -159,24 +170,39 @@ final class PublishService
     }
 
     /**
-     * Paso 2b: publica un nivel listo con la dificultad elegida.
+     * Paso 2b: publica un nivel listo con la dificultad elegida (o lo deja esperando
+     * a que se apruebe, si está encendida la revisión).
      *
      * @throws \DomainException 'not_ready'
+     * @throws PublishDenied
      */
-    public static function confirmPublish(Level $level): Level
+    public static function confirmPublish(Level $level, User $author): Level
     {
-        return self::transaction(static function () use ($level): Level {
-            Database::getInstance()->prepare('SELECT id FROM levels WHERE id = :id FOR UPDATE')->execute(['id' => $level->id]);
-            $fresh = Level::findById($level->id) ?? throw new \DomainException('not_ready');
-            if ($fresh->isPublic) {
+        return Database::transaction(static function () use ($level, $author): Level {
+            $fresh = Level::lock($level->id) ?? throw new \DomainException('not_ready');
+            if ($fresh->isPublic || $fresh->reviewPending) {
                 return $fresh;
             }
             if (!$fresh->publishReady()) {
                 throw new \DomainException('not_ready');
             }
-            $fresh->confirmPublic();
+            PublishPolicy::assertNotBlocked($author, $fresh->audioSha256);
+            self::goPublic($fresh);
             return $fresh;
         });
+    }
+
+    /**
+     * El único paso al catálogo. Con "Revisar antes de publicar" encendido, lo de los
+     * jugadores espera a que se apruebe; lo de quien modera sale ya, y visto.
+     */
+    public static function goPublic(Level $level): void
+    {
+        $byModerator = $level->userId !== null && Moderators::includes(User::findById($level->userId));
+        $level->goPublic(
+            awaitReview: !$byModerator && AppSetting::bool(AppSetting::REVIEW_BEFORE_PUBLISH),
+            reviewed: $byModerator,
+        );
     }
 
     /**
@@ -186,40 +212,60 @@ final class PublishService
      */
     public static function unpublish(Level $level): void
     {
-        $path = $level->filePath;
-        self::transaction(static function () use ($level): void {
-            AnalysisJob::cancelActiveForLevel($level->id, 'unpublished');
-            Database::getInstance()->prepare(
-                "UPDATE levels
-                 SET is_public = FALSE, pending_public = FALSE, file_path = NULL, chart_variants_json = NULL,
-                     chart_status = IF(chart_status = 'analyzing', 'none', chart_status)
-                 WHERE id = :id",
-            )->execute(['id' => $level->id]);
+        $path = Database::transaction(static function () use ($level): ?string {
+            $fresh = Level::lock($level->id);
+            return $fresh === null ? null : self::withdrawInTransaction($fresh, 'unpublished');
         });
-        if ($path !== null) {
-            FileUploadService::deleteLevelMp3($path);
-        }
+        self::deleteFiles([$path]);
     }
 
     /**
-     * @template T
-     * @param callable(): T $fn
-     * @return T
+     * La única salida del catálogo (y de la cola). Dentro de una transacción; el
+     * archivo se borra DESPUÉS de confirmarla (`deleteFiles`): si se revierte, el
+     * nivel sigue publicado y necesita su audio.
+     *
+     * @return ?string  Ruta relativa del audio que hay que borrar.
      */
-    private static function transaction(callable $fn): mixed
+    public static function withdrawInTransaction(Level $level, string $reason): ?string
     {
-        $pdo = Database::getInstance();
-        if ($pdo->inTransaction()) {
-            return $fn();
-        }
-        $pdo->beginTransaction();
-        try {
-            $result = $fn();
-            $pdo->commit();
-            return $result;
-        } catch (\Throwable $e) {
-            $pdo->rollBack();
-            throw $e;
+        $path = $level->filePath;
+        AnalysisJob::cancelActiveForLevel($level->id, $reason);
+        $level->withdraw();
+        return $path;
+    }
+
+    /**
+     * Borra un nivel propio sin publicar, con sus marcas y su audio.
+     *
+     * @throws \DomainException 'published'
+     */
+    public static function delete(Level $level): void
+    {
+        $path = Database::transaction(static function () use ($level): ?string {
+            $fresh = Level::lock($level->id);
+            if ($fresh === null) {
+                return null;
+            }
+            if ($fresh->isPublic || $fresh->reviewPending || $fresh->isOfficial) {
+                throw new \DomainException('published');
+            }
+            AnalysisJob::cancelActiveForLevel($fresh->id, 'deleted');
+            // Antes que la fila: al borrarla sus marcas caen en cascada y ya no se
+            // sabría qué rankings globales recalcular.
+            Progress::invalidateForLevel($fresh->id);
+            $fresh->delete();
+            return $fresh->filePath;
+        });
+        self::deleteFiles([$path]);
+    }
+
+    /** @param list<?string> $paths  Rutas relativas de audios que ya no usa ningún nivel. */
+    public static function deleteFiles(array $paths): void
+    {
+        foreach ($paths as $path) {
+            if ($path !== null) {
+                FileUploadService::deleteLevelMp3($path);
+            }
         }
     }
 }

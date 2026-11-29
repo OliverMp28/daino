@@ -13,6 +13,8 @@ import { DEFAULT_SCENE, SCENES, SELECTABLE_SCENES } from '../../resources/js/gam
 import { PALETTE } from '../../resources/js/game/assets/palette.js';
 import { DIFFICULTY_NAMES } from '../../resources/js/game/levels/difficulty.js';
 import { cardView, emptyView, sceneChoiceView, tabsFor } from '../../resources/js/ui/catalogModel.js';
+import { MODERATION_FILTERS } from '../../resources/js/ui/moderationModel.js';
+import { REMOVAL_REASONS } from '../../resources/js/ui/moderationReasons.js';
 import { runPanelView } from '../../resources/js/ui/runPanelModel.js';
 import { publishView } from '../../resources/js/ui/publishModel.js';
 
@@ -84,8 +86,8 @@ test('letra: todo lo que dice el juego está dibujado; un título cualquiera cae
     const said = [
         'DAINO', 'Cada nivel es una canción', 'Jugar', 'Subir mi canción', 'Ranking', 'Perfil', 'Ajustes',
         'Iniciar sesión', 'Iniciar sesión con Vout', 'Cerrar sesión', 'Cerrando…', 'Volver al portal',
-        'Niveles', 'Volver', 'Elegir MP3', 'Elegir MP3 y jugar', 'Ver detalles', 'Publicar…', 'Publicar de nuevo…', 'Subiendo…',
-        'Reintentar análisis', 'Cargar más (12)', 'Cargando…', 'Sin jugar', 'Juega con tu MP3', 'Tu marca', '16.023 puntos',
+        'Niveles', 'Volver', 'Elegir MP3', 'Elegir su MP3', 'Ver detalles', 'Publicar', 'Publicar de nuevo', 'Subiendo…',
+        'Reintentar análisis', 'Cargar más (12)', 'Cargando…', 'Sin jugar', 'Falta su MP3', 'Tu marca', '16.023 puntos',
         'Dificultad', 'Tempo', '107 BPM', 'Duración', '2:40', 'Escenario', 'Jugadores', '—', 'Ranking del nivel', 'Ranking global',
         'Dificultad al publicar', 'Automática', 'Analizando 45 %', 'En cola', '100 %', '★', '▶', '♪', '←', '+', '×', 'ℹ',
         'Puntos', '000000', '0:00 / 0:00', '¡Superado!', 'Intento 12', 'Saltar', 'Agacharse', 'Pausa', 'Espacio', 'Esc', '↓', 'Toca', 'R',
@@ -96,7 +98,12 @@ test('letra: todo lo que dice el juego está dibujado; un título cualquiera cae
         ...Object.values(DIFFICULTY_NAMES),
         ...Object.values(SCENES).map((s) => s.label),
         ...SELECTABLE_SCENES.map((s) => `Automático: ${s.label}`),
-        ...tabsFor(true).map((t) => t.label),
+        ...tabsFor(true, true).map((t) => t.label),
+        // Canciones de jugadores (T07): la ficha de un nivel propio y «Moderar».
+        'Cambiar nombre', 'Guardar', 'Cancelar', 'Título', 'Artista', 'Retirar', 'No publicar', 'Rechazar', 'Bloquear autor',
+        'Sí, retirar', 'Sí, cancelar', 'Sí, no publicar', 'Sí, borrar', 'Sí, bloquear', 'Aprobar', 'Revisada', 'Permitir de nuevo', 'Desbloquear',
+        'Revisar antes de publicar', 'Espera tu aprobación', 'Sin revisar', 'Motivo',
+        ...MODERATION_FILTERS.map((f) => f.label), ...REMOVAL_REASONS.map((r) => r.label),
         emptyView('mine').title, emptyView('public').title,
     ];
     // Lo que dice el panel de partida en cada caso.
@@ -116,6 +123,7 @@ test('letra: todo lo que dice el juego está dibujado; un título cualquiera cae
     for (const level of [
         { is_mine: true }, { is_mine: true, pending_public: true }, { is_mine: true, publish_ready: true },
         { is_mine: true, has_audio: true, analysis: { status: 'failed' } },
+        { is_mine: true, moderation: { state: 'review' } }, { is_mine: true, moderation: { state: 'removed', reason: 'other' } },
     ]) {
         const badge = publishView(level).badge;
         if (badge) said.push(badge);

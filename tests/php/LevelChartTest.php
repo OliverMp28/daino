@@ -260,7 +260,7 @@ test('el chart de un nivel PÚBLICO queda congelado aunque llegue uno más nuevo
     AuthContext::set(makeUser());
     $s = sha('song-publica');
     $id = decode(store(storeBody($s)))['id'];
-    Level::findById($id)->setPublic(true, 'levels/' . $id . '.mp3');
+    makePublic(Level::findById($id), 'levels/' . $id . '.mp3');
 
     store(storeBody($s, ['chart' => chartFor($s, 9, 7)]));
     assertSame(1, Level::findChart($id)['version'], 'otros jugadores tienen marcas sobre este chart');
@@ -301,7 +301,7 @@ test('chart: sirve el chart guardado con ETag, y 304 si no cambió', function ()
     AuthContext::set($user);
     $s = sha('song-etag');
     $id = decode(store(storeBody($s)))['id'];
-    Level::findById($id)->setPublic(true, 'levels/' . $id . '.mp3');
+    makePublic(Level::findById($id), 'levels/' . $id . '.mp3');
     AuthContext::clear();   // lo pide un anónimo
 
     $ctrl = new LevelApiController();
@@ -337,7 +337,7 @@ test('chart: el autor sí ve el chart de su nivel privado', function (): void {
 test('chart: un nivel anterior a la Ola 3 (sin chart) responde no_chart', function (): void {
     $user = makeUser();
     $level = Level::create(['user_id' => $user->id, 'title' => 'viejo', 'duration_sec' => 60, 'difficulty' => 3, 'generator_seed' => '7']);
-    $level->setPublic(true, 'levels/x.mp3');
+    makePublic($level, 'levels/x.mp3');
     $res = (new LevelApiController())->chart(Request::make('GET', '/'), ['id' => (string) $level->id]);
     assertSame(404, $res->status());
     assertSame('no_chart', decode($res)['error']);

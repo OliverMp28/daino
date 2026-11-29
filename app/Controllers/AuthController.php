@@ -11,6 +11,7 @@ use App\Core\Session;
 use App\Models\User;
 use App\Services\JwksUnavailableException;
 use App\Services\JwtVerifier;
+use App\Services\Moderators;
 use App\Services\PkceCookie;
 use App\Services\UserProvisioner;
 use App\Services\VoutAuthService;
@@ -302,7 +303,7 @@ final class AuthController
      * usa para saber cuándo renovar: no depende de que su reloj y el del servidor
      * marquen la misma hora.
      *
-     * @return array{access_token: string, expires_at: int, expires_in: int, csrf_token: string, user: array{vout_id: string, username: string, avatar_url: ?string}}
+     * @return array{access_token: string, expires_at: int, expires_in: int, csrf_token: string, user: array{vout_id: string, username: string, avatar_url: ?string, can_moderate: bool}}
      */
     private static function tokenPayload(User $user, string $accessToken, int $expiresAt): array
     {
@@ -311,7 +312,7 @@ final class AuthController
             'expires_at'   => $expiresAt,
             'expires_in'   => max(0, $expiresAt - time()),
             'csrf_token'   => Session::csrfToken(),
-            'user'         => $user->publicProfile(),
+            'user'         => Moderators::ownProfile($user),
         ];
     }
 

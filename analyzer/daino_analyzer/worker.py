@@ -9,6 +9,9 @@ Diseño para funcionar solo y durante meses:
   el fallo y arranca otro hijo. El proceso principal nunca carga PyTorch.
 - El hijo se recicla cada `max_tasks_per_child` trabajos: cualquier fuga de
   memoria de librerías nativas queda acotada.
+- Sin trabajos, el hijo se cierra a los `child_idle_seconds`: PyTorch y lo que
+  deja cargado son cientos de MB que en un servidor compartido no se pueden
+  quedar ocupados esperando a la próxima canción. Varias seguidas lo comparten.
 - Mientras analiza, el worker renueva la reserva y publica el progreso. Si PHP
   cancela el trabajo (el autor lo retiró o subió otro archivo), el worker lo ve
   en la siguiente renovación, mata al hijo y no escribe nada.
@@ -61,6 +64,9 @@ class WorkerConfig:
     heartbeat_seconds: float = 10.0
     job_timeout_seconds: float = 900.0
     max_tasks_per_child: int = 20
+    #: Segundos sin trabajos tras los que se cierra el hijo. 0: tras cada trabajo.
+    #: Negativo: nunca (solo lo recicla `max_tasks_per_child`).
+    child_idle_seconds: float = 60.0
 
     @staticmethod
     def from_env() -> "WorkerConfig":
@@ -69,6 +75,7 @@ class WorkerConfig:
             poll_seconds=float(os.environ.get("ANALYZER_POLL_SECONDS", "2")),
             job_timeout_seconds=float(os.environ.get("ANALYZER_JOB_TIMEOUT_SECONDS", "900")),
             max_tasks_per_child=int(os.environ.get("ANALYZER_MAX_TASKS_PER_CHILD", "20")),
+            child_idle_seconds=float(os.environ.get("ANALYZER_CHILD_IDLE_SECONDS", "60")),
         )
 
 
@@ -105,15 +112,37 @@ def _child_main(conn) -> None:  # pragma: no cover - se ejecuta en otro proceso
 class ChildAnalyzer:
     """Analiza en un proceso hijo persistente, con timeout y cancelación."""
 
-    def __init__(self, max_tasks: int = 20):
+    def __init__(self, max_tasks: int = 20, target: Callable = _child_main):
         self._ctx = mp.get_context("spawn")
+        self._target = target
         self._proc = None
         self._conn = None
         self._tasks = 0
         self._max_tasks = max_tasks
+        self._last_used = 0.0
+
+    @property
+    def alive(self) -> bool:
+        return self._proc is not None and self._proc.is_alive()
 
     def run(self, path: Path, *, on_progress: Callable[[str, float], None], should_continue: Callable[[], bool],
             timeout_sec: float) -> dict:
+        try:
+            return self._run(path, on_progress, should_continue, timeout_sec)
+        finally:
+            self._last_used = time.monotonic()
+            # También tras un error: un hijo que falla una y otra vez se recicla igual.
+            if self._tasks >= self._max_tasks:
+                self.close()
+
+    def release_if_idle(self, idle_seconds: float) -> bool:
+        """Cierra el hijo si lleva `idle_seconds` sin trabajar. True si lo cerró."""
+        if idle_seconds < 0 or not self.alive or time.monotonic() - self._last_used < idle_seconds:
+            return False
+        self.close()
+        return True
+
+    def _run(self, path: Path, on_progress, should_continue, timeout_sec: float) -> dict:
         self._ensure()
         self._conn.send(("analyze", str(path)))
         deadline = time.monotonic() + timeout_sec
@@ -129,8 +158,6 @@ class ChildAnalyzer:
                         on_progress(msg[1], float(msg[2]))
                     elif kind == "result":
                         self._tasks += 1
-                        if self._tasks >= self._max_tasks:
-                            self.close()
                         return msg[1]
                     elif kind == "error":
                         self._tasks += 1
@@ -156,24 +183,28 @@ class ChildAnalyzer:
         return AnalysisFailed("analyzer_crashed", f"El proceso de análisis terminó inesperadamente (código {code}).", permanent=False)
 
     def _ensure(self) -> None:
-        if self._proc is not None and self._proc.is_alive():
+        if self.alive:
             return
+        self.kill()   # el anterior murió por su cuenta: se recoge y se cierra su tubería
         parent, child = self._ctx.Pipe()
-        self._proc = self._ctx.Process(target=_child_main, args=(child,), daemon=True, name="daino-analysis")
+        self._proc = self._ctx.Process(target=self._target, args=(child,), daemon=True, name="daino-analysis")
         self._proc.start()
         child.close()
         self._conn = parent
         self._tasks = 0
 
     def kill(self) -> None:
-        if self._proc is not None and self._proc.is_alive():
-            self._proc.kill()
+        if self._proc is not None:
+            if self._proc.is_alive():
+                self._proc.kill()
             self._proc.join(5)
+        if self._conn is not None:
+            self._conn.close()
         self._proc = None
         self._conn = None
 
     def close(self) -> None:
-        if self._proc is not None and self._proc.is_alive():
+        if self.alive:
             try:
                 self._conn.send(("stop",))
                 self._proc.join(10)
@@ -203,6 +234,9 @@ class InProcessAnalyzer:
             raise AnalysisFailed("decode_failed", str(exc), permanent=True) from exc
         except SchemaError as exc:
             raise AnalysisFailed("analysis_invalid", str(exc), permanent=True) from exc
+
+    def release_if_idle(self, idle_seconds: float) -> bool:
+        return False
 
     def close(self) -> None:
         pass
@@ -329,8 +363,10 @@ class Worker:
         self.log("worker_started", worker=self.config.worker_id, analyzer=ANALYZER_KEY)
         while not self.stopping:
             _touch_health()
+            worked = False
             try:
-                if self.run_once() is None:
+                worked = self.run_once() is not None
+                if not worked:
                     time.sleep(self.config.poll_seconds)
             except Exception as exc:  # noqa: BLE001 - un fallo de BD no debe tumbar el servicio
                 self.log("worker_error", error=f"{type(exc).__name__}: {exc}"[:300])
@@ -341,9 +377,18 @@ class Worker:
                     pass
                 self.conn = None
                 time.sleep(min(30.0, self.config.poll_seconds * 5))
+            self.release_child(worked)
         self.analyzer.close()
         self.log("worker_stopped", worker=self.config.worker_id)
         return 0
+
+    def release_child(self, worked: bool) -> None:
+        """Libera la memoria del hijo cuando no hay nada que analizar. Las canciones
+        seguidas lo comparten, salvo con 0 segundos (se cierra tras cada una). También
+        con la BD caída: si no hay trabajos, sobra igual."""
+        idle = self.config.child_idle_seconds
+        if (not worked or idle == 0) and self.analyzer.release_if_idle(idle):
+            self.log("child_released")
 
     def _stop(self, *_args) -> None:
         self.stopping = True
