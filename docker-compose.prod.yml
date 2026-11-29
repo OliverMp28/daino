@@ -71,8 +71,7 @@ services:
       VOUT_SCOPES: ${VOUT_SCOPES:-user:read}
       VOUT_ORIGIN: ${VOUT_ORIGIN:?}
       UPLOAD_MAX_SIZE_MB: ${UPLOAD_MAX_SIZE_MB:-10}
-      # Canciones de jugadores: quien modera (ids de Vout, por comas) y cupos.
-      MODERATOR_VOUT_IDS: ${MODERATOR_VOUT_IDS:-}
+      # Canciones de jugadores: cupos por persona. Quién modera: scripts/moderator.php.
       PUBLISH_MAX_PER_USER: ${PUBLISH_MAX_PER_USER:-20}
       PUBLISH_MAX_ANALYZING: ${PUBLISH_MAX_ANALYZING:-2}
       ANALYZER_ENABLED: ${ANALYZER_ENABLED:-false}

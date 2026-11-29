@@ -2058,7 +2058,7 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 - **"Atrás" del sistema en un Android y la hoja de compartir** solo se pueden probar en el teléfono (aquí se ha probado `history.back()`, que es lo que hace el botón cuando no hay un diálogo abierto, y Esc, que es lo que hace cuando lo hay).
 - Ranking, Perfil, Ajustes y "Subir mi canción" no tienen dirección: son paneles sobre el menú.
 - Tras iniciar sesión se vuelve al menú, no a la dirección desde la que se entró.
-- La vista previa de un enlace no lleva imagen (`og:image`): haría falta pintar la portada del nivel en el servidor.
+- La vista previa de un enlace lleva la portada de Daino (`public/portada.jpg`, `scripts/brand-art.mjs`), no la del nivel: haría falta pintarla en el servidor.
 
 #### Casillas
 
@@ -2073,7 +2073,7 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 
 **La canción propia se guarda en el navegador.** Almacén `own` de IndexedDB (`storage/levelCache.js`, v2) con presupuesto aparte del catálogo; `storage/ownSongs.js` lleva la lista de hashes en memoria para saberlo al pintar. Se guarda al registrar el nivel o al volver a aportar el archivo, y al retirar (antes de que desaparezca del servidor). Con ella, jugar y publicar no piden nada. Solo si no está (otro equipo, datos borrados) se pide, una vez, y se comprueba antes de subir que es el mismo archivo. Sigue siendo Local-First: nada sale del equipo hasta publicar.
 
-**Moderar, dentro del juego.** Pestaña «Moderar» del catálogo (`/niveles/moderar`, chunk aparte) para los `vout_id` de `MODERATOR_VOUT_IDS`: nuevas, publicadas, retiradas y autores, con búsqueda; jugar, aprobar, retirar con motivo, permitir de nuevo, bloquear autor, y el interruptor «Revisar antes de publicar» (`app_settings`, apagado de fábrica). La protección es del servidor (`ModeratorMiddleware`, 404 a los demás).
+**Moderar, dentro del juego.** Pestaña «Moderar» del catálogo (`/niveles/moderar`, chunk aparte) para quien modera (`users.moderator_since`; se concede con `php scripts/moderator.php add <usuario>`, como el `vout:make-admin` de Vout pero por nombre: Daino no guarda correos): nuevas, publicadas, retiradas y autores, con búsqueda; jugar, aprobar, retirar con motivo, permitir de nuevo, bloquear autor, y el interruptor «Revisar antes de publicar» (`app_settings`, apagado de fábrica). La protección es del servidor (`ModeratorMiddleware`, 404 a los demás).
 
 **Reglas.**
 - Un solo paso al catálogo (`PublishService::goPublic`, respeta el interruptor) y una sola salida (`withdrawInTransaction`); los archivos se borran después de confirmar la transacción.

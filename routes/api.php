@@ -82,7 +82,7 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
 
         $r->post('/comments', 'Api\\CommentApiController@store');
 
-        // -------- Moderación (T07): solo MODERATOR_VOUT_IDS --------
+        // -------- Moderación (T07): solo quien modera (scripts/moderator.php) --------
         $r->group(['prefix' => '/moderation', 'middleware' => [ModeratorMiddleware::class]], static function (Router $r): void {
             $r->get('/summary',               'Api\\ModerationApiController@summary');
             $r->get('/items',                 'Api\\ModerationApiController@items');

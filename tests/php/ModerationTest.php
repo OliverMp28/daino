@@ -57,11 +57,12 @@ function withEnv(array $vars, callable $fn): void
     }
 }
 
-/** Ejecuta con un moderador dado de alta por entorno. */
+/** Ejecuta con alguien que modera. */
 function asModerator(callable $fn): void
 {
     $moderator = makeUser('mod');
-    withEnv(['MODERATOR_VOUT_IDS' => " otro-id , {$moderator->voutId} "], static fn () => $fn($moderator));
+    $moderator->setModerator(true);
+    $fn($moderator);
 }
 
 function draftLevel(User $author, string $seed, string $title = 'Canción de prueba'): Level
@@ -120,13 +121,37 @@ function communityIds(): array
 
 // --------------------------- Quién modera ---------------------------
 
-test('modera quien está en MODERATOR_VOUT_IDS, y nadie si no está puesta', function (): void {
-    $user = makeUser();
-    withEnv(['MODERATOR_VOUT_IDS' => ''], fn () => assertSame(false, Moderators::includes($user)));
-    withEnv(['MODERATOR_VOUT_IDS' => strtoupper($user->voutId)], fn () => assertSame(true, Moderators::includes($user)));
-    withEnv(['MODERATOR_VOUT_IDS' => 'x,' . $user->voutId . ',y'], fn () => assertSame(true, Moderators::includes($user)));
-    withEnv(['MODERATOR_VOUT_IDS' => $user->username], fn () => assertSame(false, Moderators::includes($user), 'por nombre no: se puede cambiar'));
+test('el permiso se da y se quita por nombre o por vout_id, y queda ligado a la persona', function (): void {
+    $user = makeUser('Persona');
+    $ok = Moderators::set('  @' . strtoupper($user->username) . ' ', true);
+    assertSame([$user->id, true], [$ok['user']?->id, $ok['changed']], 'por nombre: sin arroba, sin distinguir mayúsculas');
+    $fresh = User::findById($user->id);
+    assertTrue(Moderators::includes($fresh) && in_array($user->id, array_map(static fn (User $u) => $u->id, User::moderators()), true), 'modera');
+    assertSame(false, Moderators::set($user->username, true)['changed'], 'repetirlo no cambia nada');
+
+    $fresh->update(['username' => 'otro-nombre-' . random_int(1000, 9999)]);
+    assertTrue(Moderators::includes(User::findById($user->id)), 'cambiar de nombre no se lo quita');
+    $heir = makeUser('x');
+    $heir->update(['username' => $user->username]);
+    assertSame(false, Moderators::includes(User::findById($heir->id)), 'ni se lo da a quien coja el suyo');
+
+    assertSame(true, Moderators::set($user->voutId, false)['changed'], 'por vout_id');
+    assertSame(false, Moderators::includes(User::findById($user->id)));
     assertSame(false, Moderators::includes(null));
+});
+
+test('con un nombre que no está, o que tienen dos fichas, no se le da a nadie', function (): void {
+    $none = Moderators::set('nadie-se-llama-asi', true);
+    assertSame([null, []], [$none['user'], $none['candidates']]);
+    assertSame([], Moderators::set('', true)['candidates']);
+
+    $a = makeUser('repe');
+    $b = makeUser('y');
+    $b->update(['username' => $a->username]);
+    $two = Moderators::set($a->username, true);
+    assertSame([null, 2], [$two['user'], count($two['candidates'])]);
+    assertSame([false, false], [Moderators::includes(User::findById($a->id)), Moderators::includes(User::findById($b->id))]);
+    assertSame($b->id, Moderators::set($b->voutId, true)['user']->id, 'el vout_id desempata');
 });
 
 test('GET /api/me dice si quien pregunta puede moderar; el perfil público de los demás, no', function (): void {

@@ -121,3 +121,26 @@ test('direcciones: lo que no es una dirección de Daino es un 404', function ():
         assertSame(404, page($path)->status(), $path);
     }
 });
+
+test('direcciones: un enlace compartido lleva la portada, y la página su icono; sin dominio conocido, sin imagen', function (): void {
+    $previous = $_ENV['APP_URL'] ?? null;
+    try {
+        $_ENV['APP_URL'] = 'https://daino.example/';
+        $html = (new \App\Controllers\HomeController())->index(\App\Core\Request::make('GET', '/'))->body();
+        assertTrue(str_contains($html, '<meta property="og:image" content="https://daino.example/portada.jpg">'), 'portada absoluta');
+        assertTrue(str_contains($html, 'href="/favicon.svg"'), 'icono');
+        $_ENV['APP_URL'] = '';
+        $html = (new \App\Controllers\HomeController())->index(\App\Core\Request::make('GET', '/'))->body();
+        assertTrue(!str_contains($html, 'og:image'), 'sin dirección absoluta no se pone');
+    } finally {
+        if ($previous === null) {
+            unset($_ENV['APP_URL']);
+        } else {
+            $_ENV['APP_URL'] = $previous;
+        }
+    }
+    foreach (['portada.jpg', 'portada-limpia.jpg', 'logo.png', 'icono-180.png', 'favicon.ico', 'favicon.svg'] as $file) {
+        assertTrue(is_file(__DIR__ . '/../../public/' . $file), "{$file} está en public/ (node scripts/brand-art.mjs)");
+    }
+    assertSame([1920, 1080], array_slice(getimagesize(__DIR__ . '/../../public/portada.jpg'), 0, 2));
+});

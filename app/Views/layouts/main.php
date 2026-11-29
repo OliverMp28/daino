@@ -8,6 +8,8 @@
  *                           enseña una aplicación de mensajería bajo el enlace.
  *   - string $canonicalUrl  Dirección absoluta de la página, o '' si no se conoce
  *                           el dominio (APP_URL).
+ *   - string $imageUrl      Dirección absoluta de la imagen que enseña un enlace
+ *                           compartido (la portada, scripts/brand-art.mjs), o ''.
  *   - string $voutOrigin    Origin completo de Vout (ej. https://vout.local).
  *                           Lo lee bridge.js para validar postMessage. Si está
  *                           vacío, el bridge ignorará todos los mensajes — útil
@@ -30,6 +32,7 @@ use App\Core\ViteAssets;
 /** @var string $title */
 /** @var string $description */
 /** @var string $canonicalUrl */
+/** @var string $imageUrl */
 /** @var string $voutOrigin */
 /** @var int $uploadMaxMb */
 /** @var string $content */
@@ -56,6 +59,11 @@ use App\Core\ViteAssets;
 
     <title><?= View::e($title) ?></title>
 
+    <!-- El icono: la cabeza del Dino (scripts/brand-art.mjs). -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icono-180.png">
+
     <!-- Lo que ve quien recibe un enlace (T06): el nombre del nivel y qué es Daino. -->
 <?php if (($description ?? '') !== ''): ?>
     <meta name="description" content="<?= View::e($description) ?>">
@@ -67,6 +75,13 @@ use App\Core\ViteAssets;
 <?php if (($canonicalUrl ?? '') !== ''): ?>
     <meta property="og:url" content="<?= View::e($canonicalUrl) ?>">
     <link rel="canonical" href="<?= View::e($canonicalUrl) ?>">
+<?php endif; ?>
+<?php if (($imageUrl ?? '') !== ''): ?>
+    <meta property="og:image" content="<?= View::e($imageUrl) ?>">
+    <meta property="og:image:width" content="1920">
+    <meta property="og:image:height" content="1080">
+    <meta property="og:image:alt" content="Daino: un dinosaurio salta al compás de la música ante un atardecer">
+    <meta name="twitter:card" content="summary_large_image">
 <?php endif; ?>
 
     <?= ViteAssets::render(['resources/js/main.js', 'resources/css/main.css']) ?>

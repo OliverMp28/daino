@@ -26,6 +26,8 @@ final class User
         public ?string $lastLoginAt,
         /** T07: desde cuándo no puede publicar canciones (null: puede). */
         public ?string $publishBlockedAt = null,
+        /** T07: desde cuándo modera las canciones de los jugadores (null: no modera). */
+        public ?string $moderatorSince = null,
     ) {
     }
 
@@ -153,6 +155,34 @@ final class User
         }
     }
 
+    /**
+     * Quien tenga ese vout_id o ese nombre guardado (puede ser más de uno: el nombre es
+     * el de la última vez que entró).
+     *
+     * @return list<self>
+     */
+    public static function findByNameOrVoutId(string $who): array
+    {
+        $stmt = Database::getInstance()->prepare('SELECT * FROM users WHERE vout_id = :id OR username = :name ORDER BY id');
+        $stmt->execute(['id' => $who, 'name' => $who]);
+        return array_map(self::fromRow(...), $stmt->fetchAll());
+    }
+
+    /** @return list<self> */
+    public static function moderators(): array
+    {
+        $rows = Database::getInstance()->query('SELECT * FROM users WHERE moderator_since IS NOT NULL ORDER BY moderator_since, id')->fetchAll();
+        return array_map(self::fromRow(...), $rows);
+    }
+
+    public function setModerator(bool $moderator): void
+    {
+        $value = $moderator ? date('Y-m-d H:i:s') : null;
+        Database::getInstance()->prepare('UPDATE users SET moderator_since = :since WHERE id = :id')
+            ->execute(['since' => $value, 'id' => $this->id]);
+        $this->moderatorSince = $value;
+    }
+
     public function setPublishBlocked(bool $blocked): void
     {
         $value = $blocked ? ($this->publishBlockedAt ?? date('Y-m-d H:i:s')) : null;
@@ -205,6 +235,7 @@ final class User
             createdAt:   (string) $row['created_at'],
             lastLoginAt: $row['last_login_at'] === null ? null : (string) $row['last_login_at'],
             publishBlockedAt: ($row['publish_blocked_at'] ?? null) === null ? null : (string) $row['publish_blocked_at'],
+            moderatorSince: ($row['moderator_since'] ?? null) === null ? null : (string) $row['moderator_since'],
         );
     }
 }

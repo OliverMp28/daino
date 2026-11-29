@@ -102,6 +102,7 @@ final class HomeController
             'description'  => $description,
             // Sin APP_URL no hay dirección absoluta que dar: se omite.
             'canonicalUrl' => self::isOrigin($appUrl) ? $appUrl . $path : '',
+            'imageUrl'     => self::isOrigin($appUrl) ? $appUrl . '/portada.jpg' : '',
             'voutOrigin'   => $voutOrigin,
             'uploadMaxMb'  => Env::int('UPLOAD_MAX_SIZE_MB', 10),
             'serverAnalysis' => PublishService::analyzerEnabled(),
