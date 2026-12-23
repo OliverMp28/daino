@@ -52,6 +52,9 @@ export const ANALYSIS_SAMPLE_RATE = 44100;
  */
 const LATENCY_SLEW_RATE = 0.05;
 
+/** Entrada del volumen al empezar a mitad de canción (modo práctica). */
+const MID_SONG_FADE_S = 0.35;
+
 export class AudioEngine {
     constructor() {
         this.ctx = null;
@@ -216,8 +219,16 @@ export class AudioEngine {
      * canción mezclan el FFT smoothed del frame final de la anterior — visible
      * como "barras residuo" del intento previo. AnalyserNode no expone reset()
      * en la spec, así que recrear es el camino limpio (coste despreciable).
+     *
+     * `fromS` (modo práctica, T11.1): empieza a mitad de canción. El reloj de la
+     * partida cuenta desde ahí (`getSongTime` da instantes de canción, no segundos
+     * sonando) y el volumen entra en unas décimas: cortar una onda a la mitad suena
+     * como un chasquido.
+     *
+     * @param {AudioBuffer} audioBuffer
+     * @param {{ fromS?: number }} [opts]
      */
-    play(audioBuffer) {
+    play(audioBuffer, { fromS = 0 } = {}) {
         if (this.ctx === null) {
             throw new Error('AudioEngine.play llamado antes de start()');
         }
@@ -242,14 +253,23 @@ export class AudioEngine {
 
         const src = this.ctx.createBufferSource();
         src.buffer = audioBuffer;
-        src.connect(this.analyser);
-        src.start(0);
+        if (fromS > 0) {
+            const fade = this.ctx.createGain();
+            fade.gain.setValueAtTime(0, this.ctx.currentTime);
+            fade.gain.linearRampToValueAtTime(1, this.ctx.currentTime + MID_SONG_FADE_S);
+            src.connect(fade);
+            fade.connect(this.analyser);
+        } else {
+            src.connect(this.analyser);
+        }
+        src.start(0, fromS);
 
         this.source = src;
         this._currentBuffer = audioBuffer;
-        // Stamp del reloj del ctx en el momento del start. getAudioTime()
-        // resta esto a ctx.currentTime para devolver el "song time".
-        this._playStartedAt = this.ctx.currentTime;
+        // Stamp del reloj del ctx en el momento del start (o en el que habría
+        // empezado la canción entera). getAudioTime() resta esto a ctx.currentTime
+        // para devolver el "song time".
+        this._playStartedAt = this.ctx.currentTime - fromS;
         // La corrección de latencia arranca con lo que el navegador informe
         // ahora; getSongTime la irá ajustando sin saltos si cambia.
         this._latency = this._measuredLatency();

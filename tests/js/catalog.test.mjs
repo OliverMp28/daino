@@ -115,7 +115,7 @@ test('localBests: sobrevive a almacenamiento roto, corrupto o inexistente', () =
     assert.equal(a.get(1), null);
 
     const corrupt = memoryStorage();
-    corrupt.setItem('daino:bests', '{no es json');
+    corrupt.setItem('daino:bests:2', '{no es json');
     assert.equal(createLocalBests({ storage: corrupt }).get(1), null);
 
     const none = createLocalBests({ storage: null });
@@ -128,10 +128,10 @@ test('localBests: al superar el techo olvida los jugados hace más tiempo', () =
     const bests = createLocalBests({ storage, now: () => ++clock });
     for (let id = 1; id <= MAX_ENTRIES + 5; id++) bests.record(id, { points: id, percentage: 1 });
     bests.record(3, { points: 1, percentage: 1 });   // el 3 se vuelve reciente
-    const kept = Object.keys(JSON.parse(storage.getItem('daino:bests')));
+    const kept = Object.keys(JSON.parse(storage.getItem('daino:bests:2')));
     assert.equal(kept.length, MAX_ENTRIES);
-    assert.ok(kept.includes('3'), 'el jugado hace poco se conserva');
-    assert.ok(!kept.includes('1') && !kept.includes('2'), 'los más antiguos se olvidan');
+    assert.ok(kept.includes('anon/3'), 'el jugado hace poco se conserva');
+    assert.ok(!kept.includes('anon/1') && !kept.includes('anon/2'), 'los más antiguos se olvidan');
 });
 
 test('localBests: olvidar la marca de un nivel cuyo chart cambió no toca las demás', () => {
@@ -143,6 +143,34 @@ test('localBests: olvidar la marca de un nivel cuyo chart cambió no toca las de
     bests.forget(99);   // sin marca: nada que hacer, no rompe
     assert.equal(bests.get(4), null);
     assert.equal(bests.get(5).points, 200);
+});
+
+test('localBests: cada marca es de quien la hizo, también en un equipo compartido (T09.2)', () => {
+    const storage = memoryStorage();
+    storage.setItem('daino:bests', JSON.stringify({ 7: { points: 5948, percentage: 40, at: 1 } }));
+    let who = null;
+    const bests = createLocalBests({ storage, now: () => 1, who: () => who });
+    assert.equal(storage.getItem('daino:bests'), null, 'las de la escala anterior se olvidan');
+    assert.equal(bests.get(7), null);
+
+    bests.record(7, { points: 300, percentage: 10 });
+    who = 'miguel';
+    assert.equal(bests.get(7), null, 'lo jugado sin sesión no es de quien entra después');
+    bests.record(7, { points: 900, percentage: 30 });
+    who = 'frank';
+    assert.equal(bests.get(7), null, 'ni lo de Miguel, de Frank');
+    who = 'miguel';
+    assert.equal(bests.get(7).points, 900);
+    who = null;
+    assert.equal(bests.get(7).points, 300);
+
+    bests.record(17, { points: 50, percentage: 5 });
+    bests.forget(7);   // cambió su chart: no vale la de nadie
+    assert.equal(bests.get(7), null);
+    who = 'miguel';
+    assert.equal(bests.get(7), null);
+    who = null;
+    assert.equal(bests.get(17).points, 50, 'el 17 no es el 7');
 });
 
 test('mergeBest: la tarjeta enseña la mayor entre servidor y local', () => {

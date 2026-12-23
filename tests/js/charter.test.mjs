@@ -32,6 +32,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildChart, CHARTER_RULES, gameplayTempo, unlockSchedule } from '../../resources/js/game/levels/charter.js';
+import { debutTimes } from '../../resources/js/game/levels/figurePlan.js';
 import { SPEED_RULES } from '../../resources/js/game/levels/speedPlan.js';
 import { normalizeChart, seedFromSha256, CHART_FORMAT_VERSION } from '../../resources/js/game/levels/chartFormat.js';
 import { buildMusicModel } from '../../resources/js/game/levels/musicModel.js';
@@ -409,13 +410,17 @@ test('dificultad: nunca por encima del techo de la canción; "auto" es Normal o 
     assert.equal(buildChart(makeSyntheticAnalysis({ bpm: 120, durationSec: 60 }), { seed: 1 }).report.difficulty, 3);
 });
 
-test('progresión: cada mecánica se estrena en su momento del arco, nunca antes', () => {
+test('progresión: cada mecánica se estrena en su momento del arco (o en su estreno del primer minuto), nunca antes', () => {
     const analysis = makeSyntheticSong({ bpm: 90 });
     const model = buildMusicModel(analysis);
     const arc = buildSongArc(model);
     for (const difficulty of [1, 2, 3, 4, 5]) {
         const profile = DIFFICULTY_PROFILES[difficulty];
-        const unlock = unlockSchedule(arc, profile);
+        const byArc = unlockSchedule(arc, profile);
+        const debuts = debutTimes({ arc, model, profile, unlockTimes: byArc });
+        const unlock = { ...byArc, ...debuts };
+        // En Relajado y Fácil el cactus ancho llega como relevo de los saltos, no como acento.
+        unlock.accent = Math.min(unlock.accent, debuts.wide ?? Infinity);
         const { chart } = buildChart(analysis, { seed: 11, difficulty });
         const obs = obstacles(chart);
         const first = (kind) => obs.find((e) => e.kind === kind)?.t ?? Infinity;
@@ -430,7 +435,7 @@ test('progresión: cada mecánica se estrena en su momento del arco, nunca antes
         }
     }
     const easy = obstacles(buildChart(analysis, { seed: 11, difficulty: 1 }).chart);
-    assert.equal(easy.filter((e) => OBSTACLE_KIND[e.kind].accentOf !== undefined).length, 0, 'Relajado no tiene acentos');
+    assert.ok(easy.every((e) => OBSTACLE_KIND[e.kind].accentOf === undefined || OBSTACLE_KIND[e.kind].relief === true), 'Relajado no tiene acentos: solo el cactus ancho, que deja margen de sobra');
 });
 
 test('intro de tutorial, ventana inicial y descanso final', () => {

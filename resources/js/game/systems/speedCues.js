@@ -115,6 +115,12 @@ export function createSpeedCues(chart, profile = speedProfileOf(chart)) {
             return fired;
         },
 
+        /** Empieza en `songTime` (modo práctica): los acelerones anteriores no se disparan. */
+        seek(songTime) {
+            cursor = nextIndex(songTime);
+            lastTime = songTime;
+        },
+
         /** Marchas encendidas (0…4) en un instante. */
         gearAt(songTime) {
             return gearOf(profile.speedAt(songTime));

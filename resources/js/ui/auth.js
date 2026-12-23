@@ -9,18 +9,26 @@
 //                       header del menú o un anchor en HUD). Idempotente.
 //   - dispose()         Quita el chip + listeners.
 //
-// El render reacciona a eventos `daino:auth:login` / `daino:auth:logout`
-// (dispatcheados por client.js). No suscribe a onAuthChange porque queremos
+// Hasta saber si hay sesión no se dice nada (T10): enseñar "Iniciar sesión" y
+// cambiarlo por tu ficha medio segundo después parecía que te había echado.
+//
+// El render reacciona a eventos `daino:auth:login` / `daino:auth:logout` /
+// `daino:auth:ready` (dispatcheados por client.js). No suscribe a onAuthChange porque queremos
 // que cualquier punto del UI pueda escuchar el mismo canal.
 
-import { getUser, takeSessionLost } from '../api/client.js';
+import { getUser, isIdentityKnown, takeSessionLost } from '../api/client.js';
 import { isBridgeEmbedded } from '../iframe/bridge.js';
 import { openProfileModal } from './modals.js';
 import { renderAvatar } from './avatar.js';
 import { linkButton } from './kit.js';
 import { showToast } from './toast.js';
 
+/** Si el servidor no contesta en esto, se ofrece entrar: la zona no se queda vacía. */
+const UNKNOWN_MAX_MS = 5000;
+
 let chipEl = null;
+let unknownTimer = 0;
+let onReady = null;
 let onLogin = null;
 let onLogout = null;
 let onExpired = null;
@@ -46,7 +54,17 @@ export function mount(container) {
     chipEl = document.createElement('div');
     chipEl.className = 'daino-auth-chip';
     container.appendChild(chipEl);
-    render();
+    if (isIdentityKnown() || getUser() !== null) {
+        render();
+    } else {
+        onReady = () => {
+            window.clearTimeout(unknownTimer);
+            // Con sesión ya la pintó `daino:auth:login`.
+            if (getUser() === null) render();
+        };
+        window.addEventListener('daino:auth:ready', onReady, { once: true });
+        unknownTimer = window.setTimeout(onReady, UNKNOWN_MAX_MS);
+    }
 
     onLogin = () => render();
     onLogout = () => render();
@@ -65,6 +83,9 @@ function announceSessionLost() {
 }
 
 export function dispose() {
+    window.clearTimeout(unknownTimer);
+    if (onReady) window.removeEventListener('daino:auth:ready', onReady);
+    onReady = null;
     if (onLogin) window.removeEventListener('daino:auth:login', onLogin);
     if (onLogout) window.removeEventListener('daino:auth:logout', onLogout);
     if (onExpired) window.removeEventListener('daino:auth:expired', onExpired);

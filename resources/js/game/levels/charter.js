@@ -69,6 +69,7 @@ import {
     normalizeRequestedDifficulty,
     resolveDifficulty,
 } from './difficulty.js';
+import { applyRelief, debutTimes } from './figurePlan.js';
 import { INTRO_GAP_S, chooseBarActions, createPhraseMemory, dropOrphanRings, duckThreshold, pairGap, segmentGrooves } from './patterns.js';
 
 /**
@@ -133,6 +134,7 @@ export function gameplayTempo(bpm) {
  * @property {number} onsetsIn        Onsets recibidos del análisis.
  * @property {number} obstacles       Obstáculos del chart final.
  * @property {number} fillers         Acciones añadidas para cortar silencios de juego demasiado largos.
+ * @property {number} relieved       Saltos cambiados por otra figura (estrenos y rachas largas, figurePlan.js).
  * @property {number} repaired        Acciones eliminadas o suavizadas por el validador.
  * @property {number} difficulty      Dificultad efectiva (1-5).
  * @property {'auto'|number} requested
@@ -181,7 +183,11 @@ export function buildChart(analysis, opts = {}) {
     const speed = createSpeedProfile(baseSpeed, speedChanges);
     const readerOk = readerCheck(speed);
 
-    const unlockTimes = unlockSchedule(arc, profile);
+    // Lo que tiene que verse en el primer minuto llega con un cambio de la canción
+    // aunque su arco lo dejara para más tarde (T11.2, figurePlan.js).
+    const arcUnlocks = unlockSchedule(arc, profile);
+    const debuts = debutTimes({ arc, model, profile, unlockTimes: arcUnlocks });
+    const unlockTimes = { ...arcUnlocks, ...debuts };
     const unlocked = (mechanic, t) => t >= unlockTimes[mechanic];
 
     const maxLead = Math.max(...Object.values(OBSTACLE_KIND).map(actionLeadS));
@@ -198,13 +204,14 @@ export function buildChart(analysis, opts = {}) {
     const simModes = toSimModes(structure);
 
     const ctx = {
-        model, arc, profile, speed, readerOk, unlocked, tMin, tMax, prng, modes, simModes, structure,
+        model, arc, profile, speed, readerOk, unlocked, debuts, tMin, tMax, prng, modes, simModes, structure,
         introActions: CHARTER_RULES.introActions,
         durationSec: model.durationSec,
     };
     let actions = [];
     let holds = [];
     let fillers = 0;
+    let relieved = 0;
     let repaired = 0;
     let accents = { accents: 0, hazard: 0, budget: 0, scale: 0, share: 0, rest: 0 };
     const flights = [];
@@ -213,6 +220,7 @@ export function buildChart(analysis, opts = {}) {
         const before = actions.length;
         actions = fillLongRests(actions, ctx);
         fillers = actions.length - before;
+        relieved = applyRelief(actions, ctx);
         assignKinds(actions, ctx);
         assignRingKinds(actions, ctx);
         for (const span of plan) {
@@ -272,6 +280,7 @@ export function buildChart(analysis, opts = {}) {
             onsetsIn: analysis.onsets.length,
             obstacles: actions.length,
             fillers,
+            relieved,
             repaired,
             difficulty,
             requested,
@@ -617,7 +626,8 @@ function assignKinds(actions, ctx) {
     for (const a of actions) {
         a.accentTarget = null;
         if (a.type === 'flip') continue;
-        a.kind = pickKindForRole(a.type === 'duck' ? 'duck' : 'jump', prng);
+        // Un salto relevado lleva ya su obstáculo (figurePlan.js).
+        a.kind = a.reliefKind ?? pickKindForRole(a.type === 'duck' ? 'duck' : 'jump', prng);
     }
     assignFlipKinds(actions, ctx);
 }

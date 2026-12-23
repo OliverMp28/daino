@@ -9,7 +9,8 @@
 //     ya caducó, antes de una petición si está a punto de caducar y, como red,
 //     cuando el servidor contesta 401 con `must_refresh`.
 //   - Notificar cambios de identidad vía eventos `daino:auth:login` /
-//     `daino:auth:logout` en window — ui/auth.js los escucha.
+//     `daino:auth:logout` en window — ui/auth.js los escucha — y con
+//     `daino:auth:ready`, una vez, que ya se sabe si hay sesión.
 //
 // Qué significa cada respuesta de /auth/refresh:
 //   - 200: token nuevo.
@@ -191,6 +192,8 @@ export function init() {
             }
         }
         initialized = true;
+        // Ya se sabe quién mira, o que no hay nadie: lo que esperaba puede pintarse.
+        window.dispatchEvent(new CustomEvent('daino:auth:ready'));
     })();
 
     return initPromise;
@@ -463,6 +466,14 @@ async function doUpload(path, formData) {
         try { data = await r.json(); } catch { data = null; }
     }
     return { ok: r.ok, status: r.status, data };
+}
+
+/**
+ * ¿Se sabe ya si hay sesión? Hasta entonces `getUser() === null` no quiere decir
+ * "anónimo", sino "aún no lo sé". Al saberse se emite `daino:auth:ready`.
+ */
+export function isIdentityKnown() {
+    return initialized;
 }
 
 /** Devuelve el user hidratado, o null si anónimo. */

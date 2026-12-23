@@ -6,11 +6,13 @@ namespace App\Controllers\Api;
 use App\Core\AuthContext;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\ValidationException;
 use App\Core\Validator;
 use App\Models\Level;
 use App\Models\Progress;
 use App\Models\Ranking;
 use App\Services\Moderators;
+use App\Services\Scoring;
 
 /**
  * ProgressApiController — POST /api/progress.
@@ -18,6 +20,10 @@ use App\Services\Moderators;
  * Recalcula el ranking de quien juega (`Ranking::recompute`, mismo request).
  * `Progress::upsert` no degrada (GREATEST en SQL); el ranking se recalcula
  * desde la fuente de verdad (`progress`) tras cada upsert.
+ *
+ * El servidor no ve la partida, pero sí el chart: una marca con más puntos de los que
+ * el nivel puede dar, o contada con otra escala (una pestaña abierta desde antes de
+ * cambiarla), no se guarda (`Scoring`, T09).
  *
  * Auth: Bearer obligatorio (rutas en grupo `AuthMiddleware`). El user lo
  * lee de AuthContext, no del JWT directamente.
@@ -31,6 +37,7 @@ final class ProgressApiController
         $levelId   = Validator::int($req->input('level_id'),   ['min' => 1,   'field' => 'level_id']);
         $percentage = Validator::int($req->input('percentage'), ['min' => 0,   'max' => 100,        'field' => 'percentage']);
         $points    = Validator::int($req->input('points'),     ['min' => 0,   'max' => 100_000_000, 'field' => 'points']);
+        Validator::int($req->input('scoring'), ['min' => Scoring::VERSION, 'max' => Scoring::VERSION, 'field' => 'scoring']);
 
         // Solo de un nivel que quien juega puede ver: uno retirado o el privado de
         // otro no existen para él (T07).
@@ -40,6 +47,16 @@ final class ProgressApiController
                 ['error' => 'not_found', 'message' => "Level {$levelId} no existe."],
                 404,
             );
+        }
+
+        // Sin chart guardado (un nivel propio que aún se analiza) no hay máximo que
+        // comprobar: cuenta hasta dónde llegó, sin puntos.
+        $chart = Level::findChart($level->id);
+        $max = $chart === null ? 0 : Scoring::maxPoints($chart['json']);
+        if ($chart === null) {
+            $points = 0;
+        } elseif ($points > $max) {
+            throw new ValidationException(['points' => "Este nivel da como mucho {$max} puntos."]);
         }
 
         $progress = Progress::upsert($user->id, $levelId, $percentage, $points);

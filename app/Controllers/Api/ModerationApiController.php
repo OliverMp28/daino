@@ -11,6 +11,7 @@ use App\Core\Validator;
 use App\Models\AppSetting;
 use App\Models\AudioBlock;
 use App\Models\Level;
+use App\Models\LevelRun;
 use App\Models\User;
 use App\Services\LevelPresenter;
 use App\Services\ModerationService;
@@ -21,7 +22,7 @@ use App\Services\Moderators;
  * rutas van detrás de AuthMiddleware y ModeratorMiddleware.
  *
  *   GET  /api/moderation/summary             números, interruptor y disco
- *   GET  /api/moderation/items               ?filter=new|public|removed|authors &q= &limit= &offset=
+ *   GET  /api/moderation/items               ?filter=new|public|removed|authors|runs &q= &limit= &offset=
  *   POST /api/moderation/levels/{id}/approve
  *   POST /api/moderation/levels/{id}/remove  {reason}
  *   POST /api/moderation/audio/{sha}/allow
@@ -32,7 +33,7 @@ use App\Services\Moderators;
  */
 final class ModerationApiController
 {
-    private const FILTERS = ['new', 'public', 'removed', 'authors'];
+    private const FILTERS = ['new', 'public', 'removed', 'authors', 'runs'];
     private const SEARCH_MAX_LEN = 80;
 
     public function summary(Request $req): Response
@@ -53,6 +54,7 @@ final class ModerationApiController
         [$items, $total] = match ($filter) {
             'removed' => [AudioBlock::page($search, $limit, $offset), AudioBlock::count($search)],
             'authors' => [User::publishBlocked($search, $limit, $offset), User::countPublishBlocked($search)],
+            'runs'    => [self::presentRuns(LevelRun::playedLevelIds($search, $limit, $offset)), LevelRun::countPlayedLevels($search)],
             default   => [
                 self::present(Level::findForModeration($filter, $search, $limit, $offset)),
                 Level::countForModeration($filter, $search),
@@ -156,6 +158,24 @@ final class ModerationApiController
                 'published_at'   => $level->publishedAt,
                 'reviewed_at'    => $level->reviewedAt,
             ];
+        }
+        return $shaped;
+    }
+
+    /**
+     * Niveles del catálogo (también los oficiales) con hasta dónde llega la gente en
+     * los últimos 30 días, en el orden pedido.
+     *
+     * @param list<int> $ids
+     * @return list<array<string, mixed>>
+     */
+    private static function presentRuns(array $ids): array
+    {
+        $levels = array_values(array_filter(array_map(Level::findById(...), $ids)));
+        $stats = LevelRun::statsFor($ids);
+        $shaped = LevelPresenter::many($levels, AuthContext::user());
+        foreach ($levels as $i => $level) {
+            $shaped[$i]['runs'] = $stats[$level->id];
         }
         return $shaped;
     }

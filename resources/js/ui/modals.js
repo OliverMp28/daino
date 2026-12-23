@@ -14,7 +14,7 @@
 // El catálogo de niveles vive en `catalog.js` (pantalla casi completa) y la pausa
 // y los resultados de una partida, en `runPanel.js`.
 
-import { getUser, logout, isAuthenticated, request as apiRequest } from '../api/client.js';
+import { getUser, init as whenIdentityKnown, logout, isAuthenticated, request as apiRequest } from '../api/client.js';
 import { isBridgeEmbedded, postToParent } from '../iframe/bridge.js';
 import { renderAvatar } from './avatar.js';
 import {
@@ -212,6 +212,7 @@ async function loadRanking(list, note) {
         return;
     }
 
+    await whenIdentityKnown();   // sin saberlo no se dice "inicia sesión" (T10)
     const me = getUser();
     let foundMe = false;
     for (const entry of items) {

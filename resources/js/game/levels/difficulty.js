@@ -82,6 +82,11 @@ export const STAGE = Object.freeze({ START: 0, FIRST_GROOVE: 1, FIRST_DRIVE: 2, 
  *           cristales), para los más fuertes de cada tramo hasta `share` de sus
  *           acentos; sin él, la dificultad no los tiene.
  * @property {number} airShare      Cuota máxima de obstáculos voladores por tramo.
+ * @property {{ maxRun: number, debuts: string[] }} variety
+ *           Lo que se ve (T11.2, figurePlan.js): `debuts`, las figuras que además del
+ *           salto tienen que haberse estrenado en el primer minuto, en orden; y
+ *           `maxRun`, los saltos iguales seguidos como mucho, si la canción deja sitio
+ *           para otra cosa.
  * @property {{ share: number, strength: number } | null} ring
  *           Anillos de salto (Ola 6c, patterns.js): como mucho `share` de las
  *           acciones de correr de cada tramo, y solo sobre un golpe de al menos
@@ -145,6 +150,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         climaxOffbeat: null,
         accent: Object.freeze({ share: 0.12, marginS: 0.18, hazard: 0.02 }),
         airShare: 0.25,
+        variety: Object.freeze({ maxRun: 5, debuts: Object.freeze(['duck', 'wide']) }),
         ring: null,
         fly: Object.freeze({ chainBars: 0, comfortPx: 42 }),
         modes: Object.freeze({}),
@@ -165,6 +171,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         climaxOffbeat: null,
         accent: Object.freeze({ share: 0.18, marginS: 0.11, hazard: 0.06 }),
         airShare: 0.34,
+        variety: Object.freeze({ maxRun: 6, debuts: Object.freeze(['duck', 'wide']) }),
         ring: null,
         fly: Object.freeze({ chainBars: 0, comfortPx: 38 }),
         // Fácil: una sola mecánica nueva, la de pulsar (el vuelo pide mantener).
@@ -187,6 +194,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         sixteenth: Object.freeze({ strength: 0.6, ratio: 0.9 }),
         accent: Object.freeze({ share: 0.4, marginS: 0.066, hazard: 0.3, gate: Object.freeze({ share: 0.5 }) }),
         airShare: 0.5,
+        variety: Object.freeze({ maxRun: 8, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.1, strength: 0.4 }),
         fly: Object.freeze({ chainBars: 2, comfortPx: 34 }),
         // Normal: los dos modos, pero el clímax se corre a toda velocidad.
@@ -209,6 +217,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         sixteenth: Object.freeze({ strength: 0.5, ratio: 0.8 }),
         accent: Object.freeze({ share: 0.55, marginS: 0.056, hazard: 1.1, gate: Object.freeze({ share: 0.65 }) }),
         airShare: 0.55,
+        variety: Object.freeze({ maxRun: 8, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.16, strength: 0.35 }),
         fly: Object.freeze({ chainBars: 4, comfortPx: 30 }),
         modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }) }),
@@ -230,6 +239,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         sixteenth: Object.freeze({ strength: 0.45, ratio: 0.7 }),
         accent: Object.freeze({ share: 0.7, marginS: 0.048, hazard: 2.0, gate: Object.freeze({ share: 0.8 }) }),
         airShare: 0.6,
+        variety: Object.freeze({ maxRun: 9, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.22, strength: 0.3 }),
         fly: Object.freeze({ chainBars: 8, comfortPx: 24 }),
         modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }) }),

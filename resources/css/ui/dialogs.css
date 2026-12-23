@@ -270,6 +270,24 @@ label.daino-field__label { cursor: pointer; }
     color: var(--d-gold);
 }
 
+.daino-ranking__who {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.daino-ranking__who .daino-tag { flex: none; color: var(--d-spike); }
+
+/* Qué es un punto, entre el título y las marcas. */
+.daino-ranking__rule {
+    margin: 0 0 0.75rem;
+    max-width: 80ch;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--d-mute);
+}
+
 .daino-ranking__username {
     min-width: 0;
     overflow: hidden;

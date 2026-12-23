@@ -47,6 +47,9 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
     $r->get('/ranking',  'Api\\RankingApiController@index');
     $r->get('/comments', 'Api\\CommentApiController@index');
 
+    // Contador anónimo de hasta dónde se llega en cada nivel (T11.3): sin sesión a propósito.
+    $r->post('/levels/{id}/runs', 'Api\\LevelRunApiController@store');
+
     // -------- Lectura con auth opcional (SoftAuth) --------
     // El autor ve su propio nivel privado; los demás solo ven públicos.
     // El stream del MP3 funciona igual: solo `is_public=true` se entrega.

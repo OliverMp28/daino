@@ -129,9 +129,14 @@ export const CHART_FORMAT_VERSION = 5;
  * pulsar pronto que tarde, se mantenga o no (tercer playtest de la dificultad:
  * "el Extremo lo pasé al segundo intento"; una hilera, mantenida, solo castigaba
  * llegar tarde). Márgenes medidos sobre el rastro del salto (trackMargins.js) y
- * exigencia de lo que no son acentos sumada acción a acción.
+ * exigencia de lo que no son acentos sumada acción a acción. 16: en el primer
+ * minuto pasan cosas distintas (T11.2, figurePlan.js) — cada dificultad estrena sus
+ * figuras en él, con los cambios de la canción, y ninguna racha de saltos iguales
+ * pasa de un tope; y un modo se busca antes en la primera mitad (modePlan.js,
+ * `earlyBonus`). Playtest de dic 2026: "un cactus y un pájaro nomás" (One Day eran
+ * 71 saltos seguidos). Ni la densidad ni la exigencia cambian.
  */
-export const CHARTER_VERSION = 15;
+export const CHARTER_VERSION = 16;
 export const CHARTER_NAME = 'daino-charter';
 
 /** Techo defensivo de eventos: ~20 min de canción a 16 eventos/s. */

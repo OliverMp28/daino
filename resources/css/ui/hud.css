@@ -51,6 +51,10 @@
     --cell: var(--u3);
 }
 
+/* En práctica no hay puntos: su sitio dice qué se está jugando. */
+.daino-hud__score[data-practice="true"] .daino-hud__label { --cell: var(--u2); }
+.daino-hud__score[data-practice="true"] .daino-hud__value { display: none; }
+
 /* ----- Tiempo, marchas y mapa de la canción ----- */
 
 .daino-hud__progress {

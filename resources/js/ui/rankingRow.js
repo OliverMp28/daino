@@ -2,7 +2,7 @@
 // global (modals.js) y el de cada nivel (catalog.js); su aspecto, en dialogs.css.
 
 import { renderAvatar } from './avatar.js';
-import { el, px } from './kit.js';
+import { el, px, tag } from './kit.js';
 
 /**
  * @param {{ rank: number, user?: { username: string, avatar_url?: string | null } | null,
@@ -20,10 +20,18 @@ export function rankingRow({ rank, user, score, detail, isMe = false }) {
     row.append(
         px(String(rank), 'daino-ranking__rank'),
         user ? renderAvatar(user.avatar_url, user.username, 32, { tag: 'span' }) : el('span'),
-        el('span', 'daino-ranking__username', user?.username ?? '—'),
+        nameCell(user?.username ?? '—', isMe),
         stats,
     );
     return row;
+}
+
+/** El nombre y, en tu fila, que eres tú: dos marcas parecidas no se confunden. */
+function nameCell(username, isMe) {
+    const cell = el('span', 'daino-ranking__who');
+    cell.appendChild(el('span', 'daino-ranking__username', username));
+    if (isMe) cell.appendChild(tag('Tú', 'me'));
+    return cell;
 }
 
 /** Filas vacías del mismo alto, mientras llega el ranking: nada salta al llenarse. */

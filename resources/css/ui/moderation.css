@@ -190,6 +190,29 @@
     overflow-wrap: anywhere;
 }
 
+/* Cuántas partidas llegan a cada décima parte de la canción; la última, al final. */
+.daino-mod__reach {
+    display: flex;
+    gap: var(--u2);
+    width: min(100%, 16rem);
+    height: 2.25rem;
+    border-bottom: var(--u1) solid var(--d-speck);
+}
+
+.daino-mod__reach-col {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+}
+
+.daino-mod__reach-bar {
+    width: 100%;
+    background: var(--d-edge);
+}
+
+.daino-mod__reach-col:last-child .daino-mod__reach-bar { background: var(--d-cactus); }
+.daino-mod__reach-col:hover .daino-mod__reach-bar { background: var(--d-bone); }
+
 .daino-mod__actions {
     display: flex;
     flex-wrap: wrap;

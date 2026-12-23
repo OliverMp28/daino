@@ -119,6 +119,21 @@ export function createSongDirector(chart) {
             return fired;
         },
 
+        /**
+         * Empieza en `songTime` (modo práctica, T11.1): el estado de la canción es el
+         * de ese instante, sin disparar los momentos anteriores ni venir suavizándose
+         * desde el principio.
+         * @param {number} songTime
+         */
+        seek(songTime) {
+            while (sectionIdx + 1 < sections.length && sections[sectionIdx + 1].t <= songTime) sectionIdx++;
+            while (momentIdx < moments.length && moments[momentIdx].t <= songTime) momentIdx++;
+            if (structured) intensity = LEVEL_INTENSITY[(current() ?? sections[0]).level];
+            hue = 0;
+            for (const e of shifts) if (e.t <= songTime) hue += (e.semitones ?? 0) * FX_KINDS[e.fx].turnsPerSemitone;
+            lastTime = songTime;
+        },
+
         get intensity() {
             return intensity;
         },

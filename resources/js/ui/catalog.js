@@ -40,19 +40,20 @@
 //     (`catalogView`, `onCatalogView`) y el router pone la dirección; y abre la
 //     ficha de un nivel por su número cuando alguien llega con un enlace.
 
-import { isAuthenticated, request as apiRequest, getUser } from '../api/client.js';
+import { init as whenIdentityKnown, isAuthenticated, request as apiRequest, getUser } from '../api/client.js';
 import {
     getLevels, loadMoreLevels, peekLevels,
 } from '../api/levelsCache.js';
 import { requestCatalogPlay, requestPrefetch } from './playRequests.js';
 import { canOpenFilePicker, pickFileViaInput, uploadMaxMb, validateMp3 } from './upload.js';
-import { createLocalBests } from '../storage/localBests.js';
+import { myBests } from './myBests.js';
 import { ownSongs } from '../storage/ownSongs.js';
 import { cardView, emptyView, sceneChoiceView, tabsFor, PLAY_MODE, formatPoints } from './catalogModel.js';
 import { button, closeButton, confirmButton, el, labelOf, px, pxWords, setLabel, setTag, stars, tag } from './kit.js';
 import { paintCover } from './pixel/coverImage.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 import { rankingGhosts, rankingRow } from './rankingRow.js';
+import { SCORE_RULES } from '../game/systems/scoring.js';
 import { DIFFICULTY_NAMES } from '../game/levels/difficulty.js';
 import { createModal } from './modals.js';
 import { showToast } from './toast.js';
@@ -69,7 +70,8 @@ import { MODERATION_COUNT_EVENT, newSongsCount } from './moderationCount.js';
 const DIALOG_ID = 'modal-catalog';
 const SKELETON_CARDS = 8;
 
-const localBests = createLocalBests();
+/** Qué es un punto, dicho donde se comparan (systems/scoring.js). */
+const POINTS_RULE = `Cada obstáculo que superas da ${SCORE_RULES.action} puntos, y pulsar justo en el golpe, hasta ${SCORE_RULES.precision} más.`;
 
 /** Estado de la pantalla. Una sola instancia: el diálogo se reutiliza. */
 const ui = {
@@ -136,7 +138,7 @@ function availableTabs() {
 
 /** Qué enseña un nivel: su marca guardada aquí y si su canción está en este navegador. */
 function viewOf(level) {
-    return cardView(level, localBests.get(level.id), { localAudio: ownSongs.has(level.audio_sha256) });
+    return cardView(level, myBests.get(level.id), { localAudio: ownSongs.has(level.audio_sha256) });
 }
 
 // --------------------------- API pública ---------------------------
@@ -689,6 +691,10 @@ function openDetail(level, fromButton, opts = {}) {
         bestBox = el('p', 'daino-detail__best');
         if (view.best.completed) bestBox.dataset.done = 'true';
         bestBox.append(px('Tu marca', 'daino-detail__best-label'), px(view.best.percentage), px(`${view.best.points} puntos`));
+        // Sin sesión solo la ve quien juega aquí: que no se busque en el ranking de abajo.
+        const where = el('span', 'daino-detail__best-where');
+        bestBox.append(where);
+        void whenIdentityKnown().then(() => { if (!isAuthenticated()) where.textContent = 'Solo en este navegador'; });
     } else {
         bestBox = el('p', 'daino-detail__best is-empty', 'Aún no lo has jugado.');
     }
@@ -785,7 +791,7 @@ function openDetail(level, fromButton, opts = {}) {
         rankingList.append(...rankingGhosts(3));
         const rankingNote = el('p', 'daino-ranking__note');
         rankingNote.hidden = true;
-        rankingBox.append(rankingTitle, rankingList, rankingNote);
+        rankingBox.append(rankingTitle, el('p', 'daino-ranking__rule', POINTS_RULE), rankingList, rankingNote);
         detail.appendChild(rankingBox);
         void loadLevelRanking(level, rankingList, rankingNote, seq);
     }
@@ -863,6 +869,9 @@ async function loadLevelRanking(level, list, note, seq) {
     if (me !== null && !items.some((e) => e.user?.vout_id === myVoutId)) {
         list.appendChild(row({ rank: me.rank, user: getUser(), points: me.points, percentage: me.percentage }, true));
     }
+    // "Inicia sesión" solo cuando se sabe que no la hay (T10); si llega, la ficha se repinta.
+    await whenIdentityKnown();
+    if (seq !== ui.renderSeq) return;
     if (!isAuthenticated()) {
         say(...(items.length === 0 ? ['Nadie ha dejado marca todavía. '] : []), ...signInNote(' para que tus partidas entren en el ranking.'));
     } else if (items.length === 0) {

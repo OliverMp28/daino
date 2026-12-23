@@ -55,6 +55,17 @@ test('récord: solo si supera una marca que ya había; la primera partida no "ba
     assert.equal(worse.note, 'Tu mejor marca: 72 %.');
 });
 
+test('puntos: cuánto fue en el golpe, y superar los tuyos al repetir un nivel completado', () => {
+    const stat = (v) => v.stats.find((s) => s.label === 'En el golpe')?.value;
+    assert.equal(stat(runPanelView({ ...base, onBeat: { hits: 34, cleared: 70 } })), '34 de 70');
+    assert.equal(stat(runPanelView({ ...base, onBeat: { hits: 0, cleared: 0 } })), undefined, 'caer en el primero no enseña un 0 de 0');
+    assert.equal(stat(runPanelView({ ...base, practice: true, onBeat: { hits: 3, cleared: 7 } })), undefined, 'en práctica no se puntúa');
+
+    const win = { ...base, kind: 'win', percentage: 100, previousBest: { points: 9000, percentage: 100 } };
+    assert.equal(runPanelView({ ...win, points: 9500 }).note, 'Superas tus 9000 puntos.');
+    assert.equal(runPanelView({ ...win, points: 8000 }).note, null);
+});
+
 test('notas: casi al final, en pleno clímax', () => {
     assert.equal(runPanelView({ ...base, percentage: 93, reachedSec: 200 }).note, '¡Te faltaba muy poco!');
     assert.equal(runPanelView({ ...base, percentage: 75, reachedSec: 160 }).note, 'Caíste en pleno clímax.');
@@ -68,7 +79,7 @@ test('victoria: "Otra vez" delante, sin interruptor de reintento automático', (
     assert.equal(v.primary.label, 'Otra vez');
     assert.equal(v.note, 'Primera vez que lo completas.');
     assert.equal(v.offerAutoRetry, false);
-    assert.equal(runPanelView({ ...base, kind: 'win', percentage: 100, previousBest: { points: 1, percentage: 100 } }).note, null);
+    assert.equal(runPanelView({ ...base, kind: 'win', percentage: 100, points: 900, previousBest: { points: 900, percentage: 100 } }).note, null, 'ni primera vez ni más puntos');
 });
 
 test('invitado del portal (VOUT_GUEST): se le dice dónde queda su marca cuando hay algo que guardar, no en cada caída', () => {
@@ -115,6 +126,51 @@ test('teclas: una tecla mantenida desde antes (repetición) no decide; con el fo
     assert.equal(keyAction('results', { key: ' ', code: 'Space', repeat: true }), null);
     assert.equal(keyAction('results', { key: 'Enter', code: 'Enter' }, { focusedSecondary: true }), null);
     assert.equal(keyAction('results', { key: 'Tab', code: 'Tab' }), null);
+});
+
+test('práctica: tras chocar se ofrece seguir desde el punto de control, si se llegó a alguno', () => {
+    const v = runPanelView({ ...base, checkpointSec: 100 });
+    assert.equal(v.primary.action, RUN_ACTION.RETRY, 'la partida de verdad sigue siendo lo principal');
+    assert.deepEqual(v.secondary.map((a) => [a.action, a.label, a.key]), [
+        [RUN_ACTION.PRACTICE, 'Seguir desde aquí', 'P'], [RUN_ACTION.LEVELS, 'Niveles', 'Esc'], [RUN_ACTION.MENU, 'Menú', null],
+    ]);
+    assert.equal(v.bar.checkpoint, 100 / 215);
+    assert.equal(runPanelView(base).bar.checkpoint, null, 'sin punto de control no se ofrece');
+
+    const pause = runPanelView({ ...base, mode: 'pause', kind: undefined, checkpointSec: 100 });
+    assert.deepEqual(pause.secondary.map((a) => a.action), [RUN_ACTION.RETRY, RUN_ACTION.PRACTICE, RUN_ACTION.LEVELS, RUN_ACTION.MENU]);
+});
+
+test('práctica: no presume de marca ni de puntos; seguir es lo principal y jugar de verdad está a mano', () => {
+    const v = runPanelView({ ...base, practice: true, counts: false, checkpointSec: 100, percentage: 60, guest: true, previousBest: { points: 1, percentage: 42 } });
+    assert.equal(v.newBest, false);
+    assert.equal(v.signInHint, null);
+    assert.equal(v.note, 'En práctica no se guarda la marca.');
+    assert.deepEqual(v.primary, { action: RUN_ACTION.PRACTICE, label: 'Repetir tramo', key: 'Espacio' });
+    assert.deepEqual(v.secondary.map((a) => [a.action, a.label]), [
+        [RUN_ACTION.RETRY, 'Jugar entero'], [RUN_ACTION.LEVELS, 'Niveles'], [RUN_ACTION.MENU, 'Menú'],
+    ]);
+    assert.deepEqual(v.stats.map((s) => s.label), ['Tiempo']);
+
+    const done = runPanelView({ ...base, kind: 'win', practice: true, counts: false, checkpointSec: 190, percentage: 100 });
+    assert.equal(done.heading, '¡Llegaste al final!');
+    assert.deepEqual(done.primary, { action: RUN_ACTION.RETRY, label: 'Jugar entero', key: 'Espacio' });
+    assert.deepEqual(done.secondary.map((a) => a.action), [RUN_ACTION.LEVELS, RUN_ACTION.MENU]);
+});
+
+test('una partida que "Sin colisiones" ha salvado no bate récords', () => {
+    const v = runPanelView({ ...base, counts: false, previousBest: { points: 1, percentage: 42 } });
+    assert.equal(v.newBest, false);
+    assert.equal(v.note, 'Sin colisiones: esta partida no deja marca.');
+});
+
+test('teclas en práctica: Espacio sigue desde el punto, R lo juega de verdad, P solo si se ofrece', () => {
+    const ctx = { primary: RUN_ACTION.PRACTICE, canPractice: true };
+    assert.equal(keyAction('results', { key: ' ', code: 'Space' }, ctx), RUN_ACTION.PRACTICE);
+    assert.equal(keyAction('results', { key: 'r', code: 'KeyR' }, ctx), RUN_ACTION.RETRY);
+    assert.equal(keyAction('results', { key: 'p', code: 'KeyP' }, { canPractice: true }), RUN_ACTION.PRACTICE);
+    assert.equal(keyAction('pause', { key: 'p', code: 'KeyP' }, { canPractice: true }), RUN_ACTION.PRACTICE);
+    assert.equal(keyAction('results', { key: 'p', code: 'KeyP' }), null);
 });
 
 test('intentos: se cuentan por nivel y siguen al volver a elegir el mismo nivel', () => {

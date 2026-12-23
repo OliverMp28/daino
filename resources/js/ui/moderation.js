@@ -14,7 +14,7 @@ import { coverSpec } from './coverModel.js';
 import { button, confirmButton, el, labelOf, px, segmented, tag } from './kit.js';
 import { setNewSongsCount } from './moderationCount.js';
 import {
-    authorRow, emptyText, filterViews, removedRow, reviewHint, songRow, storageText,
+    authorRow, emptyText, filterViews, removedRow, reviewHint, RUNS_HINT, runsRow, songRow, storageText,
 } from './moderationModel.js';
 import { REMOVAL_REASONS } from './moderationReasons.js';
 import { paintCover } from './pixel/coverImage.js';
@@ -211,10 +211,11 @@ export function mountModeration(main) {
     }
 
     function paintList() {
-        status.textContent = items.length === 0 ? emptyText(ui.filter, ui.query) : '';
+        status.textContent = items.length === 0 ? emptyText(ui.filter, ui.query) : (ui.filter === 'runs' ? RUNS_HINT : '');
         list.replaceChildren(...items.map((item) => {
             if (ui.filter === 'removed') return removedItem(item);
             if (ui.filter === 'authors') return authorItem(item);
+            if (ui.filter === 'runs') return runsItem(item);
             return songItem(item);
         }));
         more.replaceChildren();
@@ -240,16 +241,14 @@ export function mountModeration(main) {
         const note = el('p', 'daino-mod__note');
         note.setAttribute('role', 'status');
         row.append(text, actions, note);
-        return { row, actions, note };
+        return { row, text, actions, note };
     }
 
     function songItem(level) {
         const view = songRow(level);
         const { row, actions, note } = baseRow(view, { cover: coverSpec(level) });
 
-        const play = button('Jugar', 'daino-btn daino-btn--sm', { before: '▶' });
-        play.addEventListener('click', () => requestCatalogPlay({ ...level, from_moderation: true }));
-        actions.appendChild(play);
+        actions.appendChild(playButton(level));
 
         if (view.approve !== null) {
             const approve = button(view.approve, 'daino-btn daino-btn--sm daino-btn--strong');
@@ -278,6 +277,35 @@ export function mountModeration(main) {
                 },
             }));
         }
+        return row;
+    }
+
+    function playButton(level) {
+        const play = button('Jugar', 'daino-btn daino-btn--sm', { before: '▶' });
+        play.addEventListener('click', () => requestCatalogPlay({ ...level, from_moderation: true }));
+        return play;
+    }
+
+    /** Cómo se juega un nivel (T11.3): hasta dónde llegan, en diez barras. */
+    function runsItem(level) {
+        const view = runsRow(level);
+        const { row, text, actions } = baseRow(view, { cover: coverSpec(level) });
+        if (view.reach.length > 0) {
+            const strip = el('div', 'daino-mod__reach');
+            strip.setAttribute('role', 'img');
+            strip.setAttribute('aria-label', view.reach.map((r) => r.label).join('. '));
+            for (const step of view.reach) {
+                // La columna entera responde al puntero: una barra baja también se consulta.
+                const col = el('span', 'daino-mod__reach-col');
+                col.title = step.label;
+                const bar = el('span', 'daino-mod__reach-bar');
+                bar.style.height = `${(100 * step.share).toFixed(1)}%`;
+                col.appendChild(bar);
+                strip.appendChild(col);
+            }
+            text.appendChild(strip);
+        }
+        actions.appendChild(playButton(level));
         return row;
     }
 

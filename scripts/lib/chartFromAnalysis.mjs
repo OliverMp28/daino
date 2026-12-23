@@ -24,6 +24,7 @@
 import { buildChart } from '../../resources/js/game/levels/charter.js';
 import { normalizeChart, seedFromSha256 } from '../../resources/js/game/levels/chartFormat.js';
 import { chartStats, difficultyFromStats, difficultyScore } from '../../resources/js/game/levels/chartStats.js';
+import { chartVariety } from '../../resources/js/game/levels/variety.js';
 import { difficultyCeiling } from '../../resources/js/game/levels/difficultyCeiling.js';
 import { DIFFICULTY_AUTO, difficultyOptions, normalizeRequestedDifficulty } from '../../resources/js/game/levels/difficulty.js';
 import { castFx, fxAutoOf } from '../../resources/js/game/fx/casting.js';
@@ -89,6 +90,8 @@ export function chartFromAnalysis(analysis, sha256, opts = {}) {
         chart: built,
         report,
         stats: { ...stats, score: difficultyScore(stats) },
+        /** Lo que se ve: figuras, cuándo se estrenan y la racha más larga (T11.2; informe del horneado). */
+        variety: chartVariety(normalizeChart(built).chart),
         /** Dificultad efectiva del nivel (la que se guarda y se enseña). */
         difficulty: report.difficulty,
         requestedDifficulty: requested,

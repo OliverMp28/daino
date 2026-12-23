@@ -122,3 +122,29 @@ test('con el audio detenido el reloj de la canción no avanza, y al volver sigue
     }
     assert.ok(Math.abs(prev - (before + 1)) < 0.02, 'un segundo después de reanudar, un segundo más de canción');
 });
+
+test('empezar a mitad de canción (práctica): el reloj da instantes de canción y el audio arranca ahí', () => {
+    const started = [];
+    const node = () => ({ connect() {}, disconnect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } });
+    const ctx = {
+        currentTime: 50, outputLatency: 0, baseLatency: 0,
+        createAnalyser: node, createGain: node,
+        createBufferSource: () => ({ ...node(), start: (when, offset) => started.push([when, offset]), stop() {} }),
+    };
+    const engine = new AudioEngine();
+    engine.ctx = ctx;
+    engine._wallS = () => ctx.currentTime;
+    engine.gainNode = node();
+
+    engine.play({ duration: 200 }, { fromS: 73.5 });
+    assert.deepEqual(started.pop(), [0, 73.5]);
+    assert.ok(Math.abs(engine.getSongTime() - 73.5) < 1e-9);
+    ctx.currentTime += 2;
+    assert.ok(Math.abs(engine.getSongTime() - 75.5) < 1e-9);
+    assert.ok(Math.abs(engine.getAudioTime() - 75.5) < 1e-9);
+
+    // La siguiente partida, de verdad, vuelve a contar desde el principio.
+    engine.play({ duration: 200 });
+    assert.deepEqual(started.pop(), [0, 0]);
+    assert.ok(Math.abs(engine.getSongTime()) < 1e-9);
+});

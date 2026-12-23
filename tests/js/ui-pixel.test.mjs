@@ -105,6 +105,7 @@ test('letra: todo lo que dice el juego está dibujado; un título cualquiera cae
         'Revisar antes de publicar', 'Espera tu aprobación', 'Sin revisar', 'Motivo',
         ...MODERATION_FILTERS.map((f) => f.label), ...REMOVAL_REASONS.map((r) => r.label),
         emptyView('mine').title, emptyView('public').title,
+        'Tú', 'Tu marca', 'puntos',
     ];
     // Lo que dice el panel de partida en cada caso.
     const base = { title: 'x', durationSec: 160, points: 16023, reachedSec: 107, attempt: 7, sections: [] };
@@ -112,7 +113,7 @@ test('letra: todo lo que dice el juego está dibujado; un título cualquiera cae
         { ...base, mode: 'pause', percentage: 43 },
         { ...base, mode: 'results', kind: 'win', percentage: 100, previousBest: null },
         { ...base, mode: 'results', kind: 'collision', percentage: 67, previousBest: { points: 1, percentage: 41 } },
-        { ...base, mode: 'results', kind: 'collision', percentage: 21, previousBest: null, timing: { presses: 9, biasMs: -12, sigmaMs: 31 } },
+        { ...base, mode: 'results', kind: 'collision', percentage: 21, previousBest: null, onBeat: { hits: 34, cleared: 70 }, timing: { presses: 9, biasMs: -12, sigmaMs: 31 } },
     ]) {
         const view = runPanelView(run);
         said.push(view.heading, view.percentLabel, view.primary.label, ...view.secondary.map((a) => a.label));

@@ -500,7 +500,7 @@ test('solo se guardan marcas de un nivel que quien juega puede ver', function ()
     $level = draftLevel($author, 'marcas');
     $post = static function (User $as) use ($level): int {
         AuthContext::set($as);
-        return (new ProgressApiController())->store(Request::make('POST', '/', ['level_id' => $level->id, 'percentage' => 50, 'points' => 100]))->status();
+        return (new ProgressApiController())->store(Request::make('POST', '/', ['level_id' => $level->id, 'percentage' => 50, 'points' => 100, 'scoring' => \App\Services\Scoring::VERSION]))->status();
     };
     assertSame(200, $post($author));
     assertSame(404, $post(makeUser()), 'el privado de otro no existe');
@@ -517,28 +517,28 @@ test('el ranking global cuenta solo lo publicado: entra al publicar o aprobar y 
     $listed = static fn (User $u): bool => in_array($u->id, array_map(static fn (Ranking $r): int => $r->userId, Ranking::topN(50)), true);
     $post = static function (User $who, Level $level, int $points): void {
         AuthContext::set($who);
-        $status = (new ProgressApiController())->store(Request::make('POST', '/', ['level_id' => $level->id, 'percentage' => 50, 'points' => $points]))->status();
+        $status = (new ProgressApiController())->store(Request::make('POST', '/', ['level_id' => $level->id, 'percentage' => 50, 'points' => $points, 'scoring' => \App\Services\Scoring::VERSION]))->status();
         assertSame(200, $status);
     };
 
     $level = draftLevel($author, 'justo');
-    $post($author, $level, 90_000_000);
+    $post($author, $level, 600);
     assertSame([0, 0], $total($author), 'su nivel privado no suma');
     assertSame(false, $listed($author), 'ni sale en la lista con cero');
 
     makePublic($level, "levels/{$level->id}.mp3");
-    assertSame([90_000_000, 1], $total($author), 'publicado, sí');
+    assertSame([600, 1], $total($author), 'publicado, sí');
     assertSame(true, $listed($author));
-    $post($player, $level, 700);
+    $post($player, $level, 400);
 
     $other = publicLevel($author, 'justo-2', 'Otra canción');
     $post($player, $other, 30);
-    assertSame([730, 2], $total($player));
+    assertSame([430, 2], $total($player));
 
     PublishService::unpublish(Level::findById($level->id));
     assertSame([30, 1], $total($player), 'retirado por su autor deja de contar, y solo ese');
     assertSame([0, 0], $total($author));
-    assertSame(700, Progress::findByUserAndLevel($player->id, $level->id)->points, 'la marca se guarda');
+    assertSame(400, Progress::findByUserAndLevel($player->id, $level->id)->points, 'la marca se guarda');
 
     asModerator(function (User $moderator) use ($other, $player, $total): void {
         ModerationService::remove(Level::findById($other->id), 'other', $moderator);

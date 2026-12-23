@@ -2090,6 +2090,58 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 - [x] **T07.3** Memoria del analizador en reposo.
 - [ ] **T07.4** Probarlo en producción (dentro de Vout y en el móvil).
 
+### T08 — Parches de seguridad de diciembre (pendiente)
+
+> Trabajo **T08** del índice. Detectado el 22 dic 2026 al retomar el proyecto. Nada aplicado todavía.
+
+| Qué | Ahora | Hay | Alcance en Daino |
+|---|---|---|---|
+| PHP | 8.5.13 | 8.5.14 (17 dic, de seguridad) | Subir (versión exacta en los cuatro sitios) |
+| nginx | 1.30.7 | 1.30.9 (9 dic, de seguridad) | Subir (dos sitios) |
+| guzzlehttp/guzzle, psr7 | 7.16.1, 2.13.2 | versiones corregidas | Riesgo bajo (solo llama a Vout) |
+| vlucas/phpdotenv | 5.6.3 | 5.8.1 | Riesgo bajo (solo lee nuestro `.env`) |
+| lcobucci/jwt | 5.6.0 | > 5.6.1 | El aviso es de ECDSA; Daino usa RS256 |
+| Vite | 8.3.5 | ≥ 8.3.7 | Solo el servidor de desarrollo (escucha en 127.0.0.1) |
+
+Sin revisar: las dependencias del analizador (`pip-audit`). Al subir: pasar los tres juegos de tests con Docker y probar el build.
+
+- [ ] **T08.1** Subir versiones, auditar el analizador, pasar tests.
+
+### T09 — Los puntajes: de quién son y qué significan (completo, 23 dic 2026)
+
+> Trabajo **T09** del índice. Lo vio un amigo del user (23 dic 2026): en la ficha parecía suya una marca que era del user. Analizado leyendo el código y los rankings de producción; **no reproducido en navegador**. Se resuelve con T11 ([doc 13](13-Roadmap-Viaje-y-Enganche.md)).
+
+**Lo que pasó (causa más probable, sin demostrar).** El amigo jugó en su equipo, su navegador y su cuenta, y el servidor guardó bien cada marca. Pero un punto es tiempo × 100: dos personas que caen en el mismo obstáculo sacan casi lo mismo (en One Day hay 5948 y 5932). Y el "Ranking del nivel" sale justo debajo de "Tu marca", así que un número casi igual al tuyo se lee como tuyo.
+
+**1. Una marca ajena puede salir como propia en un navegador compartido** (no fue su caso, pero es un fallo real). `storage/localBests.js` guarda las marcas en `localStorage` (`daino:bests`) **solo por id de nivel, sin usuario**, y se guardan siempre, con o sin sesión. La tarjeta, la ficha ("Tu marca"), el panel de resultados ("Tu mejor marca", "¡Nuevo récord!") enseñan la mayor entre la del servidor y la local (`mergeBest`). Cerrar sesión no las borra.
+
+**2. Cómo se medían.** `puntos = segundos sobrevividos × 100` (`GameSession._physicsStep`). Consecuencias:
+- Puntos y porcentaje dicen lo mismo dos veces.
+- Todo el que completa un nivel saca los mismos puntos: en el ranking del nivel queda primero quien llegó antes, para siempre.
+- El ranking global es la suma de puntos: pesa la duración de las canciones y cuántas se juegan; la dificultad no cuenta.
+- El número de intentos no cuenta.
+
+**3. Se podía hacer trampa en producción.** `?perf=1` ofrece "Sin colisiones" (`ui/perfReadout.js`) y la partida se guarda igual: nivel al 100 % y al ranking. Además `POST /api/progress` cree los puntos que le mandan (hasta 100 000 000, sin compararlos con la duración del nivel).
+
+**Decidido con el user (23 dic 2026).** Puntos = obstáculos superados + precisión de cada pulsación; el porcentaje sigue diciendo hasta dónde llegaste. Los puntos anteriores no se pueden comparar: el ranking empieza de cero, en el mismo despliegue que T11.2.
+
+- [x] **T09.1** Confirmar el caso: su equipo, su navegador y su cuenta.
+- [x] **T09.2** Marcas locales por persona (`ui/myBests.js`; clave `daino:bests:2`, `quién/nivel`). Las guardadas antes se borran: otra escala, sin dueño y de charts que ya no existen. Lo jugado sin sesión no se atribuye a quien entra después.
+- [x] **T09.3** Una partida de práctica o sin colisiones no se guarda. El servidor calcula el máximo del chart (`Services/Scoring.php`) y rechaza lo que pase, y también las marcas de otra escala (`scoring`).
+- [x] **T09.4** Puntos nuevos (`systems/scoring.js`): 100 por obstáculo superado y de 50 a 100 más por pulsar en el golpe (la ventana del destello, ±60 ms). El panel de resultados dice "En el golpe: 34 de 70"; la ficha, qué es un punto, "Tu marca" en su bloque y tu fila con "Tú".
+
+**Al desplegar**, la migración 018 vacía las marcas y el ranking (copia en `progress_before_points`). Cambiar la escala otra vez = subir `SCORE_VERSION` y `Scoring::VERSION` y otra migración.
+
+### T10 — La sesión se ve desde el primer momento (completo, 23 dic 2026)
+
+> Trabajo **T10** del índice. Visto por el user (23 dic 2026): al entrar sale "Iniciar sesión" y 1-2 s después cambia a su ficha.
+
+**Causa (leída en el código, sin medir).** `ui/auth.js` pinta "Iniciar sesión" siempre que `getUser() === null`, que significa dos cosas: "no hay sesión" y "todavía no lo sé". La respuesta llega de `client.init()` (`GET /api/me/token`; si el token de 60 min caducó, además `POST /auth/refresh` contra Vout, que es lo más lento y lo normal al volver otro día). Dentro de Vout no pasa: no hay ficha.
+
+**Ideas.** (a) Tres estados: mientras no se sabe, hueco reservado en vez del botón. (b) Que la página ya venga del servidor con nombre y avatar (lo sabe por la cookie de sesión, sin llamar a Vout), y el token se pida después. (b) es lo que quita la espera; (a) solo el parpadeo. Antes, medir en producción cuánto tarda cada paso. Ojo: mientras no se sabe, el resto de la interfaz (catálogo, marcas, "Míos") tampoco debe comportarse como anónimo.
+
+- [x] **T10.1** Aplicada la (a): `client.isIdentityKnown()` y el evento `daino:auth:ready`; hasta saberlo, el sitio de la ficha queda vacío (5 s como mucho) y ni la ficha del nivel ni el ranking dicen "inicia sesión". Sin medir en producción cuánto tarda cada paso: si la espera se nota, queda la (b).
+
 ---
 
 ## 4. Orden y dependencias

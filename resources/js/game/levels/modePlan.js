@@ -82,6 +82,14 @@ export const MODE_RULES = Object.freeze({
      * encaje, con una entrada que apenas cambia el sonido.
      */
     climaxBonus: 0.1,
+    /**
+     * Y un reparto que estrena un modo en la primera mitad de la canción, este de
+     * más (una vez, no por cada momento). T11.2: quien prueba el juego se va sin haber
+     * visto ninguno. Es un desempate entre tramos que encajan casi igual, no un motivo
+     * para irse a uno peor: con 0.2, el vuelo de What's Up Danger dejaba la calma de
+     * 2:12 (0.62), donde el playtest de la 6b lo puso, por el tramo de 1:31 (0.52).
+     */
+    earlyBonus: 0.06,
     /** Golpes o pulsos jugables mínimos en el tramo (en el pulso, con la música sonando). */
     minPlayableSlots: 8,
     /**
@@ -196,7 +204,7 @@ export function planModes({ arc, model, profile, tMax }) {
         }
     }
 
-    const best = bestCombination(candidates, budget);
+    const best = bestCombination(candidates, budget, model.durationSec / 2);
     const bars = model.bars;
     return best
         .sort((a, b) => a.bar0 - b.bar0)
@@ -215,17 +223,19 @@ export function planModes({ arc, model, profile, tMax }) {
 }
 
 /**
- * La combinación de mejor encaje total (el del clímax, con `climaxBonus`): como
+ * La combinación de mejor encaje total (el del clímax, con `climaxBonus`; si alguno
+ * empieza antes de `halfS`, con `earlyBonus`): como
  * mucho `budget` momentos, cada modo una vez y separados `minGapS`. Pocos
  * candidatos (≤ 2 por tramo): basta con probar las combinaciones. A igual
  * encaje, la que empieza antes.
  */
-function bestCombination(candidates, budget) {
+function bestCombination(candidates, budget, halfS) {
     const R = MODE_RULES;
     let best = [];
     let bestScore = 0;
     const clash = (a, b) => a.mode === b.mode || (a.tIn < b.tOut + R.minGapS && b.tIn < a.tOut + R.minGapS);
-    const visit = (start, chosen, total) => {
+    const visit = (start, chosen, sum) => {
+        const total = sum + (chosen.some((c) => c.tIn < halfS) ? R.earlyBonus : 0);
         if (total > bestScore + 1e-9 || (Math.abs(total - bestScore) < 1e-9 && chosen.length > 0 && earlier(chosen, best))) {
             best = chosen.slice();
             bestScore = total;
@@ -235,7 +245,7 @@ function bestCombination(candidates, budget) {
             const c = candidates[i];
             if (chosen.some((o) => clash(o, c))) continue;
             chosen.push(c);
-            visit(i + 1, chosen, total + c.weight);
+            visit(i + 1, chosen, sum + c.weight);
             chosen.pop();
         }
     };

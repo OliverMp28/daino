@@ -28,6 +28,11 @@
 // 0.36 s, sin red ni análisis). "Niveles" vuelve al catálogo con ese nivel a la
 // vista. Un reintento desde la pausa, igual que salir, no guarda progreso.
 //
+// Modo práctica (T11.1): "Seguir desde aquí" crea otra sesión que empieza en el último
+// punto de control al que se llegó (`run.checkpoint`). Mientras se practica, reintentar
+// —también el automático— vuelve al punto de control; "Jugar entero", al principio y de verdad.
+// Lo que se practica no deja marca en ningún sitio.
+//
 // Direcciones (T06): la URL es una proyección de todo esto. Aquí se dice dónde
 // está la app (`currentPlace`: el menú, el catálogo, la ficha de un nivel, o
 // jugando) y el router (ui/router.js) mantiene la dirección al día. Cuando es el
@@ -45,7 +50,8 @@ import { getAudioEngine } from '../game/audio/sharedEngine.js';
 import { ANALYSIS_SAMPLE_RATE } from '../game/audio/AudioEngine.js';
 import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { sha256Hex } from '../storage/hash.js';
-import { createLocalBests, mergeBest } from '../storage/localBests.js';
+import { mergeBest } from '../storage/localBests.js';
+import { myBests } from './myBests.js';
 import * as menu from './menu.js';
 import { fadeOverlay } from './transitions.js';
 import { closeAllModals, openSettingsModal } from './modals.js';
@@ -58,6 +64,7 @@ import { showToast } from './toast.js';
 import { hideLoader, showLoader } from './loader.js';
 import { Input } from '../game/systems/input.js';
 import { SCENERY } from '../game/config.js';
+import { chartFrom, lastCheckpoint } from '../game/systems/checkpoints.js';
 import { DEFAULT_SCENE, playSceneId } from '../game/scenes/registry.js';
 import { resolveFxIdentity } from '../game/fx/identity.js';
 import { fetchBinary, getUser, init as clientInit, request as apiRequest } from '../api/client.js';
@@ -90,7 +97,6 @@ let onPause = null;
 let onViewportChange = null;
 let loader = null;
 let onPrefetch = null;
-const localBests = createLocalBests();
 const attempts = createAttemptCounter();
 
 /**
@@ -102,8 +108,10 @@ const attempts = createAttemptCounter();
  *   levelId: number | null,          progreso en el servidor (solo con sesión)
  *   catalogLevelId: number | null,   nivel del catálogo (marca local y "Niveles")
  *   catalogTab: import('./catalogModel.js').CatalogTab,
+ *   published: boolean,              está en el catálogo: sus partidas se cuentan (T11.3)
  *   best: { points: number, percentage: number } | null,   marca antes del intento en curso
  *   attempt: number,
+ *   checkpoint: import('../game/systems/checkpoints.js').Checkpoint | null,   de dónde sale el intento, en práctica
  *   sections: Array<object>,
  *   scene: string,                   escenario del nivel (T02), ya cargado
  * } | null}
@@ -532,8 +540,10 @@ async function handlePlayRequest(request) {
         levelId,
         catalogLevelId: loaded.levelId,
         catalogTab: catalogTabFor(levelMeta),
-        best: loaded.levelId !== null ? mergeBest(request.level?.my_best, localBests.get(loaded.levelId)) : null,
+        published: loaded.levelId !== null && levelMeta?.is_public === true,
+        best: loaded.levelId !== null ? mergeBest(request.level?.my_best, myBests.get(loaded.levelId)) : null,
         attempt: 0,
+        checkpoint: null,
         sections: loaded.chart.events.filter((e) => e.type === 'section'),
         scene,
         // La identidad de los efectos de la canción (T03.3): su paleta y su firma,
@@ -576,7 +586,9 @@ function startAttempt() {
     // El shader lee el FFT del audio activo; se desconecta al volver al menú.
     engineApi.attachAudio(audioEngine);
 
-    run.attempt = attempts.next(run.key);
+    // Practicar no gasta intentos.
+    const practice = run.checkpoint !== null;
+    if (!practice) run.attempt = attempts.next(run.key);
     // El escenario del nivel ANTES de crear la sesión: su plan del cielo usa el
     // ciclo de la escena vigente. En un reintento es la misma (no hace nada).
     engineApi.setScene(run.scene);
@@ -590,12 +602,14 @@ function startAttempt() {
         engine: engineApi,
         audioEngine,
         audioBuffer: run.loaded.audioBuffer,
-        chart: run.loaded.chart,
+        chart: practice ? chartFrom(run.loaded.chart, run.checkpoint) : run.loaded.chart,
+        startAt: practice ? run.checkpoint.t : 0,
+        practice,
         title: run.loaded.title,
         levelId: run.levelId,
         skinId: getSkin(),
         attempt: run.attempt,
-        showControls: countRunAndShouldHint(),
+        showControls: !practice && countRunAndShouldHint(),
     });
     activeSession.start();
     setState(STATE.PLAYING);
@@ -682,16 +696,18 @@ function openPausePanel() {
     openRunPanel(runPanelView({
         mode: 'pause',
         percentage: durationSec > 0 ? (reachedSec / durationSec) * 100 : 0,
-        points: activeSession._score,
+        points: activeSession.score,
         reachedSec,
         durationSec,
         attempt: run.attempt,
         previousBest: run.best,
         title: run.loaded.title,
         sections: run.sections,
+        practice: run.checkpoint !== null,
+        checkpointSec: checkpointAt(reachedSec)?.at ?? null,
         rotate: isTouchPortrait(),
     }), {
-        onAction: handleRunAction,
+        onAction: (action) => handleRunAction(action, reachedSec),
         volume: { value: getVolume(), onInput: (v) => setVolume(v, lastAudioEngine) },
     });
 }
@@ -715,8 +731,12 @@ function handleGameState(ev) {
     const points = detail.score ?? 0;
     const percentage = detail.percentage ?? 0;
     const previous = run.best;
-    if (run.catalogLevelId !== null) localBests.record(run.catalogLevelId, { points, percentage });
-    run.best = mergeBest(previous, { points, percentage });
+    const counts = detail.counts !== false;
+    if (counts) {
+        if (run.catalogLevelId !== null) myBests.record(run.catalogLevelId, { points, percentage });
+        run.best = mergeBest(previous, { points, percentage });
+    }
+    if (counts || run.checkpoint !== null) countRun(percentage);
 
     // Salir desde la pausa con el nivel ya superado: se cerró como victoria y
     // ahora se va adonde se pidió.
@@ -727,8 +747,11 @@ function handleGameState(ev) {
         return;
     }
 
+    const reachedSec = detail.reachedSec ?? 0;
+    const checkpoint = checkpointAt(reachedSec);
     if (kind === 'collision' && getAutoRetry()) {
-        void retry();
+        // Practicando, el reintento es del tramo: vuelve al punto de control.
+        void retry(run.checkpoint !== null ? checkpoint : null);
         return;
     }
 
@@ -738,12 +761,16 @@ function handleGameState(ev) {
         kind,
         percentage,
         points,
-        reachedSec: detail.reachedSec ?? 0,
+        reachedSec,
         durationSec: detail.durationSec ?? 0,
         attempt: run.attempt,
         previousBest: previous,
         title: run.loaded.title,
         sections: run.sections,
+        practice: run.checkpoint !== null,
+        counts,
+        onBeat: detail.onBeat ?? null,
+        checkpointSec: checkpoint?.at ?? null,
         // Invitado del portal: se le dice que su marca solo queda en este navegador.
         // Si entrase a mitad de carga (no debería: el portal recarga), ya no lo es.
         guest: isBridgeGuest() && getUser() === null,
@@ -753,13 +780,47 @@ function handleGameState(ev) {
         // quien prueba en un móvil y dice qué le sale).
         perf: perfWanted(window.location.search, import.meta.env.DEV) ? (detail.perf ?? null) : null,
     }), {
-        onAction: handleRunAction,
+        onAction: (action) => handleRunAction(action, reachedSec),
         autoRetry: { checked: getAutoRetry(), onChange: setAutoRetry },
     });
 }
 
-/** @param {string} action  RUN_ACTION */
-function handleRunAction(action) {
+/**
+ * Suma la partida a la cuenta anónima de su nivel (T11.3): hasta dónde se llega y si
+ * era de práctica, nada más. Sin credenciales a propósito, para que el servidor no
+ * pueda saber de quién es. Se ve en «Moderar»; si falla, no pasa nada.
+ */
+function countRun(percentage) {
+    if (run?.published !== true) return;
+    fetch(`/api/levels/${run.catalogLevelId}/runs`, {
+        method: 'POST',
+        credentials: 'omit',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ percentage: Math.round(percentage), practice: run.checkpoint !== null }),
+    }).catch(() => {});
+}
+
+/** Dejar una partida a medias desde la pausa también dice hasta dónde se llegó. */
+function countAbandoned() {
+    if (state !== STATE.PAUSED || activeSession === null || lastAudioEngine === null) return;
+    const reached = lastAudioEngine.getSongTime() / activeSession.lengthSec;
+    countRun(Math.min(99, Math.max(0, Math.floor(reached * 100) || 0)));
+}
+
+/**
+ * Último punto de control del nivel en curso al que se llegó, o null. Practicando,
+ * nunca uno anterior al de salida: se empieza un compás antes de él.
+ */
+function checkpointAt(reachedSec) {
+    return run === null ? null : lastCheckpoint(run.loaded.chart, Math.max(reachedSec, run.checkpoint?.at ?? 0));
+}
+
+/**
+ * @param {string} action      RUN_ACTION
+ * @param {number} reachedSec  Hasta dónde se llegó: de ahí sale el punto de control.
+ */
+function handleRunAction(action, reachedSec) {
     switch (action) {
         case RUN_ACTION.RESUME:
             if (state !== STATE.PAUSED) return;
@@ -775,6 +836,7 @@ function handleRunAction(action) {
             resumeAfterCountdown();
             return;
         case RUN_ACTION.RETRY: void retry(); return;
+        case RUN_ACTION.PRACTICE: void retry(checkpointAt(reachedSec)); return;
         case RUN_ACTION.LEVELS: void leaveTo('levels'); return;
         case RUN_ACTION.MENU: void leaveTo('menu'); return;
         default: return;
@@ -837,11 +899,15 @@ function cancelResume() {
  * Otro intento del mismo nivel, sin cargar nada. Desde resultados, desde la
  * pausa (no guarda progreso, como salir) o al chocar con el reintento
  * automático activado.
+ *
+ * @param {import('../game/systems/checkpoints.js').Checkpoint | null} [checkpoint]
+ *        Modo práctica: de dónde se sigue. Sin él, desde el principio y de verdad.
  */
-async function retry() {
+async function retry(checkpoint = null) {
     if (run === null || activeSession === null) return;
     if (state !== STATE.RESULTS && state !== STATE.PAUSED && state !== STATE.PLAYING) return;
 
+    countAbandoned();
     // GAME_OVER antes de parar: el `_end('stopped')` de la sesión se ignora.
     setState(STATE.GAME_OVER);
     closeRunPanel();
@@ -855,7 +921,9 @@ async function retry() {
                 try { activeSession.stop(); } catch { /* ya parado */ }
                 activeSession = null;
             }
-            if (run !== null) startAttempt();
+            if (run === null) return;
+            run.checkpoint = checkpoint;
+            startAttempt();
         },
     });
 }
@@ -878,6 +946,7 @@ async function leaveTo(destination) {
         ? { tab: run.catalogTab, focusLevelId: run.catalogLevelId }
         : { tab: run?.catalogTab };
 
+    countAbandoned();
     // La dirección pasa ya a la del destino: el fundido no es un sitio.
     leavingTo = destination === 'levels' ? { name: 'levels', tab: catalogOpts.tab ?? 'public' } : MENU;
     setState(STATE.GAME_OVER);

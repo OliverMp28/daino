@@ -10,7 +10,7 @@
 - En los roadmaps, cada ola tiene su casilla `[ ]` → `[x]` al completarse. En este índice se actualiza el estado del trabajo.
 - Las dos cifras distinguen un trabajo (`T01`) de un Bloque (`Bloque 1`) o de una ola de la serie antigua (`Ola 1`).
 
-**Siguiente número libre: `T08`.**
+**Siguiente número libre: `T15`.**
 
 ## Trabajos
 
@@ -23,6 +23,23 @@
 | **T05** | Rendimiento en cualquier equipo: el cielo (lo único que pesa) en su propio búfer y a su ritmo, calidad automática que mide de verdad y baja primero el detalle del cielo, fotogramas parejos en cualquier pantalla y nada que se prepare a mitad de canción | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | T05.1 ✅ el cielo en su búfer · T05.2 ✅ calidad automática y ritmo propio · T05.3 ✅ sin tirones a mitad de canción · T05.4 ✅ móviles de verdad (probado en un Android: 60-62 FPS; y los tres fallos táctiles que salieron: botones, poner en horizontal, tirar para recargar) | Completo |
 | **T06** | Una dirección para cada pantalla: `/niveles`, `/niveles/mios` y `/niveles/12-titulo` (la ficha de un nivel, que se comparte), con atrás y adelante que llevan a su pantalla, "atrás" que pausa la partida en vez de sacar de ella, recargar que deja donde se estaba y botón de compartir | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | T06.1 ✅ direcciones, historial, enlaces y compartir · T06.2 ⬜ probarlo en el móvil | En curso (falta la prueba en el móvil) |
 | **T07** | Canciones de jugadores: la canción propia se guarda en el navegador (jugar y publicar no repiten el MP3), retirar, borrar y renombrar un nivel propio, moderación desde el juego (pestaña «Moderar», revisar antes de publicar, bloqueos y cupos) y el analizador que libera su memoria en reposo | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | T07.1 ✅ canción propia y ficha · T07.2 ✅ moderación · T07.3 ✅ memoria del analizador · T07.4 ⬜ probarlo en producción | En curso (falta la prueba en producción) |
+| **T08** | Parches de seguridad de diciembre: PHP 8.5.14, nginx 1.30.9, paquetes de PHP y Vite; revisar el analizador | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | T08.1 ⬜ | Pendiente |
+| **T09** | Los puntajes: qué significa un punto (precisión, no segundos), qué ve cada uno, marcas separadas por persona y que no se pueda hacer trampa | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | T09.1 ✅ confirmar el caso · T09.2 ✅ marcas por persona · T09.3 ✅ anti-trampa · T09.4 ✅ puntos nuevos y claridad | Completo (sin desplegar) |
+| **T10** | La sesión se ve desde el primer momento, sin el "Iniciar sesión" que luego cambia a la ficha | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | T10.1 ✅ | Completo (sin desplegar) |
+| **T11** | Enganche: que cualquiera vea un nivel entero (modo práctica), que en el primer minuto pasen cosas distintas y saber hasta dónde llega la gente | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T11.1 ✅ modo práctica · T11.2 ✅ variedad en el primer minuto · T11.3 ✅ contador anónimo · T11.4 ⬜ probarlo con gente | Hecho sin desplegar; falta el playtest |
+| **T12** | Viaje por épocas: cada escena pertenece a una época, con su fondo y su vestuario de obstáculos; todo abierto. La primera, la Era glacial | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T12.1 ⬜ base · T12.2 ⬜ Era glacial · T12.3 ⬜ fondos con más vida · T12.4 ⬜ Mares piratas · T12.5 ⬜ Prehistoria | Pendiente (planificado) |
+| **T13** | El mamut: un modo en el que el Dino va montado, corre más y rompe bloques de hielo pulsando en cada golpe | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T13.1 ⬜ | Pendiente (planificado) |
+| **T14** | Fósiles y vestuario: coleccionables en sitios con riesgo que solo sirven para vestir al Dino | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T14.1 ⬜ fósiles · T14.2 ⬜ ropa | Pendiente (planificado) |
+
+## Pendientes sueltos (sin número)
+
+- [ ] Probar el invitado dentro de Vout (juego en "Cuenta opcional", sin sesión).
+- [ ] Medidas de gestos con la cámara dentro de Vout (para decidir `GESTURE_JUMP.afterS`).
+- [ ] Playtests de la dificultad nueva, de One Day, de los ambientes y Automático y de la jugabilidad en móvil (los demás tienen número: T01.4, T03.4, T04.2).
+- [ ] Comprobar en Coolify que con el analizador apagado su imagen ni se descarga.
+- [ ] Poner al día papeles: tabla de estado de [doc 08](08-Bloques-Operativos.md); en [HISTORIAL-ESTADO.md](HISTORIAL-ESTADO.md), "preparada, sin desplegar" y "Lo siguiente" (sin T07).
+
+El resto de lo pendiente ya tiene sitio: T01.4, T02.7+, T03.4, T04.2, T06.2, T07.4, Bloque 8 y Ola 7.
 
 ## Series anteriores (no se renumeran)
 

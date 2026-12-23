@@ -23,7 +23,7 @@ globalThis.window = win;
 globalThis.document = { querySelector: () => null };
 
 const events = [];
-for (const name of ['daino:auth:login', 'daino:auth:logout', 'daino:auth:expired']) {
+for (const name of ['daino:auth:login', 'daino:auth:logout', 'daino:auth:expired', 'daino:auth:ready']) {
     win.addEventListener(name, () => events.push(name.replace('daino:auth:', '')));
 }
 
@@ -84,13 +84,16 @@ test('al arrancar con el token caducado, la sesión se renueva (antes: había qu
     server.session = 'expired';
     server.expiresIn = 30;            // el token nuevo nace ya cerca de caducar (lo usa el test siguiente)
 
-    await client.init();
+    const boot = client.init();
+    assert.equal(client.isIdentityKnown(), false, 'mientras se pregunta, "sin usuario" no es "anónimo" (T10)');
+    await boot;
+    assert.equal(client.isIdentityKnown(), true);
 
     assert.deepEqual(since(0), ['GET /api/me/token', 'POST /auth/refresh'], 'la identidad viene con la renovación: sin más peticiones');
     assert.equal(calls[1].csrf, 'csrf-1', 'con el CSRF que dio /api/me/token');
     assert.equal(client.getUser()?.username, 'ana');
     assert.equal(client.isAuthenticated(), true);
-    assert.deepEqual(events, ['login']);
+    assert.deepEqual(events, ['login', 'ready'], 'la ficha se pinta con la sesión, sin pasar por "Iniciar sesión"');
     assert.equal(client.getCsrfToken(), 'csrf-1', 'cerrar sesión sigue pudiéndose');
 });
 

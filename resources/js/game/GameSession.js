@@ -51,6 +51,12 @@
 // velocidad, silencio de la historia) y el director de efectos (fx/director.js)
 // decide. Para lo que pinta ella (el destello, el golpe de cámara y la ola de un
 // drop, el rebote de los obstáculos) lee el nivel de cada efecto.
+//
+// T11.1 — modo práctica: la sesión puede empezar a mitad de canción (`startAt`, un
+// punto de control de systems/checkpoints.js). Todo lo que se lee del reloj de la
+// canción sigue igual; lo que lleva la cuenta de lo que ya pasó (modos, momentos,
+// acelerones) empieza en ese instante. Una partida de práctica, o en la que "Sin
+// colisiones" ha perdonado un choque, no cuenta: no se guarda en ningún sitio.
 
 import { Dino } from './entities/Dino.js';
 import { Obstacle } from './entities/Obstacle.js';
@@ -60,6 +66,7 @@ import { createBeatClock } from './systems/beatClock.js';
 import { createSongDirector } from './systems/songDirector.js';
 import { createSpeedCues } from './systems/speedCues.js';
 import { playEndSec } from './systems/runEnd.js';
+import { SCORE_VERSION, createScore, scoreTargets } from './systems/scoring.js';
 import { createTimingLog } from './systems/timingLog.js';
 import { planSky } from './scenes/skyClock.js';
 import { resolveScene, sceneCycle } from './scenes/registry.js';
@@ -100,6 +107,9 @@ export class GameSession {
      * @param {number | null} [cfg.levelId]   Id del row `levels` en el servidor.
      *        Si != null y la run termina con 'win'|'collision', dispara
      *        POST /api/progress fire-and-forget. Anónimo: null → no llama.
+     * @param {number} [cfg.startAt]          Modo práctica: instante de canción en el que se
+     *        empieza. `chart` llega ya sin los obstáculos anteriores (checkpoints.chartFrom).
+     * @param {boolean} [cfg.practice]        Partida de práctica: no se guarda.
      * @param {() => void} [cfg.onGameOver]   Callback cuando el run termina (lose/win).
      */
     constructor(cfg) {
@@ -111,6 +121,10 @@ export class GameSession {
         this.levelId = cfg.levelId ?? null;
         this.skinId = cfg.skinId ?? 'classic';
         this.onGameOver = cfg.onGameOver ?? (() => {});
+        this.startAt = Math.max(0, cfg.startAt ?? 0);
+        this.practice = cfg.practice === true;
+        /** "Sin colisiones" ha perdonado algún choque: esta partida no cuenta. */
+        this._assisted = false;
         /** Número de intento de este nivel (reintentos sin salir): el HUD lo anuncia desde el 2. */
         this.attempt = cfg.attempt ?? 1;
         /** Enseñar los controles al empezar (primeras partidas del jugador). */
@@ -137,14 +151,15 @@ export class GameSession {
         this._groundY = null;
         this._hintsShown = false;
         this._attemptBanner = false;
-        this._score = 0;
+        /** La cuenta de puntos (systems/scoring.js); se crea al arrancar, con el chart. */
+        this._scoring = null;
         this._dying = false;
         this._dieT = 0;
         this._dustT = 0;
         this._finalSongTime = 0;
         // Perfil de velocidad del nivel (Ola 5): constante en charts de formato 1.
         this._speed = speedProfileOf(this.chart);
-        this._speedPxS = this._speed.base;
+        this._speedPxS = this._speed.speedAt(this.startAt);
         // La partida dura lo que dura el audio REAL decodificado: es lo que
         // suena. El chart trae su propia duración, pero un decodificador
         // distinto puede diferir en unos ms de relleno del MP3.
@@ -187,7 +202,7 @@ export class GameSession {
         /** Epílogo del cielo tras superar el nivel (se pone el sol o sale). */
         this._skyEpilogue = null;
         /** Hora del cielo que se está viendo (de ella arranca el epílogo). */
-        this._skyHourNow = this._sky.hourAt(0);
+        this._skyHourNow = this._sky.hourAt(this.startAt);
         // Marchas y acelerones (afinado de velocidad).
         this._speedCues = createSpeedCues(this.chart, this._speed);
         this._gearMomentAt = Infinity;
@@ -197,6 +212,13 @@ export class GameSession {
         // lo que el HUD anuncia antes de cada uno.
         this._modes = createModeTimeline(this.chart.events);
         this._modeIdx = 0;
+        if (this.startAt > 0) {
+            // Los portales de antes ya se cruzaron: un punto de control está siempre
+            // corriendo, que es como nace el Dino.
+            while (this._modeIdx < this._modes.changes.length && this._modes.changes[this._modeIdx].t <= this.startAt) this._modeIdx++;
+            this._director.seek(this.startAt);
+            this._speedCues.seek(this.startAt);
+        }
         this._gates = null;
         /** Cómo se juega cada modo, solo para los que alguien aún está aprendiendo. */
         this._modeHints = {};
@@ -220,16 +242,11 @@ export class GameSession {
         this._momentColor = DROP_FX.overlayColor;
         this._dropOverlay = undefined; // destello del drop, se crea en el primero
         this._cleared = false;        // ya no quedan obstáculos por cruzar
-        /** Obstáculos y notas del vuelo por instante de acción, para reconocer pulsaciones en el golpe. */
-        this._onBeatTargets = [
-            ...obstacleEvents(this.chart)
-                .filter((e) => OBSTACLE_KIND[e.kind].trigger === undefined)
-                .map((e) => ({ t: e.t, action: OBSTACLE_KIND[e.kind].action, claimed: false })),
-            ...this._course.spans.flatMap((s) => s.holds.map((h) => ({ t: h.t, action: 'hold', claimed: false }))),
-        ].sort((a, b) => a.t - b.t);
-        this._onBeatCursor = 0;
+        /** Las acciones del nivel: con ellas se cuentan los puntos y se reconocen las pulsaciones en el golpe. */
+        this._targets = scoreTargets(this.chart, this._speed);
+        this._scoring = createScore(this._targets);
         /** Precisión de las pulsaciones de esta partida (para calibrar la dificultad). */
-        this._timing = createTimingLog(this._onBeatTargets);
+        this._timing = createTimingLog(this._targets);
         /** La canción sigue sonando bajo el panel tras superar el nivel antes de su final. */
         this._tailAudio = false;
         // Física a paso fijo sincronizada con el reloj de la canción.
@@ -284,11 +301,12 @@ export class GameSession {
 
         // HUD DOM (#hud-root). El hudLayer del canvas queda para el flash.
         this.hud = createHud();
-        this.hud.update(0, 0, this._playEndSec);
+        this.hud.setPractice?.(this.practice);
+        this.hud.update(0, this.startAt, this._playEndSec);
         if (this.title) this.hud.setSong(this.title);
         // Reintento: "Intento N" al arrancar (se retira solo en `_tick`).
-        this._attemptBanner = this.attempt > 1;
-        if (this._attemptBanner) this.hud.setBanner?.(`Intento ${this.attempt}`);
+        this._attemptBanner = this.practice || this.attempt > 1;
+        if (this._attemptBanner) this.hud.setBanner?.(this.practice ? 'Práctica' : `Intento ${this.attempt}`);
         if (this.showControls) {
             this.hud.setControls?.(true);
             this._hintsShown = true;
@@ -305,6 +323,7 @@ export class GameSession {
         // Lo mismo con cada mecánica del registro que trae su explicación (`hint`): el
         // orbe, el paso de medusa, la pinza. Varios kinds pueden ser la misma (`hint.id`).
         const firstOf = new Map();
+        // (En práctica, lo que quedó antes del punto de control ya no está en el chart.)
         for (const e of obstacleEvents(this.chart)) {
             const hint = OBSTACLE_KIND[e.kind].hint;
             if (hint === undefined) continue;
@@ -325,7 +344,7 @@ export class GameSession {
                 .filter((s) => s.mode !== 'run')
                 .map((s) => ({ t0: s.t0, t1: Math.min(s.t1, this._playEndSec), color: MODE_COLORS[s.mode] })),
         });
-        this.hud.setGear?.(0);
+        this.hud.setGear?.(this._speedCues.gearAt(this.startAt));
 
         // El mundo scrollea a la velocidad de la canción; el fondo arranca con
         // la intensidad del primer tramo y el cielo a la hora del principio.
@@ -335,7 +354,7 @@ export class GameSession {
             intensity: this._director.intensity, climax: 0, build: 0, calm: 0, hue: 0, flash: 0,
             lines: 0, hush: 0, clearAbove: 0,
         });
-        this.engine.setSkyHour?.(this._sky.hourAt(0));
+        this.engine.setSkyHour?.(this._skyHourNow);
 
         // Input. Las pulsaciones NO se aplican al leerse: se fechan en tiempo de
         // canción y cada paso de física aplica las suyas (ver inputTimeline.js).
@@ -377,7 +396,7 @@ export class GameSession {
         // El reloj de la partida arranca AQUÍ, con todo montado. Cualquier
         // trabajo previo (crear sprites, instalar listeners) queda fuera del
         // tiempo de canción en vez de comerse los primeros milisegundos.
-        this.audioEngine.play(this.audioBuffer);
+        this.audioEngine.play(this.audioBuffer, { fromS: this.startAt });
     }
 
     /** Vista del mundo vigente (engine); sin engine con vista, la de la ventana a escala 1. */
@@ -448,11 +467,12 @@ export class GameSession {
         this._groundY = groundY;
 
         // Rótulo del intento y controles: fuera antes de que llegue la primera acción.
-        if (this._attemptBanner && shownTime > 1.6) {
+        const sinceStart = shownTime - this.startAt;
+        if (this._attemptBanner && sinceStart > 1.6) {
             this._attemptBanner = false;
             if (!this._cleared) this.hud.setBanner?.('');
         }
-        if (this._hintsShown && (shownTime > 2.6 || this._inputs.size > 0)) {
+        if (this._hintsShown && (sinceStart > 2.6 || this._inputs.size > 0)) {
             this._hintsShown = false;
             this.hud.setControls?.(false);
         }
@@ -523,9 +543,9 @@ export class GameSession {
 
         this._tickJetpack(dt);
 
-        // Score: por ahora, score = floor(tiempo de canción * 100).
-        this._score = Math.floor(shownTime * 100);
-        this.hud.update(this._score, Math.min(shownTime, this._playEndSec), this._playEndSec);
+        // Lo que ya ha pasado entero, cobrado (systems/scoring.js).
+        this._scoring.advance(songTime);
+        this.hud.update(this.score, Math.min(shownTime, this._playEndSec), this._playEndSec);
 
         // Victoria: el nivel terminó (un momento después del último obstáculo, o al
         // acabar la canción si llega antes: systems/runEnd.js) Y no queda nada por
@@ -645,7 +665,7 @@ export class GameSession {
 
         // ¡Superado! Ningún obstáculo por cruzar: la canción termina de sonar.
         // (Un túnel de vuelo también hay que cruzarlo entero.)
-        if (!this._cleared && this._onBeatTargets.length > 0 && !this.spawner.hasPendingCrossing(songTime - 0.15) && songTime - 0.15 >= this._course.lastEnd) {
+        if (!this._cleared && this._targets.length > 0 && !this.spawner.hasPendingCrossing(songTime - 0.15) && songTime - 0.15 >= this._course.lastEnd) {
             this._onCleared();
         }
     }
@@ -785,40 +805,48 @@ export class GameSession {
     }
 
     /**
-     * ¿La pulsación cae en el golpe de un obstáculo de su tipo? Solo visual: un
-     * destello a los pies del Dino. Enseña sin palabras que el nivel está hecho
-     * sobre la música y que pulsar SOBRE el golpe es la jugada.
-     *
-     * En antigravedad cualquier botón invierte y en vuelo cualquiera sube, así
-     * que en esos modos cualquiera cuenta.
+     * ¿La pulsación cae en el golpe de un obstáculo de su tipo? Suma puntos de
+     * precisión (systems/scoring.js) y se ve: un destello a los pies del Dino. Enseña
+     * sin palabras que el nivel está hecho sobre la música y que pulsar SOBRE el
+     * golpe es la jugada.
      */
     _checkOnBeat(input, at) {
-        const targets = this._onBeatTargets;
-        const matches = (action) => (action === 'flip' || action === 'hold' ? true : action === (input === 'duckStart' ? 'duck' : 'jump'));
-        while (this._onBeatCursor < targets.length && targets[this._onBeatCursor].t < at - ON_BEAT.windowS) this._onBeatCursor++;
-        for (let i = this._onBeatCursor; i < targets.length && targets[i].t <= at + ON_BEAT.windowS; i++) {
-            const target = targets[i];
-            if (target.claimed || !matches(target.action)) continue;
-            target.claimed = true;
-            if (this.engine.reducedMotion || this.dino === null) return;
-            this._bursts.burst({
-                x: this.dino.x + DINO_SIZE.w * 0.5,
-                y: this.dino.y + DINO_SIZE.h - 4,
-                count: 8,
-                color: ON_BEAT.color,
-                speedMin: 110,
-                speedMax: 190,
-                gravity: 0,
-                lifeS: 0.28,
-                upBias: 0.05,
-            });
-            return;
-        }
+        if (!this._scoring.press(input, at)) return;
+        if (this.engine.reducedMotion || this.dino === null) return;
+        this._bursts.burst({
+            x: this.dino.x + DINO_SIZE.w * 0.5,
+            y: this.dino.y + DINO_SIZE.h - 4,
+            count: 8,
+            color: ON_BEAT.color,
+            speedMin: 110,
+            speedMax: 190,
+            gravity: 0,
+            lifeS: 0.28,
+            upBias: 0.05,
+        });
+    }
+
+    /** Puntos de la partida hasta ahora. */
+    get score() {
+        return this._scoring?.points ?? 0;
+    }
+
+    /** Acciones superadas y cuántas de ellas, pulsadas en su golpe. */
+    get onBeat() {
+        return { hits: this._scoring?.onBeat ?? 0, cleared: this._scoring?.cleared ?? 0 };
     }
 
     /** true cuando ya no queda ningún obstáculo por cruzar (la canción puede seguir sonando). */
     get cleared() {
         return this._cleared;
+    }
+
+    /**
+     * ¿Cuenta esta partida? Las de práctica y las que "Sin colisiones" ha salvado de
+     * un choque no dejan marca, ni en el servidor ni en el navegador.
+     */
+    get counts() {
+        return !this.practice && !this._assisted;
     }
 
     /** Lo que dura el nivel (systems/runEnd.js): la escala de la barra y del porcentaje. */
@@ -931,7 +959,10 @@ export class GameSession {
         // partida — así se puede probar un nivel entero sin que la primera
         // colisión lo corte. Se lee en vivo, así el panel puede activarlo o
         // desactivarlo a mitad de partida sin tocar GameSession.
-        if (hit && window.__daino?.godMode === true) return false;
+        if (hit && window.__daino?.godMode === true) {
+            this._assisted = true;
+            return false;
+        }
         return hit;
     }
 
@@ -1102,21 +1133,24 @@ export class GameSession {
         // pausa no cuenta como un intento real. La UI no espera la respuesta;
         // si falla, log a consola — el panel de resultados ya muestra la marca.
         const reached = this._finalSongTime || Math.max(0, this.audioEngine.getSongTime());
-        const percentage = this._playEndSec > 0
-            ? Math.min(100, Math.max(0, Math.round((reached / this._playEndSec) * 100)))
-            : 0;
+        // El 100 % es superarlo: chocar con el último obstáculo se queda en 99.
+        const percentage = reason === 'win' ? 100 : (this._playEndSec > 0
+            ? Math.min(99, Math.max(0, Math.round((reached / this._playEndSec) * 100)))
+            : 0);
+        if (reason === 'win') this._scoring?.finish();
         // Precisión de las pulsaciones (systems/timingLog.js): con ella se calibra la dificultad.
         const timing = this._timing.summary();
         if (import.meta.env?.DEV && timing !== null) {
             console.info(`[Daino] Precisión de la partida: ±${timing.sigmaMs} ms de dispersión, ${timing.biasMs >= 0 ? '+' : ''}${timing.biasMs} ms de media (${timing.presses} pulsaciones).`);
         }
         const levelId = this.levelId;
-        if (levelId !== null && (reason === 'win' || reason === 'collision')) {
+        if (levelId !== null && this.counts && (reason === 'win' || reason === 'collision')) {
             apiRequest('POST', '/api/progress', {
                 body: {
                     level_id: levelId,
                     percentage,
-                    points: this._score,
+                    points: this.score,
+                    scoring: SCORE_VERSION,
                 },
             }).then((res) => {
                 if (!res.ok) {
@@ -1139,18 +1173,21 @@ export class GameSession {
         window.dispatchEvent(new CustomEvent('daino:gamestate', {
             detail: {
                 kind: reason,
-                score: this._score,
+                score: this.score,
+                onBeat: this.onBeat,
                 percentage,
                 durationSec: this._playEndSec,
                 reachedSec: Math.min(reached, this._playEndSec),
                 attempt: this.attempt,
+                practice: this.practice,
+                counts: this.counts,
                 timing,
                 // Rendimiento del intento (T05.4): fotogramas, tardíos, JS y calidad.
                 perf: this.engine.getPerf?.() ?? null,
             },
         }));
 
-        this.onGameOver({ reason, score: this._score });
+        this.onGameOver({ reason, score: this.score });
     }
 
     /**

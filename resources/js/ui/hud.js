@@ -8,6 +8,7 @@
 // API:
 //   createHud()                       → { update, setBanner, dispose, … }
 //   update(score, currentSec, total)  Llamado cada frame por GameSession.
+//   setPractice(on)                   "Práctica" en vez del marcador.
 //   setBanner(text)                   Rótulo bajo la barra ("¡Superado!", "Intento 3").
 //   setCaption(text)                  Rótulo de una historia de autor (T02.6), '' para ocultar.
 //   setRoadmap / setGear / bumpGear   Mapa de la canción y marchas de velocidad.
@@ -29,6 +30,8 @@ import { pixelText, setPixelText } from './pixel/text.js';
 
 let rootEl = null;
 let scoreEl = null;
+let scoreBoxEl = null;
+let scoreLabelEl = null;
 let timerEl = null;
 let progressBarEl = null;
 let progressFgEl = null;
@@ -95,9 +98,10 @@ export function createHud(_unused) {
     scoreBox.className = 'daino-hud__score';
     scoreBox.setAttribute('role', 'status');
     scoreBox.setAttribute('aria-live', 'polite');
-    const scoreLabel = pixelText('Puntos', { className: 'daino-hud__label', shadow: true });
+    scoreBoxEl = scoreBox;
+    scoreLabelEl = pixelText('Puntos', { className: 'daino-hud__label', shadow: true });
     scoreEl = pixelText('000000', { className: 'daino-hud__value', shadow: true });
-    scoreBox.appendChild(scoreLabel);
+    scoreBox.appendChild(scoreLabelEl);
     scoreBox.appendChild(scoreEl);
 
     const centerBox = document.createElement('div');
@@ -283,6 +287,13 @@ const api = {
             progressFgEl.style.width = `${(rounded * 100).toFixed(2)}%`;
             lastRatio = rounded;
         }
+    },
+    /** Modo práctica (T11.1): donde van los puntos dice "Práctica"; ahí no se puntúa. */
+    setPractice(on) {
+        if (!scoreBoxEl) return;
+        setPixelText(scoreLabelEl, on ? 'Práctica' : 'Puntos');
+        if (on) scoreBoxEl.dataset.practice = 'true';
+        else delete scoreBoxEl.dataset.practice;
     },
     /** Setea el nombre de la canción mostrado arriba-derecha. */
     setSong(name) {

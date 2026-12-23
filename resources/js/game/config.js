@@ -487,7 +487,7 @@ export const OBSTACLE_KIND = Object.freeze({
         trigger: 'jump', role: 'ring', actionLeadS: JUMP_RING.leadS, zone: { padX: JUMP_RING.zonePadX, padY: JUMP_RING.zonePadY }, weight: 1,
         hint: { label: 'Doble salto', keys: 'Salta y pulsa Espacio otra vez al tocar el orbe', touch: 'Salta y toca otra vez al llegar al orbe', color: 0xffa04d },
     },
-    CACTUS_WIDE: { w: 100, h: 68, altitude: 0, sprites: ['cactusWide'], mode: 'run', surface: 'floor', action: 'jump', role: 'accent', accentOf: 'CACTUS_SMALL', weight: 1 },
+    CACTUS_WIDE: { w: 100, h: 68, altitude: 0, sprites: ['cactusWide'], mode: 'run', surface: 'floor', action: 'jump', role: 'accent', accentOf: 'CACTUS_SMALL', relief: true, weight: 1 },
     ...cactusRows(),
     ...gates(),
     // hitPad: choca el cuerpo, que está en los dos fotogramas del aleteo; el ala
@@ -498,6 +498,9 @@ export const OBSTACLE_KIND = Object.freeze({
     PTERO: {
         w: 96, h: 56, altitude: 58, sprites: ['pteroA', 'pteroB'], animPeriodS: 0.18, mode: 'run', surface: 'floor', action: 'duck', role: 'duck', weight: 1,
         hitPad: { top: 20, right: 20, bottom: 10, left: 6 },
+        // Desde el charter 16 llega en el primer minuto también en Relajado: las teclas del
+        // principio ya no están en pantalla y saltarlo es lo que sale solo.
+        hint: { label: 'Ptero', keys: 'Pulsa ↓ para pasar por debajo', touch: 'Toca la mitad derecha para agacharte', color: 0xff5d7e },
     },
     CRYSTAL_FLOOR: { w: 52, h: 64, altitude: 0, sprites: ['crystal'], mode: 'flip', surface: 'floor', action: 'flip', role: 'flip', weight: 1, hitParts: CRYSTAL_HIT_PARTS },
     CRYSTAL_CEIL: { w: 52, h: 64, altitude: 0, sprites: ['crystal'], mode: 'flip', surface: 'ceiling', action: 'flip', role: 'flip', weight: 1, hitParts: CRYSTAL_HIT_PARTS },

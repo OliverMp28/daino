@@ -13,7 +13,7 @@ import { sha256Hex } from '../../resources/js/storage/hash.js';
 import { publishStateFor, publishView, PUBLISH_STATE } from '../../resources/js/ui/publishModel.js';
 import { REMOVAL_REASONS, reasonLabel, removedText } from '../../resources/js/ui/moderationReasons.js';
 import {
-    authorRow, emptyText, filterViews, formatBytes, formatDate, removedRow, reviewHint, songRow, storageText,
+    authorRow, emptyText, filterViews, formatBytes, formatDate, removedRow, reviewHint, runsRow, songRow, storageText,
 } from '../../resources/js/ui/moderationModel.js';
 import { parsePath, placeChain, routePath } from '../../resources/js/ui/routeModel.js';
 import { makeSyntheticAnalysis } from './helpers/synthetic-audio.mjs';
@@ -165,9 +165,9 @@ test('una canción en Moderar: quién, qué, en qué punto está y qué se puede
 });
 
 test('las listas: números si se saben, disco, retiradas, autores y vacíos', () => {
-    assert.deepEqual(filterViews(null).map((f) => f.count), [null, null, null, null]);
+    assert.deepEqual(filterViews(null).map((f) => f.count), [null, null, null, null, null]);
     assert.deepEqual(filterViews({ counts: { new: 2, public: 5, removed: 0, authors: 1 } }).map((f) => [f.id, f.count]),
-        [['new', 2], ['public', 5], ['removed', 0], ['authors', 1]]);
+        [['new', 2], ['public', 5], ['removed', 0], ['authors', 1], ['runs', null]]);
     assert.equal(formatBytes(48 * 1024 * 1024), '48 MB');
     assert.equal(formatBytes(31.26 * 1024 ** 3), '31,3 GB');
     assert.equal(formatBytes(900), '1 KB');
@@ -186,4 +186,22 @@ test('«Moderar» tiene dirección, y la de un nivel abierto desde ahí la tiene
     assert.equal(routePath({ name: 'levels', tab: 'moderate' }), '/niveles/moderar');
     assert.deepEqual(placeChain({ route: { name: 'level', id: 15, tab: 'moderate' }, playing: false }), ['/', '/niveles/moderar', '/niveles/15']);
     assert.deepEqual(parsePath('/niveles/mios'), { name: 'levels', tab: 'mine' });
+});
+
+test('Partidas (T11.3): cuántas, dónde se quedan y cuántas llegan a cada décima', () => {
+    const level = { title: 'One Day', is_official: true, author: null };
+    const buckets = [2, 1, 4, 1, 0, 0, 0, 0, 0, 0, 2];
+    const v = runsRow({ ...level, runs: { buckets, practice: 3 } });
+    assert.equal(v.meta, '10 partidas · 2 completas (20 %) · la mitad no llega al 30 % · 3 de práctica');
+    assert.equal(v.reach.length, 10);
+    assert.deepEqual([v.reach[0].share, v.reach[2].share, v.reach[9].share], [0.8, 0.3, 0.2]);
+    assert.equal(v.reach[9].label, 'Llegan al 100 %: 2 de 10');
+    for (let i = 1; i < 10; i++) assert.ok(v.reach[i].share <= v.reach[i - 1].share, 'nadie llega al 50 % sin pasar por el 40 %');
+
+    const only = (list, practice = 0) => runsRow({ ...level, runs: { buckets: list, practice } });
+    assert.equal(only([0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]).meta, '1 partida · nadie lo completa');
+    assert.equal(only([0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3]).meta, '4 partidas · 3 completas (75 %)', 'si más de la mitad acaba, no hay sitio donde se queden');
+    assert.deepEqual([only([], 4).meta, only([], 4).reach], ['4 de práctica', []]);
+    assert.equal(runsRow({ ...level, runs: undefined }).meta, '');
+    assert.match(emptyText('runs', ''), /partidas/);
 });

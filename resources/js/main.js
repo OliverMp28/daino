@@ -52,7 +52,7 @@ async function boot() {
     // Quién mira se pregunta YA, mientras arranca el motor (un segundo largo): al
     // montar la interfaz lo normal es saberlo, y un enlace a «Míos» o a un nivel
     // propio se abre sin esperar otra petición (T06). No bloquea: si tarda, el
-    // chip arranca anónimo y se repinta cuando llega `daino:auth:login`.
+    // sitio de la ficha queda vacío hasta `daino:auth:ready` (T10).
     void client.init();
 
     const mount = document.getElementById('app') ?? document.body;

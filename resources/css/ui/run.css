@@ -166,6 +166,16 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
     from { transform: scaleX(0); }
 }
 
+/* Punto de control desde el que se seguiría en práctica: una muesca bajo la barra. */
+.daino-run__checkpoint {
+    position: absolute;
+    top: 0;
+    bottom: calc(-1 * var(--u4));
+    width: var(--u2);
+    margin-left: calc(-1 * var(--u1));
+    background: var(--d-bone);
+}
+
 /* Banderín de tu mejor marca: un poste que sobresale y su nombre debajo. */
 .daino-run__best {
     position: absolute;
@@ -263,8 +273,8 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
     padding-inline: 0.5rem;
 }
 
-/* En la pausa, Reintentar ocupa su fila: con su tecla no cabe junto a los otros dos. */
-dialog.daino-run[data-mode="pause"] .daino-run__secondary-btn[data-action="retry"] {
+/* Reintentar y seguir en práctica ocupan su fila: con su tecla no caben junto a los demás. */
+.daino-run__secondary-btn:is([data-action="retry"], [data-action="practice"]) {
     flex-basis: 100%;
 }
 

@@ -80,7 +80,7 @@ for (const entry of manifest.levels) {
             continue;
         }
 
-        const baked = bake(entry, sha, bytes, analysis);
+        const { baked, variety } = bake(entry, sha, bytes, analysis);
         const text = serializeBaked(baked);
         if (text === previousText) {
             console.log(`  igual ${entry.slug}`);
@@ -97,7 +97,7 @@ for (const entry of manifest.levels) {
         console.log(`  HECHO ${entry.slug}: ${obstacles} obstáculos, ${analysis.bpm.toFixed(1)} BPM `
             + `(velocidad ${baked.chart.world.speedPxS}→${top} px/s), ${baked.stats.actionsPerMin} acc/min `
             + `(pico ${baked.stats.peakActionsPerMin}), ${baked.difficulty}★ (medida ${baked.measuredDifficulty}★), `
-            + `techo ${baked.difficultyCeiling ?? '—'}, escenario ${baked.sceneAuto ?? 'Cordillera'}, `
+            + `techo ${baked.difficultyCeiling ?? '—'}, ${varietyLine(variety)}, escenario ${baked.sceneAuto ?? 'Cordillera'}, `
             + `efectos ${baked.fxAuto?.palette ?? 'neon'}${baked.fxAuto?.signature ? ` + ${baked.fxAuto.signature}` : ''} [${baked.bakedWith.analyzer}]`);
     } catch (err) {
         failures++;
@@ -125,7 +125,7 @@ function bake(entry, sha, bytes, analysis) {
     // Ola 5: cada oficial se chartea con la dificultad elegida en el manifiesto
     // (nunca por encima de su techo).
     const out = chartFromAnalysis(analysis, sha, { difficulty: entry.difficulty ?? 'auto', scene: entry.scene ?? null });
-    return {
+    const baked = {
         formatVersion: BAKED_FORMAT_VERSION,
         slug: entry.slug,
         file: entry.file,
@@ -143,6 +143,13 @@ function bake(entry, sha, bytes, analysis) {
         fxCasting: out.fxCasting,
         analysis,
     };
+    return { baked, variety: out.variety };
+}
+
+/** Lo que se ve en el nivel (T11.2): figuras del primer minuto, primera novedad y racha más larga. */
+function varietyLine(v) {
+    const novelty = v.noveltyS === null ? 'nunca' : `a los ${v.noveltyS.toFixed(0)} s`;
+    return `${v.firstMinute} figuras en el primer minuto (novedad ${novelty}, racha ${v.longestRun?.count ?? 0})`;
 }
 
 /**

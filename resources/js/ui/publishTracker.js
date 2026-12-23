@@ -17,7 +17,7 @@
 import { fetchBinary, request as apiRequest, upload as apiUpload } from '../api/client.js';
 import { createAnalysisWatcher } from '../api/analysisWatcher.js';
 import { getLevels, invalidateLevels, markLevelsStale, patchCachedLevel, removeCachedLevel } from '../api/levelsCache.js';
-import { createLocalBests } from '../storage/localBests.js';
+import { myBests } from './myBests.js';
 import { sha256Hex } from '../storage/hash.js';
 import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { DIFFICULTY_NAMES } from '../game/levels/difficulty.js';
@@ -38,7 +38,6 @@ const announced = new Set();
 /** @type {Array<{ message: string, severity: 'info' | 'error' }>} */
 const pendingToasts = [];
 
-const localBests = createLocalBests();
 
 const watcher = createAnalysisWatcher({
     fetchStatus: (id) => apiRequest('GET', `/api/levels/${id}/analysis`),
@@ -78,7 +77,7 @@ export async function changeDifficulty(level, difficulty) {
         const fresh = res.data.level;
         patchCachedLevel(fresh);
         // El servidor borró la marca de prueba (era de otro chart): la local también.
-        localBests.forget(level.id);
+        myBests.forget(level.id);
         return { ok: true, level: fresh };
     }
     const message = res.data?.message
@@ -221,7 +220,7 @@ export async function deleteLevel(level) {
     }
     removeCachedLevel(level.id);
     markLevelsStale();
-    localBests.forget(level.id);
+    myBests.forget(level.id);
     await ownSongs.remove(level.audio_sha256);
     return { ok: true };
 }

@@ -1,19 +1,20 @@
 // Qué enseña la pestaña «Moderar» (T07), sin DOM. La vista es ui/moderation.js.
 //
-// Cuatro listas: lo que falta por revisar, lo publicado, lo retirado y los autores
-// que no pueden publicar. En la primera va delante lo que espera aprobación (con
+// Cinco listas: lo que falta por revisar, lo publicado, lo retirado, los autores que no
+// pueden publicar y cómo se juega cada nivel (T11.3, también los oficiales). En la primera va delante lo que espera aprobación (con
 // "Revisar antes de publicar" encendido): hay alguien esperando.
 
 import { difficultyView, formatDuration } from './catalogModel.js';
 import { reasonLabel } from './moderationReasons.js';
 
-/** @typedef {'new' | 'public' | 'removed' | 'authors'} ModerationFilter */
+/** @typedef {'new' | 'public' | 'removed' | 'authors' | 'runs'} ModerationFilter */
 
 export const MODERATION_FILTERS = Object.freeze([
     { id: 'new', label: 'Nuevas' },
     { id: 'public', label: 'Publicadas' },
     { id: 'removed', label: 'Retiradas' },
     { id: 'authors', label: 'Autores' },
+    { id: 'runs', label: 'Partidas' },
 ]);
 
 /** @param {{ counts?: Record<string, number> } | null} summary */
@@ -100,6 +101,45 @@ export function authorRow(author) {
     return { title: author.username, meta: `Bloqueado el ${formatDate(author.blocked_at)}` };
 }
 
+/** Lo que explica la lista de partidas, encima de ella. */
+export const RUNS_HINT = 'Últimos 30 días, sin saber quién juega. Las barras dicen cuántas partidas llegan al 10 %, al 20 %… y al final.';
+
+/**
+ * Cómo se juega un nivel: cuántas partidas, hasta dónde llegan y cuántas son de práctica.
+ *
+ * @param {object} level  Fila con `runs: { buckets, practice }`: `buckets[i]` son las
+ *        partidas que acabaron entre el i×10 % y el siguiente; la última, las completadas.
+ */
+export function runsRow(level) {
+    const buckets = Array.from({ length: 11 }, (_, i) => Math.max(0, Number(level.runs?.buckets?.[i]) || 0));
+    const practice = Math.max(0, Number(level.runs?.practice) || 0);
+    const sum = (list) => list.reduce((a, n) => a + n, 0);
+    const total = sum(buckets);
+    const finished = buckets[10];
+    // La decena en la que se queda la partida del medio.
+    let seen = 0;
+    const half = buckets.findIndex((n) => (seen += n) * 2 >= total);
+
+    const parts = [];
+    if (total > 0) {
+        parts.push(`${total} ${total === 1 ? 'partida' : 'partidas'}`);
+        parts.push(finished === 0 ? 'nadie lo completa' : `${finished === 1 ? 'una completa' : `${finished} completas`} (${Math.max(1, Math.round((100 * finished) / total))} %)`);
+        if (total > 1 && half < 10) parts.push(`la mitad no llega al ${(half + 1) * 10} %`);
+    }
+    if (practice > 0) parts.push(`${practice} de práctica`);
+
+    return {
+        title: level.title,
+        author: level.is_official === true ? '' : (level.author?.username ?? ''),
+        meta: parts.join(' · '),
+        /** Diez pasos: cuántas partidas llegan al 10 %, 20 %… 100 %. Vacío si solo hay de práctica. */
+        reach: total === 0 ? [] : Array.from({ length: 10 }, (_, i) => {
+            const count = sum(buckets.slice(i + 1));
+            return { percent: (i + 1) * 10, share: count / total, label: `Llegan al ${(i + 1) * 10} %: ${count} de ${total}` };
+        }),
+    };
+}
+
 /** Lo que se lee cuando una lista está vacía. @param {ModerationFilter} filter @param {string} query */
 export function emptyText(filter, query) {
     if (query !== '') return 'Nada con ese texto.';
@@ -107,6 +147,7 @@ export function emptyText(filter, query) {
         case 'new': return 'Todo revisado: no hay canciones nuevas.';
         case 'public': return 'Ningún jugador tiene canciones publicadas.';
         case 'removed': return 'No has retirado ninguna canción.';
+        case 'runs': return 'Todavía no hay partidas contadas en los últimos 30 días.';
         default: return 'No hay autores bloqueados.';
     }
 }
