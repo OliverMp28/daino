@@ -1,14 +1,14 @@
 // Vestuario de los Mares piratas (T12.4, doc 13): los mismos obstáculos de siempre,
 // hechos de lo que hay en un puerto.
 //
-//   saguaro      → dos barriles apilados         hilera → la carga entera
-//   cactus ancho → un cofre abierto, lleno       medusa → una jaula colgada de un cabo
+//   saguaro      → dos barriles apilados            hilera → la carga entera
+//   cactus ancho → un cañón con la mecha encendida  medusa → una jaula colgada de un cabo
 //   pterodáctilo → un loro, con el rosa del peligro
 //
 // Se carga bajo demanda con la escena. Datos puros, sin Pixi.
 
 import { GATE } from '../../config.js';
-import { hangerOf, sheet, wardrobe } from './kit.js';
+import { hangerOf, sheet, stampOn, wardrobe } from './kit.js';
 
 /** Un barril de pie (12×12), con sus aros; `mark`, lo que lleva pintado delante. */
 function barrel(s, y0, mark = null) {
@@ -53,31 +53,41 @@ const stackLow = (() => {
     return s.rows();
 })();
 
-/** El cofre (25×17): la tapa abierta, el oro que rebosa y sus herrajes. */
-const chest = (() => {
-    const [w, h] = [25, 17];
-    const s = sheet(w, h);
-    // La tapa, hacia atrás.
-    for (let y = 0; y < 7; y++) for (let x = 1; x < w - 1; x++) {
-        if (y === 0 && (x < 3 || x > w - 4)) continue;
-        const iron = x < 3 || x > w - 4 || x === 12 || y === 0;
-        s.put(x, y, iron ? (x > 12 ? '=' : 'u') : y < 5 ? '&' : '%');
+/**
+ * El cañón (25×17), apuntando a Daino con la mecha encendida: el tubo de hierro con sus
+ * aros, la boca al rojo, la cureña y las ruedas. (Antes era un cofre lleno de oro: parecía
+ * un premio y la gente iba a por él. Lo que mata no puede parecer un regalo.)
+ */
+const cannon = (() => {
+    const s = sheet(25, 17);
+    // La cureña, de tablones.
+    for (let y = 9; y < 15; y++) {
+        for (let x = 4; x < (y > 11 ? 23 : 21); x++) s.put(x, y, y === 9 ? '#' : y === 14 || x % 7 === 0 ? '&' : x > 13 ? '#' : '%');
     }
-    // El montón: monedas, una copa y un collar de perlas.
-    for (let x = 1; x < w - 1; x++) {
-        const top = 3 + Math.round(2.4 * Math.abs((x - 12) / 12) ** 1.4 * 1.4);
-        for (let y = top; y < 9; y++) s.put(x, y, (x * 5 + y * 3) % 7 === 0 ? 'Q' : (x * 3 + y * 5) % 4 === 0 ? '+' : '$');
+    // El tubo: se ensancha en la boca y en la culata, y la luz le da por arriba.
+    const half = (x) => (x < 3 ? 4.4 : x < 5 ? 3.6 : x < 18 ? 3.4 + (x - 5) * 0.09 : x < 20 ? 4.6 : 3.4);
+    for (let x = 0; x < 22; x++) {
+        const ring = x < 3 || x === 9 || x === 10 || x === 18 || x === 19;
+        for (let y = 0; y < 12; y++) {
+            const d = (y - 5.4 - x * 0.1) / half(x);
+            if (Math.abs(d) > 1) continue;
+            s.put(x, y, d < -0.62 ? (ring ? 'S' : 'B') : d < 0.1 ? (ring ? 'B' : '=') : d < 0.62 ? (ring ? '=' : 'u') : 'm');
+        }
     }
-    for (const [x, y, c] of [[6, 4, 'P'], [7, 4, 'P'], [6, 5, 'p'], [18, 4, 'C'], [19, 4, 'C'], [18, 5, 'c'], [10, 2, '$'], [11, 2, '$'], [12, 2, '$'], [13, 2, 'Q'], [14, 2, '+'], [21, 7, 'S'], [22, 8, 'S'], [22, 9, 'S']]) s.put(x, y, c);
-    // El cuerpo, de tablas con cantoneras.
-    for (let y = 8; y < h; y++) for (let x = 0; x < w; x++) {
-        if (y === 8 && x > 1 && x < w - 2 && (x * 3) % 5 < 2) continue;
-        const iron = x < 2 || x > w - 3 || y === h - 1 || x === 6 || x === 18;
-        s.put(x, y, iron ? (x > 12 ? '=' : 'u') : y === 12 ? '&' : x > 12 ? '#' : '%');
+    for (let y = 3; y < 9; y++) for (let x = 0; x < 2; x++) s.put(x, y, x === 0 && y > 3 && y < 7 ? 'r' : 'K');
+    stampOn(s, ['.=u', 'uum', '.mm'], 22, 6);
+    stampOn(s, ['...Q', '..lR', '.R$r', '..h.', '.h..', '.h..'], 20, 0);
+    for (const cx of [5.5, 16.5]) {
+        const [cy, r] = [13, 3.5];
+        for (let y = 10; y < 17; y++) {
+            for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+                const d = Math.hypot(x - cx, y - cy);
+                if (d > r) continue;
+                const spoke = Math.abs(x - cx) < 0.6 || y === cy;
+                s.put(x, y, d < 0.9 ? '=' : d > r - 1.1 ? (x > cx ? 'u' : 'm') : spoke ? '#' : '&');
+            }
+        }
     }
-    for (let y = 9; y < 14; y++) for (let x = 10; x < 15; x++) s.put(x, y, x === 14 || y === 9 ? '$' : '+');
-    s.put(12, 11, 'K');
-    s.put(12, 12, 'K');
     return s.rows();
 })();
 
@@ -113,38 +123,54 @@ function cage(phase) {
 /** Un cabo trenzado. */
 const ROPE = ['.##..', '.%#..', '..##.', '..%#.', '..##.', '.#%..', '.##..', '.#%..'];
 
-// El loro mira a la izquierda, como el ptero (24×14, dos fotogramas de aleteo).
+// El loro mira a la izquierda, como el ptero (24×14, tres fotogramas de aleteo).
 const parrotUp = Object.freeze([
-    '...........PPPPPP.......',
-    '..........PPPpPPPPP.....',
-    '...PPPP..PPPPpPPPCCP....',
-    '..PPPPPPPPPPPpPPPCCCC...',
-    '.PPWWPPPPPPPPpPPPPCCCC..',
-    '$$PWKPPPPPPPPPppPPPPPP..',
-    '$+$PPPPPPPPPPPPPppPPPPP.',
-    '.++PPPPPPPPPPPPPPPPPPPPP',
-    '..PPPPPPPPPPPPPPPppPCCCC',
-    '...PPPPPPPPPPPPPPpp.CCC.',
-    '....pppPPPPPPPPpp.......',
-    '......ppppPPppp.........',
-    '........++.++...........',
+    '.............PP.CC......',
+    '...........PPPP$CCi.....',
+    '..........PP^PP$CCCi....',
+    '...PPPP...PP^PP$$CCi....',
+    '..P^PPPP.PP^PPP$$CCi....',
+    '.PWWWPPPPP^PPPP$$Ci.....',
+    '$$WKWPPPPPPPPPP$pp......',
+    'l$$WWPPPPPPPPPPPPPp.....',
+    '$+hPPPPPPPPPPPPPPPPPPCC.',
+    '.+.^^PPPPPPPPPPPpPPPPPCi',
+    '....^^^PPPPPPPpp..ppPPCi',
+    '.......^PPPPpp......ppi.',
+    '.........uu.uu..........',
+    '........................',
+]);
+const parrotMid = Object.freeze([
+    '........................',
+    '........................',
+    '........................',
+    '...PPPP.................',
+    '..P^PPPP.......PPP$CCC..',
+    '.PWWWPPPP..PPPPPP$$CCCi.',
+    '$$WKWPPPPP^PPPPP$$CCii..',
+    'l$$WWPPPP^PPPPPP$$pp....',
+    '$+hPPPPPPPPPPPPPPPPPPCC.',
+    '.+.^^PPPPPPPPPPPpPPPPPCi',
+    '....^^^PPPPPPPpp..ppPPCi',
+    '.......^PPPPpp......ppi.',
+    '.........uu.uu..........',
     '........................',
 ]);
 const parrotDown = Object.freeze([
     '........................',
     '........................',
+    '........................',
     '...PPPP.................',
-    '..PPPPPPPPPPP...........',
-    '.PPWWPPPPPPPPPPPP.......',
-    '$$PWKPPPPPPPPPPPPPPP....',
-    '$+$PPPPPPPPPPPPPPPPPPPP.',
-    '.++PPPPPppppPPPPPPPPPPPP',
-    '..PPPPPPPPPPppPPPPPPCCCC',
-    '...PPPPPPPPPPPpPPPp.CCC.',
-    '....pppPPPPPPPPpPP......',
-    '......pPPPPPCCPpP.......',
-    '.........PPPCCCC........',
-    '...........PPCC.........',
+    '..P^PPPP................',
+    '.PWWWPPPP...............',
+    '$$WKWPPPPPPPPPPPP.......',
+    'l$$WWPPPPPP^PPPPPPp.....',
+    '$+hPPPPPPPP^PPPPPPPPPCC.',
+    '.+.^^PPPPPPP^PPPPpPPPPCi',
+    '....^^^PPPPP$$PPPp.pPPCi',
+    '.......^PPPPp$$CPp..ppi.',
+    '.........uu.pC$CCi......',
+    '..............CCi.......',
 ]);
 
 const HANG = 'No saltes bajo la jaula: salta en el hueco';
@@ -152,11 +178,11 @@ const HANG = 'No saltes bajo la jaula: salta en el hueco';
 export const PIRATE_WARDROBE = wardrobe({
     id: 'pirate',
     standing: [stack, stackLow],
-    wide: chest,
+    wide: cannon,
     floater: [cage(0), cage(1)],
-    sprites: { pteroA: parrotUp, pteroB: parrotDown },
+    sprites: { pteroA: parrotUp, pteroM: parrotMid, pteroB: parrotDown },
     hanger: hangerOf(ROPE),
-    bodies: { cactusSmall: '#', cactusWide: '$', cactusRow: '#', gate: '=', pteroA: 'P' },
+    bodies: { cactusSmall: '#', cactusWide: '=', cactusRow: '#', gate: '=', pteroA: 'P' },
     hints: {
         gate: Object.freeze({ label: 'Jaula colgante', keys: HANG, touch: HANG, color: 0x9aa6c4 }),
         PTERO: Object.freeze({ label: 'Loro', keys: 'Pulsa ↓ para pasar por debajo', touch: 'Toca la mitad derecha para agacharte', color: 0xff5d7e }),

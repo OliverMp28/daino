@@ -3,8 +3,9 @@
 // Los edificios (skylineShape.js) se rasterizan una vez por tamaño de vista en
 // texturas de una celda por píxel y se dibujan como tiras que se repiten
 // (TilingSprite), en parallax como la cordillera:
-//   - los edificios, en blanco y teñidos con la hora (el color de lo lejano o de lo
-//     cercano, como las montañas: el guardián ya los conoce);
+//   - los edificios, en grises y teñidos con la hora (el color de lo lejano o de lo
+//     cercano, como las montañas: el guardián ya los conoce). El blanco es la cara a la
+//     que da la luz; la otra, los cristales y las cornisas van más oscuros (`TONES`);
 //   - las ventanas, en WINDOW_STEPS capas según el umbral de cada una: el arco de
 //     la ciudad (`state.arc.windows`) las va encendiendo al caer la noche, las
 //     tiene casi todas a medianoche (el clímax) y las apaga de madrugada. Luz
@@ -29,6 +30,38 @@ const BEACON_HZ = 0.8;
 const BEACON_DUTY = 0.35;
 /** Cuánto se atenúan las ventanas de una banda en silencio, con el efecto a tope. */
 const WINDOW_FX_DEPTH = 0.65;
+
+/** Los grises de un edificio, que la hora tiñe: ninguno más claro que el color que mide el guardián. */
+const TONES = Object.freeze({ face: '#ffffff', side: '#d2d2dc', glass: '#c0c4d8', sideGlass: '#a6aac4', ledge: '#b4b4c6', prop: '#dcdce6', propSide: '#b0b0c0' });
+
+/** Un edificio con su remate: la cara de la luz (a la derecha), la de la sombra, los cristales y la cornisa. */
+function paintBuilding(ctx, b, top, panes) {
+    const box = (color, x, y, w, h) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, w, h);
+    };
+    const side = b.w >= 6 ? Math.max(2, Math.round(b.w * 0.28)) : 0;
+    box(TONES.face, b.x, top, b.w, b.h);
+    box(TONES.side, b.x, top, side, b.h);
+    for (const w of panes) box(w.x < b.x + side ? TONES.sideGlass : TONES.glass, w.x, top + b.h - 1 - w.y, 1, 1);
+    if (b.w >= 5) box(TONES.ledge, b.x, top + 1, b.w, 1);
+    const mid = b.x + Math.floor(b.w / 2);
+    if (b.roof === 'step') {
+        box(TONES.face, b.x + 1, top - 2, b.w - 2, 2);
+        box(TONES.side, b.x + 1, top - 2, Math.max(1, side - 1), 2);
+    } else if (b.roof === 'antenna') box(TONES.face, mid, top - b.antennaH, 1, b.antennaH);
+    else if (b.roof === 'shed') {
+        box(TONES.prop, b.x + b.w - 5, top - 2, 3, 2);
+        box(TONES.propSide, b.x + b.w - 5, top - 2, 1, 2);
+    } else if (b.roof === 'tank') {
+        // El depósito: su tejado de punta, la cuba y las patas.
+        box(TONES.prop, b.x + 3, top - 5, 1, 1);
+        box(TONES.prop, b.x + 2, top - 4, 3, 3);
+        box(TONES.propSide, b.x + 2, top - 4, 1, 3);
+        box(TONES.propSide, b.x + 2, top - 1, 1, 1);
+        box(TONES.propSide, b.x + 4, top - 1, 1, 1);
+    }
+}
 
 /** Canvas de `w`×`h` píxeles (una celda cada uno) y lo que se dibuja en él. */
 function paint(w, h, draw) {
@@ -96,17 +129,10 @@ export function createSkylineLayer(def, view) {
         for (const b of buildings) roof.fill(b.h + (b.roof === 'step' ? 2 : 0), b.x, b.x + b.w);
         const top = (b) => rows - b.h;
 
-        // Los edificios, en blanco (los tiñe la hora), con su remate.
-        const bodyTex = paint(cells, rows, (ctx) => {
-            ctx.fillStyle = '#ffffff';
-            for (const b of buildings) {
-                ctx.fillRect(b.x, top(b), b.w, b.h);
-                if (b.roof === 'step') ctx.fillRect(b.x + 1, top(b) - 2, Math.max(1, b.w - 2), 2);
-                if (b.roof === 'antenna') ctx.fillRect(b.x + Math.floor(b.w / 2), top(b) - b.antennaH, 1, b.antennaH);
-            }
-        });
-        // Las ventanas, una capa por escalón de encendido.
-        const lights = buildings.flatMap((b, i) => buildingWindows(b, i, p.seed));
+        const panes = buildings.map((b, i) => buildingWindows(b, i, p.seed));
+        const bodyTex = paint(cells, rows, (ctx) => buildings.forEach((b, i) => paintBuilding(ctx, b, top(b), panes[i])));
+        // Las ventanas encendidas, una capa por escalón.
+        const lights = panes.flat();
         const windowTex = [];
         for (let s = 0; s < WINDOW_STEPS; s++) {
             windowTex.push(paint(cells, rows, (ctx) => {

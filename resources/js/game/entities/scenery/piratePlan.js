@@ -50,10 +50,10 @@ export const PIRATE_LAND = Object.freeze({
     piece,
     inks: PIRATE_INKS,
     light: PIRATE_LIGHT,
-    reflection: Object.freeze({ inks: 'PGETSRWC', light: Object.freeze(['earth', 0.28]), dark: Object.freeze(['rockShade', 0.42]) }),
+    reflection: Object.freeze({ inks: 'LPlGEMTSRWC', light: Object.freeze(['earth', 0.28]), dark: Object.freeze(['rockShade', 0.42]) }),
     /** Lo que late con la música es el oro. */
     pulse: 'gold',
-    bright: Object.freeze({ shell: 1, cloth: 0.86, gold: 0.8, grass: 0.62, earth: 0.52, rock: 0.5, leaf: 0.46, trunk: 0.38, wood: 0.3, grassShade: 0.3, earthShade: 0.3, rockShade: 0.2, leafShade: 0.16, dark: 0.02 }),
+    bright: Object.freeze({ shell: 1, grassLight: 0.7, leafLight: 0.56, earthMid: 0.4, cloth: 0.86, gold: 0.8, grass: 0.62, earth: 0.52, rock: 0.5, leaf: 0.46, trunk: 0.38, wood: 0.3, grassShade: 0.3, earthShade: 0.3, rockShade: 0.2, leafShade: 0.16, dark: 0.02 }),
     deep: 'leafShade',
 });
 

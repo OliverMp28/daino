@@ -23,6 +23,8 @@ export const PALETTE = Object.freeze({
     // Ptero
     P: '#ff5d7e', // cuerpo ptero — rosa beat (COLOR_BEAT): peligro aéreo
     p: '#c73a5c', // sombra ptero
+    '^': '#ff9fb2', // su filo a la luz
+    '~': '#8c2a4e', // su sombra honda: garras, borde del ala
     // Medusa del paso (charter 15): el rosa del peligro, algo más claro, porque flota
     // hasta 228 de altura y ahí el cielo del alba es el más claro de lo que se juega.
     Z: '#ff7a96', // campana y tentáculos
@@ -43,9 +45,9 @@ export const PALETTE = Object.freeze({
     // Vestuario de la Era glacial (T12.2): hielo claro, para que se lea delante del
     // hielo del fondo, y la cadena de la que cuelga el bloque.
     X: '#effcff', // arista que da a la luz
-    I: '#a4e8ff', // hielo
-    i: '#5fbdec', // hielo en sombra
-    y: '#2f86c8', // hielo hondo
+    I: '#8eecfb', // hielo
+    i: '#4dbbec', // hielo en sombra
+    y: '#2580cc', // hielo hondo
     B: '#c4cfe6', // eslabón
     u: '#6d7ba6', // eslabón en sombra
     // Vestuario y suelo de la Prehistoria (T12.5)
@@ -56,6 +58,7 @@ export const PALETTE = Object.freeze({
     5: '#d6d3e2', // piedra a la luz
     6: '#9d98b8', // piedra
     7: '#5f5b80', // piedra en sombra
+    ':': '#433f62', // sus grietas
     8: '#d9bd92', // cáscara en sombra y sus motas (la cáscara es S)
     9: '#ff9348', // cría
     T: '#ffcf92', // su panza

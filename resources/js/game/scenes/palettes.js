@@ -431,7 +431,7 @@ const G_MORNING = {
 
 const I_NOON = {
     ...NOON,
-    top: '#468fdc', mid: '#2f60cc', horizon: '#3f7bcc', haze: '#e6f7ff', hazeAmt: 0.1,
+    top: '#438bdc', mid: '#2f64cd', horizon: '#4380d0', haze: '#e6f7ff', hazeAmt: 0.11,
     sunGlow: '#f4fbff', sunGlowAmt: 0.14,
     cloudBody: '#f4f9ff', cloudRimTop: '#ffffff', cloudRimBottom: '#a9c4ea', cloudCover: 0.7,
     far: '#3a68b0', near: '#234a86', rim: '#e6f4ff',
@@ -439,13 +439,13 @@ const I_NOON = {
 const I_AFTERNOON = {
     ...I_NOON,
     elev: 30,
-    top: '#428ad6', mid: '#2c5cc4', horizon: '#3f76c6', hazeAmt: 0.1,
+    top: '#3f86d6', mid: '#2c60c6', horizon: '#427bca', hazeAmt: 0.11,
     sunSize: 0.052, sunGlowAmt: 0.16,
 };
 const I_LATE_AFTERNOON = {
     ...I_AFTERNOON,
     elev: 16,
-    top: '#4a88d6', mid: '#345fb4', horizon: '#5272b4', haze: '#ffe2cc', hazeAmt: 0.1,
+    top: '#4886d6', mid: '#3763ba', horizon: '#587abc', haze: '#ffe2cc', hazeAmt: 0.1,
     sunCore: '#fff6e0', sunEdge: '#ffdf9e', sunGlow: '#ffe6c0', sunSize: 0.058, sunHalo: 0.5, sunGlowAmt: 0.22,
     cloudBody: '#efe9f6', cloudRimTop: '#fff6ee', cloudRimTopAmt: 0.8, cloudRimBottom: '#ffcfae', cloudRimBottomAmt: 0.5, cloudCover: 0.75,
     far: '#4a62a4', near: '#2e437c', rim: '#ffe2c0', rimAmt: 0.15,
@@ -583,7 +583,7 @@ const J_AFTERNOON = {
 const J_LATE_AFTERNOON = {
     ...J_AFTERNOON,
     elev: 16,
-    top: '#4478c4', mid: '#3c58a8', horizon: '#76709e', haze: '#ffd8a0', hazeAmt: 0.12,
+    top: '#4478c4', mid: '#3e58a8', horizon: '#7e7098', haze: '#ffd090', hazeAmt: 0.14,
     sunCore: '#fff4cc', sunEdge: '#ffd488', sunGlow: '#ffdc9c', sunSize: 0.06, sunHalo: 0.5, sunGlowAmt: 0.28,
     cloudBody: '#f4e6da', cloudRimTop: '#fff4e0', cloudRimTopAmt: 0.8, cloudRimBottom: '#ffc890', cloudRimBottomAmt: 0.55, cloudCover: 0.75,
     far: '#5a5c98', near: '#3a3f70', rim: '#ffd8a0', rimAmt: 0.2,
@@ -592,7 +592,7 @@ const J_LATE_AFTERNOON = {
 const J_GOLDEN = {
     ...J_LATE_AFTERNOON,
     elev: 9,
-    top: '#4458ac', mid: '#5c4890', horizon: '#965274', haze: '#ffb878', hazeAmt: 0.13,
+    top: '#4458ac', mid: '#5e4992', horizon: '#9e5472', haze: '#ffac58', hazeAmt: 0.32,
     sunCore: '#fff0b8', sunEdge: '#ffb65a', sunGlow: '#ffbe70', sunSize: 0.078, sunHalo: 0.55, sunGlowAmt: 0.34,
     cloudBody: '#d2aebc', cloudRimTop: '#ffe6c4', cloudRimTopAmt: 0.45, cloudRimBottom: '#ffb068', cloudRimBottomAmt: 0.85, cloudCover: 0.85,
     far: '#5e4680', near: '#3e2e5c', rim: '#ffb868', rimAmt: 0.5,
@@ -602,7 +602,7 @@ const J_GOLDEN = {
 const J_SUNSET = {
     ...J_GOLDEN,
     elev: 4.5,
-    top: '#343480', mid: '#62387e', horizon: '#a04662', haze: '#ffa05c', hazeAmt: 0.15,
+    top: '#363684', mid: '#633980', horizon: '#a14664', haze: '#ff9648', hazeAmt: 0.34,
     sunCore: '#fff0b0', sunEdge: '#ffa04a', sunGlow: '#ffa050', sunSize: 0.104, sunHalo: 0.5, sunGlowAmt: 0.4,
     stars: 0.06,
     cloudBody: '#6e4078', cloudRimTop: '#ffb8a0', cloudRimTopAmt: 0.14, cloudRimBottom: '#ffaa58', cloudRimBottomAmt: 0.95, cloudCover: 0.9,
@@ -613,7 +613,7 @@ const J_SUNSET = {
 const J_SUN_DOWN = {
     ...J_SUNSET,
     elev: 0,
-    top: '#26266a', mid: '#4e2c70', horizon: '#843858', haze: '#ff8450', hazeAmt: 0.14,
+    top: '#28286c', mid: '#522d70', horizon: '#8c3c56', haze: '#ff7c44', hazeAmt: 0.24,
     sunCore: '#ffe0a0', sunEdge: '#ff843c', sunGlow: '#ff8c48', sunSize: 0.107, sunHalo: 0.45, sunGlowAmt: 0.36,
     stars: 0.18,
     cloudBody: '#523064', cloudRimBottom: '#ff8c50', cloudRimBottomAmt: 0.8, cloudRimTopAmt: 0.1, cloudCover: 0.85,

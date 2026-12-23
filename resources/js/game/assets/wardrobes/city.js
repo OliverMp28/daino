@@ -8,9 +8,7 @@
 // Se carga bajo demanda con la escena. Datos puros, sin Pixi.
 
 import { GATE } from '../../config.js';
-import { hangerOf, sheet, wardrobe } from './kit.js';
-
-const stampOn = (s, rows, x0, y0) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') s.put(x0 + i, y0 + j, c); }));
+import { hangerOf, sheet, stampOn, wardrobe } from './kit.js';
 
 /** La máquina de refrescos (12×24): el rótulo, la vitrina con las latas y la trampilla. */
 const vending = (() => {
@@ -90,38 +88,54 @@ function trafficLight(phase) {
 
 const CABLE = ['.uu=.', '.uu=.', '.uu=.', '.uu=.', '.uu=.', '.uu=.', '.uu=.', '.kkk.'];
 
-// El dron mira a la izquierda, como el ptero (24×14, dos fotogramas de las hélices).
+// El dron mira a la izquierda, como el ptero (24×14, tres fotogramas de las hélices).
 const droneA = Object.freeze([
-    '.SSSSSSSSS....SSSSSSSSS.',
-    '....uuu..........uuu....',
-    '.....p............p.....',
-    '....PPPPPPPPPPPPPPPPP...',
-    '..PPPPPPPPPPPPPPPPPPPPP.',
-    '.PPCCCPPPPPPPPPPPpPPPPPP',
-    '.PCSCCCPPPPPPPPPPpPPPPPP',
-    '.PCCCCCPPPPPPPPPPpPPPPP.',
-    '..PCCCPPPPPPPPPPPpPPPP..',
-    '...pPPPPPPPPPPPPPppp....',
-    '....ppppppkkkkpppp......',
-    '....p.....kSCk....p.....',
-    '...pp.....kkkk....pp....',
-    '........................',
+    'SSSSSSSSSS.....SSSSSSSSS',
+    '....===...........===...',
+    '....uuu...........uuu...',
+    '....^PPPPPPPPPPPPPPPP...',
+    '..^^^PPPPPPPPPPPPPPPPPP.',
+    '.PPkkkPPPP^^^^^PPPPPP0Pp',
+    'PPkCCCkPPPPPPPPPPpPPP0Pp',
+    'PPkCSCkPPPPPPPPPPpPPPPPp',
+    '.PkCCCkPP~P~P~PPPpPPPPp.',
+    '..PkkkPPPPPPPPPPPpppPp..',
+    '...pppppppkkkkkppppp....',
+    '...uu....kkCCkk...uu....',
+    '...uu....kCSCkk...uu....',
+    '..uuuu....kkkk...uuuu...',
+]);
+const droneM = Object.freeze([
+    '..SSSSSS.........SSSSS..',
+    '....===...........===...',
+    '....uuu...........uuu...',
+    '....^PPPPPPPPPPPPPPPP...',
+    '..^^^PPPPPPPPPPPPPPPPPP.',
+    '.PPkkkPPPP^^^^^PPPPPPPPp',
+    'PPkCCCkPPPPPPPPPPpPPPPPp',
+    'PPkCSCkPPPPPPPPPPpPPPPPp',
+    '.PkCCCkPP~P~P~PPPpPPPPp.',
+    '..PkkkPPPPPPPPPPPpppPp..',
+    '...pppppppkkkkkppppp....',
+    '...uu....kkCCkk...uu....',
+    '...uu....kCSCkk...uu....',
+    '..uuuu....kkkk...uuuu...',
 ]);
 const droneB = Object.freeze([
-    '...SSSSS........SSSSS...',
-    '....uuu..........uuu....',
-    '.....p............p.....',
-    '....PPPPPPPPPPPPPPPPP...',
-    '..PPPPPPPPPPPPPPPPPPPPP.',
-    '.PPCCCPPPPPPPPPPPpPPPP0P',
-    '.PCSCCCPPPPPPPPPPpPPPP0P',
-    '.PCCCCCPPPPPPPPPPpPPPPP.',
-    '..PCCCPPPPPPPPPPPpPPPP..',
-    '...pPPPPPPPPPPPPPppp....',
-    '....ppppppkkkkpppp......',
-    '....p.....kCSk....p.....',
-    '...pp.....kkkk....pp....',
-    '........................',
+    '....SS.............SS...',
+    '....===...........===...',
+    '....uuu...........uuu...',
+    '....^PPPPPPPPPPPPPPPP...',
+    '..^^^PPPPPPPPPPPPPPPPPP.',
+    '.PPkkkPPPP^^^^^PPPPPPPPp',
+    'PPkCCCkPPPPPPPPPPpPPPPPp',
+    'PPkCSCkPPPPPPPPPPpPPPPPp',
+    '.PkCCCkPP~P~P~PPPpPPPPp.',
+    '..PkkkPPPPPPPPPPPpppPp..',
+    '...pppppppkkkkkppppp....',
+    '...uu....kkCCkk...uu....',
+    '...uu....kSCCkk...uu....',
+    '..uuuu....kkkk...uuuu...',
 ]);
 
 const HANG = 'No saltes bajo el semáforo: salta en el hueco';
@@ -131,7 +145,7 @@ export const CITY_WARDROBE = wardrobe({
     standing: [vending, arcade],
     wide: dumpster,
     floater: [trafficLight(0), trafficLight(1)],
-    sprites: { pteroA: droneA, pteroB: droneB },
+    sprites: { pteroA: droneA, pteroM: droneM, pteroB: droneB },
     hanger: hangerOf(CABLE),
     bodies: { cactusSmall: '9', cactusWide: '*', cactusRow: '9', gate: '$', pteroA: 'P' },
     hints: {

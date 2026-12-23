@@ -9,7 +9,7 @@
 // puros, sin Pixi.
 
 import { GATE } from '../../config.js';
-import { hangerOf, sheet, wardrobe } from './kit.js';
+import { hangerOf, sheet, stampOn, wardrobe } from './kit.js';
 
 // La cría mira hacia Daino (12×24, como el saguaro). Llena su caja: lo que choca es lo
 // que se ve.
@@ -67,30 +67,32 @@ const hatchlingHat = Object.freeze([
     '212888888212',
 ]);
 
-/** El peñasco: tres piedras apoyadas unas en otras, con musgo encima (25×17). */
+/** El peñasco: tres piedras apoyadas unas en otras, con musgo encima y hierba al pie (25×17). */
 const boulder = (() => {
     const [w, h] = [25, 17];
     const s = sheet(w, h);
-    for (const [cx, r, top] of [[6.2, 7, 3], [18.6, 7, 2], [12.2, 8.4, 0]]) {
+    // [centro, medio ancho, fila de arriba, por dónde cae su arista]
+    for (const [cx, r, top, lean] of [[18.4, 6.6, 2, 0.18], [5.8, 6.6, 4, 0.03], [12, 9, 0, 0.18]]) {
         for (let y = top; y < h; y++) {
+            const v = (y - top) / (h - top);
+            const half = r * Math.min(1, 0.5 + 1.5 * v ** 0.8);
             for (let x = 0; x < w; x++) {
-                const dy = Math.max(0, (top + r * 1.05 - y) / (r * 1.05));
-                const half = r * Math.max(0, 1 - dy ** 2.3) ** 0.5 + 0.2;
                 const dx = (x - cx) / half;
                 if (Math.abs(dx) > 1) continue;
-                // Facetas: la luz, de arriba a la derecha.
-                const lit = dx * 0.7 + dy * 0.9 + (((x >> 1) * 5 + (y >> 1) * 7) % 11 === 0 ? -0.3 : 0);
-                s.put(x, y, dx < -0.86 || y === h - 1 ? '7' : lit > 0.62 ? '5' : lit > -0.25 ? '6' : '7');
+                // Tres caras limpias: la de arriba, la que da a la luz y la que no.
+                const face = v < 0.24 - 0.12 * dx ? 0 : dx > lean + 0.3 * v ? (v > 0.62 ? 1.4 : 0.7) : dx > -0.5 + 0.2 * v ? 1.3 : 2.2;
+                const tone = dx < -0.93 ? 3 : Math.min(3, Math.round(face + (v > 0.86 ? 0.7 : 0)));
+                s.put(x, y, '567:'[tone]);
             }
         }
     }
-    // Una grieta, el musgo de los lomos y la hierba del pie.
-    for (const [x, y] of [[11, 6], [11, 7], [12, 8], [12, 9], [13, 10], [12, 11], [19, 9], [20, 10], [20, 11], [5, 10], [5, 11]]) s.put(x, y, '7');
-    for (const [x, y, c] of [[9, 1, '1'], [10, 0, '1'], [11, 0, '1'], [12, 0, '2'], [10, 1, '2'], [8, 2, '2'], [9, 2, '2'], [18, 2, '1'], [19, 2, '1'], [20, 2, '2'], [21, 3, '2'], [4, 4, '1'], [5, 4, '1'], [6, 3, '2'], [3, 5, '2']]) if (s.get(x, y) !== '.') s.put(x, y, c);
-    for (let x = 0; x < w; x++) {
-        if ((x * 7) % 5 < 2) s.put(x, h - 1, '2');
-        if ((x * 7) % 5 === 0) s.put(x, h - 2, '1');
-    }
+    for (const [x, y] of [[10, 5], [10, 6], [11, 7], [11, 8], [12, 9], [11, 10], [10, 11], [13, 9], [14, 10], [20, 9], [20, 10], [19, 11], [4, 10], [5, 11], [5, 12]]) s.put(x, y, ':');
+    stampOn(s, ['..121...', '.12212..', '2.2..2..'], 9, 0);
+    stampOn(s, ['.12.', '2122'], 18, 2);
+    stampOn(s, ['121', '2.2'], 4, 4);
+    [2, 3, 1, 2, 1, 0, 1, 1, 0, 0, 1, 2, 1, 0, 0, 1, 1, 0, 1, 2, 1, 1, 3, 2, 3].forEach((n, x) => {
+        for (let k = 0; k < n; k++) s.put(x, h - 1 - k, k === n - 1 ? '1' : '2');
+    });
     return s.rows();
 })();
 

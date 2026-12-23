@@ -5,33 +5,34 @@
 // landLight.js. Puro y sin Pixi.
 
 import { hexToRgb } from '../../scenes/color.js';
-import { airColor, createLandLight } from './landLight.js';
+import { EARTH_MIXES, airColor, createLandLight } from './landLight.js';
 
-const VALLEY_MATERIALS = Object.freeze(['leaf', 'leafShade', 'grass', 'grassShade', 'earth', 'earthShade', 'trunk', 'rock', 'rockShade', 'lava', 'shell']);
+const VALLEY_MATERIALS = Object.freeze(['leaf', 'leafShade', 'grass', 'grassShade', 'earth', 'earthShade', 'trunk', 'rock', 'rockShade', 'lava', 'shell', 'cloud']);
 
 /** Pleno día. */
-const DAY = { elev: 30, leaf: '#58a84e', leafShade: '#2c6e4c', grass: '#7fbd4c', grassShade: '#4a8c42', earth: '#a87350', earthShade: '#7c5040', trunk: '#a9774a', rock: '#7d84b0', rockShade: '#575c92', lava: '#c2603c', shell: '#fdeed0' };
+const DAY = { elev: 30, leaf: '#4ea243', leafShade: '#216650', grass: '#7cbc44', grassShade: '#42883c', earth: '#a27654', earthShade: '#6c4a3e', trunk: '#a0704a', rock: '#7c86b8', rockShade: '#56609a', lava: '#d2623a', shell: '#fdeed0', cloud: '#f2f3f4' };
 /** Última tarde: el verde se dora. */
-const LATE = { elev: 16, leaf: '#66a648', leafShade: '#32694a', grass: '#93b84a', grassShade: '#56863e', earth: '#b0744a', earthShade: '#7e4e40', trunk: '#b07848', rock: '#8a80aa', rockShade: '#5c548a', lava: '#dd6a38', shell: '#ffeccc' };
+const LATE = { elev: 16, leaf: '#58a23c', leafShade: '#24644c', grass: '#90ba40', grassShade: '#4a8438', earth: '#ac7650', earthShade: '#70483e', trunk: '#aa7046', rock: '#8282b0', rockShade: '#5a5a92', lava: '#e66c36', shell: '#ffeccc', cloud: '#ffe6c6' };
 /** Hora dorada. */
-const GOLDEN = { elev: 9, leaf: '#7c9c46', leafShade: '#38604a', grass: '#b0aa4c', grassShade: '#667a40', earth: '#b46c48', earthShade: '#7a4642', trunk: '#b47044', rock: '#8e6e98', rockShade: '#574478', lava: '#ff7c34', shell: '#ffdfb4' };
+const GOLDEN = { elev: 9, leaf: '#5f9a3a', leafShade: '#235c4a', grass: '#a4b040', grassShade: '#4f7c38', earth: '#aa6a4a', earthShade: '#6a4040', trunk: '#aa6842', rock: '#80709e', rockShade: '#544880', lava: '#ff7c34', shell: '#ffdfb4', cloud: '#ffbc7e' };
 /** El sol en el horizonte. */
-const SUNSET = { elev: 3.5, leaf: '#5f7c48', leafShade: '#2c4a48', grass: '#9a8a4c', grassShade: '#50603e', earth: '#9a5646', earthShade: '#603644', trunk: '#9a5a44', rock: '#704a7e', rockShade: '#422c60', lava: '#ff8436', shell: '#ffc8a0' };
+const SUNSET = { elev: 3.5, leaf: '#4c803e', leafShade: '#1c4a48', grass: '#848e42', grassShade: '#3c623c', earth: '#8c5444', earthShade: '#52323c', trunk: '#8c5240', rock: '#66508a', rockShade: '#40346c', lava: '#ff8436', shell: '#ffc8a0', cloud: '#ff9456' };
 /** Hora azul. */
-const BLUE = { elev: -4, leaf: '#335248', leafShade: '#1c3242', grass: '#4c5c48', grassShade: '#2a403c', earth: '#553444', earthShade: '#37223a', trunk: '#573744', rock: '#3c2c5a', rockShade: '#241b44', lava: '#ff8a34', shell: '#b898a8' };
+const BLUE = { elev: -4, leaf: '#2c5644', leafShade: '#163442', grass: '#465e46', grassShade: '#224238', earth: '#4e3242', earthShade: '#322038', trunk: '#503342', rock: '#3a305e', rockShade: '#241e48', lava: '#ff8a34', shell: '#b898a8', cloud: '#a4506a' };
 /** Noche: la luna en las hojas y la lava encendida. */
-const NIGHT = { elev: -18, leaf: '#24504c', leafShade: '#10262f', grass: '#31604c', grassShade: '#183832', earth: '#3c2c40', earthShade: '#22192c', trunk: '#43303e', rock: '#2b2548', rockShade: '#17142e', lava: '#ff8a30', shell: '#8e90b4' };
+const NIGHT = { elev: -18, leaf: '#245848', leafShade: '#0f2832', grass: '#33684c', grassShade: '#173c32', earth: '#3c2e42', earthShade: '#221b2e', trunk: '#43323e', rock: '#2d2a52', rockShade: '#191834', lava: '#ff8a30', shell: '#8e90b4', cloud: '#2e2a50' };
 /** Primera luz. */
-const FIRST_LIGHT = { elev: -10, leaf: '#24505a', leafShade: '#122c3c', grass: '#346256', grassShade: '#1a3a40', earth: '#433450', earthShade: '#271f3a', trunk: '#4a384a', rock: '#352f5c', rockShade: '#1e1b3e', lava: '#f07a34', shell: '#98a0c4' };
+const FIRST_LIGHT = { elev: -10, leaf: '#245856', leafShade: '#11303e', grass: '#366a56', grassShade: '#1a4040', earth: '#433652', earthShade: '#27213c', trunk: '#4a3a4a', rock: '#363462', rockShade: '#201f44', lava: '#f07a34', shell: '#98a0c4', cloud: '#564a78' };
 /** Alba rosa. */
-const PINK = { elev: -1.5, leaf: '#4a7a60', leafShade: '#23484e', grass: '#7a9258', grassShade: '#3e6448', earth: '#8a5a5c', earthShade: '#553a4e', trunk: '#8c6054', rock: '#6a5684', rockShade: '#423864', lava: '#e06c3c', shell: '#ffd0c0' };
+const PINK = { elev: -1.5, leaf: '#428058', leafShade: '#1e4e50', grass: '#769852', grassShade: '#356846', earth: '#865c5a', earthShade: '#50384a', trunk: '#885e52', rock: '#665c8e', rockShade: '#423e6e', lava: '#e06c3c', shell: '#ffd0c0', cloud: '#ffb090' };
 /** Sale el sol. */
-const SUNRISE = { elev: 4, leaf: '#5c9858', leafShade: '#2c6052', grass: '#94ae54', grassShade: '#4f7c46', earth: '#a66c50', earthShade: '#704a48', trunk: '#a87050', rock: '#8678a4', rockShade: '#565084', lava: '#cc6440', shell: '#ffe4c8' };
+const SUNRISE = { elev: 4, leaf: '#50984e', leafShade: '#246254', grass: '#8eb04e', grassShade: '#458044', earth: '#a07052', earthShade: '#684846', trunk: '#a26e4e', rock: '#807eae', rockShade: '#565690', lava: '#d2643e', shell: '#ffe4c8', cloud: '#ffcfa4' };
 /** Primera mañana. */
-const MORNING = { elev: 14, leaf: '#60aa52', leafShade: '#2e6c4e', grass: '#8abc50', grassShade: '#4e8c44', earth: '#ac7450', earthShade: '#7c5042', trunk: '#ac784c', rock: '#8086b0', rockShade: '#585c90', lava: '#c2603c', shell: '#fff0d6' };
+const MORNING = { elev: 14, leaf: '#52a646', leafShade: '#226852', grass: '#84bc48', grassShade: '#46883e', earth: '#a67654', earthShade: '#6e4a40', trunk: '#a6724c', rock: '#7e86b6', rockShade: '#586098', lava: '#cc6038', shell: '#fff0d6', cloud: '#fbeedc' };
 
 export const VALLEY_LIGHT = createLandLight({
     materials: VALLEY_MATERIALS,
+    mixes: { ...EARTH_MIXES, rockLight: ['rock', 'shell', 0.3], cloudShade: ['cloud', 'rock', 0.5] },
     evening: [NIGHT, BLUE, SUNSET, GOLDEN, LATE, DAY],
     dawn: [NIGHT, FIRST_LIGHT, PINK, SUNRISE, MORNING, DAY],
 });

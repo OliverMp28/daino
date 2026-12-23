@@ -181,7 +181,7 @@ export class GameSession {
         // estructura del chart, con el ciclo de la escena vigente. Una historia
         // de autor (T02.6) lee también sus efectos de estructura (los drops).
         // El cielo cuenta el NIVEL: su final (el sol asomando) es el del nivel, no el
-        // del archivo de audio; lo que la canción dure de más es el epílogo.
+        // del archivo de audio.
         this._sky = planSky(
             {
                 sections: this.chart.events.filter((e) => e.type === 'section' && e.t < this._playEndSec),
@@ -201,7 +201,7 @@ export class GameSession {
             ...(this._sky.story?.holds ?? []),
             ...this._captions.map((c) => ({ t0: c.t, t1: c.t + c.holdS })),
         ];
-        /** Epílogo del cielo tras superar el nivel (se pone el sol o sale). */
+        /** Tras superar el nivel, el cielo sigue al paso que llevaba y se para. */
         this._skyEpilogue = null;
         /** Hora del cielo que se está viendo (de ella arranca el epílogo). */
         this._skyHourNow = this._sky.hourAt(this.startAt);
@@ -1123,11 +1123,11 @@ export class GameSession {
         // solo para lo visual (ver `_tick`) hasta `stop()`.
         this._ended = reason !== 'stopped';
         this.engine.setWorldSpeed(reason === 'collision' ? 0 : SCENERY.menuSpeed);
-        // Tras superar el nivel, el cielo sigue unos segundos bajo el panel hasta
-        // el siguiente hito; tras chocar, se queda donde caíste.
+        // Tras superar el nivel, el cielo sigue bajo el panel al paso que llevaba y se
+        // va parando; tras chocar, se queda donde caíste.
         // Arranca de la hora que se está viendo: al salir ganando desde la pausa
         // (finishCleared) la canción aún no ha terminado.
-        if (reason === 'win') this._skyEpilogue = { ...this._sky.epilogue(this._skyHourNow), t: 0 };
+        if (reason === 'win') this._skyEpilogue = { ...this._sky.epilogue(this._skyHourNow, this._finalSongTime), t: 0 };
         this.engine.setMusic?.({ pulse: 0, worldPulse: 0, accent: 0, lines: 0, flash: 0, build: 0, hush: 0, clearAbove: 0 });
         this.hud.setControls?.(false);
         this.hud.setMode?.({ state: '', label: '', hint: '' });
@@ -1225,13 +1225,13 @@ export class GameSession {
         this.hud.setCaption?.(active >= 0 ? this._captions[active].text : '');
     }
 
-    /** Epílogo del cielo bajo el panel de resultados, con arranque y llegada suaves. */
+    /** El cielo bajo el panel de resultados: arranca al paso que llevaba y llega parado. */
     _tickSkyEpilogue(dt) {
         const ep = this._skyEpilogue;
         if (ep === null || ep.durationS <= 0 || ep.t >= ep.durationS) return;
         ep.t = Math.min(ep.durationS, ep.t + dt);
         const k = ep.t / ep.durationS;
-        this.engine.setSkyHour?.(ep.from + (ep.to - ep.from) * k * k * (3 - 2 * k));
+        this.engine.setSkyHour?.(ep.from + (ep.to - ep.from) * k * (2 - k));
     }
 
     stop() {

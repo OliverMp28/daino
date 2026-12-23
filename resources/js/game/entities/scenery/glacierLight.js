@@ -11,28 +11,29 @@ import { airColor, createLandLight } from './landLight.js';
 const GLACIER_MATERIALS = Object.freeze(['snow', 'snowShade', 'ice', 'iceMid', 'iceDeep', 'rock', 'pine', 'wood', 'ghost']);
 
 /** Pleno día: hielo azul y nieve con la sombra del cielo. */
-const DAY = { elev: 30, snow: '#d4e8fb', snowShade: '#86aadf', ice: '#55a9dc', iceMid: '#2f7dbd', iceDeep: '#1c5190', rock: '#566a98', pine: '#1c5663', wood: '#5c4038', ghost: '#143c78' };
+const DAY = { elev: 30, snow: '#e4f2ff', snowShade: '#8fbcec', ice: '#7cc8f0', iceMid: '#4ea2dc', iceDeep: '#2f74ba', rock: '#5b84c4', pine: '#23646e', wood: '#6a4a42', ghost: '#1c4a88' };
 /** Última tarde: la nieve se entibia. */
-const LATE = { elev: 16, snow: '#f2e4e2', snowShade: '#8f9fd6', ice: '#5c9fd3', iceMid: '#3672b4', iceDeep: '#234a88', rock: '#58649a', pine: '#205063', wood: '#5e403c', ghost: '#17386f' };
+const LATE = { elev: 16, snow: '#f8ebe8', snowShade: '#98aae0', ice: '#82bce6', iceMid: '#5590cc', iceDeep: '#3765aa', rock: '#6680bc', pine: '#265c6c', wood: '#6a4840', ghost: '#1f4480' };
 /** Hora dorada. */
-const GOLDEN = { elev: 9, snow: '#ffd2a8', snowShade: '#9a86c0', ice: '#7f8cc4', iceMid: '#4f62a4', iceDeep: '#2f3f7c', rock: '#5d5586', pine: '#2b4560', wood: '#5a3a3c', ghost: '#233066' };
+const GOLDEN = { elev: 9, snow: '#ffdcb8', snowShade: '#ab94cc', ice: '#9c9ed4', iceMid: '#6c78ba', iceDeep: '#465494', rock: '#75699e', pine: '#2f4c66', wood: '#643f3e', ghost: '#2a3a76' };
 /** El sol en el horizonte: la nieve arde y la sombra es violeta. */
-const SUNSET = { elev: 3.5, snow: '#ff9f94', snowShade: '#7c5a9c', ice: '#6a5aa0', iceMid: '#463f84', iceDeep: '#2c2a62', rock: '#4a3a68', pine: '#24284a', wood: '#40263c', ghost: '#1f1f50' };
+const SUNSET = { elev: 3.5, snow: '#ffab9c', snowShade: '#8a62a4', ice: '#8068ac', iceMid: '#584c94', iceDeep: '#393270', rock: '#5a4478', pine: '#282c50', wood: '#442a3e', ghost: '#242456' };
 /** Hora azul. */
-const BLUE = { elev: -4, snow: '#7a6aa8', snowShade: '#443f78', ice: '#3b4484', iceMid: '#292f66', iceDeep: '#1b1f4a', rock: '#2c2a50', pine: '#171c3a', wood: '#241a30', ghost: '#12153a' };
+const BLUE = { elev: -4, snow: '#8676b4', snowShade: '#4a4684', ice: '#454f94', iceMid: '#313876', iceDeep: '#202558', rock: '#343260', pine: '#1a2042', wood: '#281e34', ghost: '#151943' };
 /** Noche: la nieve guarda la luz de la luna. */
-const NIGHT = { elev: -18, snow: '#839fd6', snowShade: '#3c548a', ice: '#33589a', iceMid: '#1f3a72', iceDeep: '#101f45', rock: '#1c2748', pine: '#0e1c34', wood: '#171a30', ghost: '#0a1632' };
+const NIGHT = { elev: -18, snow: '#8eabe0', snowShade: '#41609c', ice: '#3b68ae', iceMid: '#264884', iceDeep: '#152a58', rock: '#24345e', pine: '#10223e', wood: '#1b1e36', ghost: '#0c1a3a' };
 /** Primera luz. */
-const FIRST_LIGHT = { elev: -10, snow: '#7a96ca', snowShade: '#3a5490', ice: '#2f5c98', iceMid: '#214378', iceDeep: '#152b57', rock: '#24325a', pine: '#12263f', wood: '#1d2138', ghost: '#0e1f42' };
+const FIRST_LIGHT = { elev: -10, snow: '#86a4d6', snowShade: '#4060a0', ice: '#3a6cac', iceMid: '#2a528a', iceDeep: '#1b3668', rock: '#2c3e6c', pine: '#152c48', wood: '#21253e', ghost: '#11254c' };
 /** Alba rosa. */
-const PINK = { elev: -1.5, snow: '#f0a8bc', snowShade: '#6c64a8', ice: '#5a74b4', iceMid: '#3a5294', iceDeep: '#24366e', rock: '#454a7e', pine: '#1e3354', wood: '#3c2e46', ghost: '#182a5a' };
+const PINK = { elev: -1.5, snow: '#f8b6c6', snowShade: '#7a72b6', ice: '#7088c6', iceMid: '#4a66a8', iceDeep: '#2f4680', rock: '#535c94', pine: '#233c5e', wood: '#44344c', ghost: '#1e3266' };
 /** Sale el sol. */
-const SUNRISE = { elev: 4, snow: '#ffd0b8', snowShade: '#8a86c8', ice: '#6a9ad0', iceMid: '#4272b2', iceDeep: '#28488a', rock: '#5a6096', pine: '#244c66', wood: '#573e48', ghost: '#1b386e' };
+const SUNRISE = { elev: 4, snow: '#fdd6c0', snowShade: '#9a98d4', ice: '#86b2e2', iceMid: '#588cc8', iceDeep: '#385ea2', rock: '#6a78b0', pine: '#2a5870', wood: '#61474e', ghost: '#22427a' };
 /** Primera mañana. */
-const MORNING = { elev: 14, snow: '#f6ecec', snowShade: '#8ea4da', ice: '#5ca4d8', iceMid: '#3478b8', iceDeep: '#204e8c', rock: '#586898', pine: '#1e5264', wood: '#5c403e', ghost: '#163a72' };
+const MORNING = { elev: 14, snow: '#eff0f8', snowShade: '#93ade2', ice: '#80c2ec', iceMid: '#5298d4', iceDeep: '#346cb0', rock: '#6484c0', pine: '#255e6e', wood: '#694a42', ghost: '#1e4684' };
 
 export const GLACIER_LIGHT = createLandLight({
     materials: GLACIER_MATERIALS,
+    mixes: { snowDeep: ['snowShade', 'iceMid', 0.6], snowMid: ['snow', 'snowShade', 0.54], iceLight: ['ice', 'snow', 0.5], stone: ['rock', 'snow', 0.36], rockMid: ['rock', 'iceDeep', 0.45] },
     evening: [NIGHT, BLUE, SUNSET, GOLDEN, LATE, DAY],
     dawn: [NIGHT, FIRST_LIGHT, PINK, SUNRISE, MORNING, DAY],
 });

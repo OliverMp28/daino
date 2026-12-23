@@ -5,7 +5,7 @@
 // en landLight.js. Puro y sin Pixi.
 
 import { hexToRgb } from '../../scenes/color.js';
-import { airColor, createLandLight } from './landLight.js';
+import { EARTH_MIXES, airColor, createLandLight } from './landLight.js';
 
 const PIRATE_MATERIALS = Object.freeze(['leaf', 'leafShade', 'grass', 'grassShade', 'earth', 'earthShade', 'trunk', 'rock', 'rockShade', 'shell', 'wood', 'cloth', 'gold', 'dark']);
 
@@ -32,6 +32,7 @@ const MORNING = { ...DAY, elev: 14, leaf: '#56ae52', grass: '#94c850', earth: '#
 
 export const PIRATE_LIGHT = createLandLight({
     materials: PIRATE_MATERIALS,
+    mixes: EARTH_MIXES,
     evening: [NIGHT, BLUE, SUNSET, GOLDEN, LATE, DAY],
     dawn: [NIGHT, FIRST_LIGHT, PINK, SUNRISE, MORNING, DAY],
 });

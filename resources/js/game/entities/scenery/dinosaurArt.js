@@ -4,7 +4,6 @@
 // Dibujados con formas (beastKit.js), mirando a la derecha, como el Dino. Puro y sin Pixi.
 
 import { SPRITES } from '../../assets/sprites.js';
-import { hash2 } from './artKit.js';
 import { beastSheet } from './beastKit.js';
 
 /** Tintas: F f k, la piel (a la luz, media y en sombra); W, cuernos; K, los que son como Daino. */
@@ -54,10 +53,10 @@ const LONG_NECKS = Object.freeze({
     }),
 });
 
-/** La piel: el lomo claro, la panza en sombra y alguna mancha. */
+/** La piel: el lomo claro y la panza en sombra, en manchas limpias. */
 const hide = (x, u, dx, du) => {
-    const k = du * 0.95 + dx * 0.2 + (hash2(x >> 1, u >> 1, 17) - 0.5) * 0.4;
-    return k > 0.42 ? 'F' : k < -0.45 ? 'k' : 'f';
+    const k = du * 0.95 + dx * 0.22;
+    return k > 0.5 ? 'F' : k < -0.5 ? 'k' : 'f';
 };
 const limb = (c, u, w) => (u < 1 ? 'k' : c > w - 2 ? 'F' : 'f');
 

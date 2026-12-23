@@ -10,6 +10,9 @@
 
 import { hexToRgb, oklabToRgb, rgbToOklab } from '../../scenes/color.js';
 
+/** Los medios tonos de la tierra y las plantas (earthArt.js), para `mixes`. */
+export const EARTH_MIXES = Object.freeze({ leafLight: ['leaf', 'shell', 0.26], grassLight: ['grass', 'shell', 0.24], earthMid: ['earth', 'earthShade', 0.5] });
+
 const lab = [0, 0, 0];
 const airLab = [0, 0, 0];
 const air = [0, 0, 0];
@@ -26,14 +29,23 @@ export function airColor(state) {
  * @param {ReadonlyArray<string>} def.materials
  * @param {ReadonlyArray<object>} def.evening  Fotogramas `{ elev, [material]: '#rrggbb' }` con el sol bajando.
  * @param {ReadonlyArray<object>} def.dawn     Y subiendo.
+ * @param {Record<string, readonly [string, string, number]>} [def.mixes]
+ *   Medios tonos: [material, material, cuánto del segundo]. No se escriben hora a hora.
  */
-export function createLandLight({ materials, evening, dawn }) {
+export function createLandLight({ materials: written, evening, dawn, mixes = {} }) {
+    const materials = Object.freeze([...written, ...Object.keys(mixes)]);
+    const labOf = (k, m) => {
+        if (mixes[m] !== undefined) {
+            const [a, b, t] = mixes[m];
+            const from = labOf(k, a);
+            return labOf(k, b).map((v, c) => from[c] + (v - from[c]) * t);
+        }
+        if (typeof k[m] !== 'string') throw new Error(`paisaje: falta el color de "${m}" a ${k.elev}°`);
+        return [...rgbToOklab(hexToRgb(k[m]))];
+    };
     const compile = (keys) => keys.map((k) => ({
         elev: k.elev,
-        lab: materials.map((m) => {
-            if (typeof k[m] !== 'string') throw new Error(`paisaje: falta el color de "${m}" a ${k.elev}°`);
-            return rgbToOklab(hexToRgb(k[m]));
-        }),
+        lab: materials.map((m) => labOf(k, m)),
     })).sort((a, b) => a.elev - b.elev);
     const EVENING = compile(evening);
     const DAWN = compile(dawn);

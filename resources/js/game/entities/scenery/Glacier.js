@@ -12,7 +12,7 @@ import { landscapeLayer } from './Landscape.js';
 
 /**
  * La lumbre de una cueva: la luz en sus paredes, el halo que se escapa, quienes están
- * sentados y el fuego. Su origen es el centro de la boca, a ras del agua.
+ * sentados y el fuego. Su origen es el centro de la boca, en su suelo.
  */
 function createHearth({ cave }) {
     const node = new Container({ label: 'hearth' });
@@ -56,7 +56,7 @@ function createHearth({ cave }) {
     return {
         node,
         dx: (cave.x + cave.w / 2) * C,
-        dy: 0,
+        dy: -cave.up * C,
         light(state) {
             const now = Math.max(0, Math.min(1, (HEARTH.onAtElev - state.elev) / (HEARTH.onAtElev - HEARTH.fullAtElev)));
             if (now === amount) return;

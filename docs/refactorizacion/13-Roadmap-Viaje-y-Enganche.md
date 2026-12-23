@@ -69,7 +69,7 @@ Los puntos (T09) y T11.2 salen en el mismo despliegue: los dos dejan las marcas 
 | Era | Escenas | Lo que se salta y se esquiva | Lo que pasa detrás |
 |---|---|---|---|
 | Era glacial | Era glacial (antes "Nieve") | Estalagmitas, bloque de hielo, bloque colgado de una cadena, búho nival | Una manada de mamuts cruza el mar helado; una cría se queda atrás con la noche, llama, y al alba se reencuentran |
-| Mares piratas | Costa, Lluvia, One Day | Barriles, cofre abierto, jaula colgada con quien no salió, loro | Un galeón se va con el sol, las orcas saltan; con el clímax sale del agua el errante y navega toda la noche; la ballena salta bajo la luna; al alba, el galeón vuelve |
+| Mares piratas | Costa, Lluvia, One Day | Barriles, cañón con la mecha encendida, jaula colgada con quien no salió, loro | Un galeón se va con el sol, las orcas saltan; con el clímax sale del agua el errante y navega toda la noche; la ballena salta bajo la luna; al alba, el galeón vuelve |
 | Ciudad | Ciudad | Máquina de refrescos y recreativa, contenedor con gato, semáforo, dron | En la vitrina del museo hay un esqueleto como Daino. A medianoche (el clímax), fuegos artificiales y la vitrina vacía: corre con él por el viaducto hasta el alba |
 | Prehistoria | **Prehistoria** (nueva, `valley`), Tormenta, Cordillera | Crías en su huevo, peñasco, panal colgado de una liana; mochila de bambú | La noche que cayó la Roca: crece en el cielo desde media tarde y cae con el clímax, el volcán estalla y todos corren; al alba lo esperan los suyos. En la Tormenta, una de las montañas no es una montaña |
 
@@ -81,6 +81,12 @@ La Cordillera se queda como estaba, con sus cactus: es la imagen del juego, la d
 - [x] **T12.3 Fondos con más vida.** Ballena, orcas y gaviotas en Costa y Lluvia; en One Day, solo un soplo por la tarde y un salto en mitad de los diez años (es una despedida). La lluvia se tumba a rachas, más cuanto más llueve. **Ciudad** (`cityPlan.js`): avenida con museo, cine, parque, un dinosaurio de neón que corre al compás y una valla que enseña lo que suena; viaducto con tren, dirigible y fuegos de medianoche en el golpe. **Tormenta** (`titanPlan.js`): el que duerme.
 - [x] **T12.4 Mares piratas** (`piratePlan.js`): peña de la calavera con sus antorchas, naufragio, fuerte, embarcadero, bancos de arena. HOPE la estrena. Mar turquesa de día.
 - [x] **T12.5 Prehistoria** (`valleyPlan.js`, escena nueva `valley`, paleta `amber`): laguna, selva, volcán que humea y estalla, cuellilargos, tricornios y la Gran Roca. Ciclo de cielo propio, `rockfall`: la noche cae con el clímax aunque quede poca canción. El reparto automático la da a canciones salvajes (`castingVersion` 2): hoy, Running With the Wolves.
+- [x] **T12.7 Repaso tras jugarlo el user** (23 dic 2026). Le gustaron la cría perdida, el Dino helado, la ciudad y la caída de la Roca; pidió esto:
+  - **La canción cuenta el ciclo entero mientras se juega.** Las cortas ganaban de día o al atardecer y, bajo "¡Nivel superado!", el cielo corría hasta el hito siguiente: parecía un fallo, y en HOPE el errante salía cuando ya no se jugaba. Ahora todo nivel pasa por día, ocaso, noche y alba antes del final, y al ganar el cielo sigue al paso que llevaba hasta quedarse quieto (doc 11 §2.1).
+  - **El hielo y la selva, dibujados de nuevo**, más cerca de las imágenes que inspiraron las eras: nieve gruesa y redonda, pocas caras grandes de hielo, montañas suaves con bosque al pie; palmeras y matas frondosas, césped que rebosa, tierra en losas, nubes bajas y un ocaso con naranja en el horizonte. La costa pirata hereda las plantas y la tierra. En la ciudad, edificios con caras, cristales y azoteas.
+  - **Nada que mate puede parecer un premio.** El cofre lleno de oro se cambió por un cañón: el user fue a por él y perdió.
+  - **Los que vuelan, con tres pasos de aleteo** y más dibujo (ptero, búho, loro y dron); bloques de hielo y peñasco rehechos. Misma rejilla y misma caja.
+  - **Las barras del espectro son la luz del sitio** en el hielo (escarcha de día, aurora de noche) y en la Prehistoria (aire claro, últimos rayos, brasas), en vez del violeta de los efectos (`entities/scenery/barTones.js`). En la ciudad y la Cordillera siguen con los colores de la canción.
 - [ ] **T12.6 Con gente.** ¿Se entiende la historia sin contarla? ¿Distrae al jugar? ¿Cuál enseñarían?
 
 ### T13 — El mamut
@@ -127,6 +133,7 @@ La Cordillera se queda como estaba, con sus cactus: es la imagen del juego, la d
 **Opcional (T12):** los niveles de jugadores conservan el escenario que les tocó. Para que el automático pueda darles la Prehistoria hay que volver a repartir en el analizador (`python -m daino_analyzer cast`); solo cambia el fondo, no el chart ni las marcas.
 
 **A tener en cuenta:**
+- Last Christmas está en la lista de oficiales desde septiembre, pero su MP3 no se ha subido a producción: el sembrador la salta y lo avisa. No aparecerá allí mientras no se copie el MP3 a `storage/official/`; si no se quiere nunca, quitarla de `database/seeds/official/manifest.json`.
 - Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
 - T13 (el mamut) cambia el formato de chart y el charter: reinicia otra vez las marcas de los oficiales que cambien. Desplegando todo junto, el ranking se reinicia una sola vez.
 

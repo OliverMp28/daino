@@ -20,6 +20,9 @@ export function sheet(w, h) {
     };
 }
 
+/** Estampa unas filas en una hoja, con su esquina de arriba a la izquierda en (x0, y0). */
+export const stampOn = (s, rows, x0, y0) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') s.put(x0 + i, y0 + j, c); }));
+
 /**
  * @param {object} def
  * @param {string} def.id

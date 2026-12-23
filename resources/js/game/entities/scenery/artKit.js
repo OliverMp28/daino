@@ -32,6 +32,34 @@ export const sm = (a, b, v) => {
     return t * t * (3 - 2 * t);
 };
 
+/** Onda en dientes de sierra, [0,1]: 0 en la junta y 1 en la punta. */
+export const tooth = (x, step) => 1 - Math.abs((((x % step) + step) % step) / step * 2 - 1);
+
+/**
+ * El borde de algo mullido que rebosa y cuelga (nieve, césped): lóbulos redondos de ancho y
+ * caída desiguales.
+ *
+ * @param {number} width
+ * @param {number} seed
+ * @param {number} deep  Lo que más cae.
+ * @returns {Uint8Array} cuánto baja en cada columna
+ */
+export function lobes(width, seed, deep) {
+    const out = new Uint8Array(width);
+    let x = -Math.floor(hash(0, seed) * 6);
+    for (let i = 1; x < width; i++) {
+        const w = 7 + Math.floor(hash(i, seed) * 13);
+        const d = 1.5 + deep * hash(i, seed + 1);
+        for (let k = 0; k < w; k++) {
+            if (x + k < 0 || x + k >= width) continue;
+            const t = (k + 0.5) / w;
+            out[x + k] = Math.round(d * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)));
+        }
+        x += w;
+    }
+    return out;
+}
+
 /** Hoja de dibujo: `up` cuenta filas desde la de abajo (la que apoya en el suelo). */
 export function sheet(w, h) {
     const g = Array.from({ length: h }, () => new Array(w).fill('.'));

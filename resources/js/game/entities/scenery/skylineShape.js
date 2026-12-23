@@ -14,6 +14,9 @@ export const WINDOW_COLORS = Object.freeze(['#ffd98a', '#ffe7b0', '#8fe6ff', '#f
 /** Parte de las ventanas de cada color (el resto, el primero). */
 const WINDOW_MIX = Object.freeze([0, 0.72, 0.9, 0.96]);
 
+/** Cuánto sube cada remate por encima del edificio (la antena, lo que mida la suya). */
+const ROOF_TOP = Object.freeze({ flat: 0, step: 2, antenna: 0, tank: 5, shed: 2 });
+
 /** Escalones en los que se encienden las ventanas (una capa por escalón). */
 export const WINDOW_STEPS = 6;
 
@@ -24,7 +27,7 @@ export const WINDOW_STEPS = 6;
  *
  * @param {number} cells
  * @param {{ seed: number, minW: number, maxW: number, minH: number, maxH: number, gapMax: number, antennaChance: number, stepChance: number }} p
- * @returns {Array<{ x: number, w: number, h: number, roof: 'flat' | 'step' | 'antenna', top: number, antennaH: number }>}
+ * @returns {Array<{ x: number, w: number, h: number, roof: 'flat' | 'step' | 'antenna' | 'tank' | 'shed', top: number, antennaH: number }>}
  */
 export function skylineBuildings(cells, p) {
     const out = [];
@@ -42,10 +45,12 @@ export function skylineBuildings(cells, p) {
         const h = p.minH + Math.floor(Math.pow(hash01(i * 5 + 1, p.seed), 1.4) * (p.maxH - p.minH + 1));
         const r = hash01(i * 5 + 2, p.seed);
         const tall = h > p.minH + (p.maxH - p.minH) * 0.55;
-        const roof = tall && r < p.antennaChance ? 'antenna' : r > 1 - p.stepChance && w >= 6 ? 'step' : 'flat';
+        // En una azotea plana, a veces, un depósito de agua o la caseta de la escalera.
+        const plain = w < 7 ? 'flat' : r < 0.3 ? 'tank' : r < 0.52 ? 'shed' : 'flat';
+        const roof = tall && r < p.antennaChance ? 'antenna' : r > 1 - p.stepChance && w >= 6 ? 'step' : plain;
         const antennaH = roof === 'antenna' ? 3 + Math.floor(hash01(i * 5 + 3, p.seed) * 4) : 0;
         // `top`: lo más alto del edificio con su remate (para medirlo).
-        out.push({ x, w, h, roof, top: h + (roof === 'step' ? 2 : 0) + antennaH, antennaH });
+        out.push({ x, w, h, roof, top: h + ROOF_TOP[roof] + antennaH, antennaH });
         x += w;
         // El hueco hasta el siguiente (nunca en el borde: ahí empieza la copia siguiente).
         if (x < cells) x = Math.min(cells, x + Math.floor(hash01(i * 5 + 4, p.seed) * (p.gapMax + 1)));

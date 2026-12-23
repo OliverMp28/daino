@@ -24,6 +24,8 @@
 //     resplandor del horizonte. (Con un solo color que pasase de sombra a luz, a
 //     mitad de camino la barra medía lo mismo que su cielo y desaparecía.)
 //   Por eso cada barra son dos Sprites: la sombra, entera, y la luz encima.
+//   - EN UNA ESCENA DE ÉPOCA que lo pide (`params.tones`), la escena manda: las barras son
+//     la luz de ese sitio a cada hora (barTones.js), y no hay sombra que valga.
 // Siempre con mezcla normal y por debajo del techo: lo que se juega se lee delante
 // a cualquier hora (el guardián mide estos mismos colores: scenes/backdrops.js).
 //
@@ -44,6 +46,7 @@ import { skyColorAt } from '../../scenes/skyModel.js';
 import { proxyLuma } from '../../fx/limiter.js';
 import { SPECTRUM_BARS } from '../../fx/spectrum.js';
 import { spectrumDay, spectrumEnds, spectrumLight, spectrumShade } from '../../fx/tones.js';
+import { BAR_TONES } from './barTones.js';
 
 /** Cuánto asoma la barra bajo la cresta más baja de su hueco (por los valles). */
 const BELOW_PX = 24;
@@ -70,7 +73,7 @@ function gradient() {
 }
 
 /**
- * @param {{ id: string, params: { host: string, count?: number, maxRise?: number } }} def
+ * @param {{ id: string, params: { host: string, tones?: keyof typeof BAR_TONES, count?: number, maxRise?: number } }} def
  * @param {{ width: number, height: number, groundY: number, horizonRise?: number, find: (id: string) => { heightAt?: (x: number) => number, heightRange?: () => { min: number, max: number } } | null }} view
  */
 export function createSpectrumLayer(def, view) {
@@ -106,6 +109,9 @@ export function createSpectrumLayer(def, view) {
     /** Lo último con lo que se tiñeron: colores de los efectos y claridad del cielo. */
     let tintKey = '';
     const ends = [0, 0];
+    /** Los colores de la escena, si los pone ella, y los de esta hora. */
+    const own = def.params.tones ? BAR_TONES[def.params.tones] : null;
+    const ownNow = own?.create();
     const toneTmp = [0, 0, 0];
     const skyTmp = [0, 0, 0];
 
@@ -125,6 +131,16 @@ export function createSpectrumLayer(def, view) {
     layout(view.width, view.groundY);
 
     const snap = (v) => Math.round(v / PIXEL_SCALE) * PIXEL_SCALE;
+
+    /** Los de la escena: de los graves a los agudos, pasando por su medio tono. */
+    function tintOwn() {
+        for (let i = 0; i < count; i++) {
+            const t = count > 1 ? (i / (count - 1)) * 2 : 0;
+            const [a, b, k] = t < 1 ? [ownNow.low, ownNow.mid, t] : [ownNow.mid, ownNow.high, t - 1];
+            for (let c = 0; c < 3; c++) toneTmp[c] = a[c] + (b[c] - a[c]) * k;
+            lights[i].tint = rgbToNumber(toneTmp);
+        }
+    }
 
     /** Tiñe las barras: de los graves a los agudos, con la luz que deja el cielo. */
     function tint(colors) {
@@ -148,6 +164,11 @@ export function createSpectrumLayer(def, view) {
         },
         /** @param {ReturnType<import('../../scenes/skyModel.js').createSkyState>} state */
         light(state) {
+            if (own) {
+                own.colors(state, 0, ownNow);
+                tintOwn();
+                return;
+            }
             // El cielo que tienen detrás, a media altura de lo que suben sobre su silueta.
             const rise = view.horizonRise ?? 0;
             const range = view.find(def.params.host)?.heightRange?.();
@@ -164,7 +185,7 @@ export function createSpectrumLayer(def, view) {
             const host = level > 0.004 ? view.find(def.params.host) : null;
             container.visible = host !== null && typeof host.heightAt === 'function';
             if (!container.visible) return;
-            tint(fx.colors);
+            if (!own) tint(fx.colors);
 
             // Más altas cuanto más empuja el tramo.
             const reach = maxRise * (0.6 + 0.4 * fx.signals.song.intensity);

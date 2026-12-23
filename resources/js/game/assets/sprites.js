@@ -319,39 +319,58 @@ const cactusWide = [
 ];
 
 // Pterodáctilo — mira a la IZQUIERDA (vuela hacia el jugador).
-// Grid 24×14 → 96×56 px. Dos frames de aleteo.
-const PTERO_BODY = [
-    'WW.....PPPPPPPPP........',
-    'WWWKPPPPPPPPPPPPPPP.....',
-    '.WWPPPPPPPPPPPPPPPPPP...',
-    '....PPPPPPPPPPPPPP......',
-    '......PPPPPPPPPP........',
+// Grid 24×14 → 96×56 px. El ala arriba, a media altura y abajo: con el paso de en medio
+// el aleteo es un movimiento y no un parpadeo. El pico claro, la cresta hacia atrás y los
+// dedos del ala, a la luz; el borde de la membrana y las garras, en sombra honda.
+const pteroA = [
+    '....................^P..',
+    '..................^PPp..',
+    '...........PP...^PP^Pp~.',
+    '.........^PP...^PP^PPp..',
+    '......^PPPp...^PP^PPPp~.',
+    '....PPPPPp...^PP^PPPPp..',
+    '.WWWWPKPPPP.PPPPPPPPp~..',
+    'WWWWWWPPPPPPPPPPPPPPPpp~',
+    '...wwwkPPPPPPPPPPPPp~...',
+    '......w^^^PPPPPPPp~.....',
+    '.........~^^PPPp~.......',
+    '...........~p..~p.......',
+    '............~...~.......',
+    '........................',
 ];
 
-const pteroA = [
-    '..........PP............',
-    '.........PPPP...........',
-    '.........PPPP...........',
-    '..........PPPP..........',
-    '..........PPPPP.........',
-    ...PTERO_BODY,
-    '........pppp............',
+const pteroM = [
     '........................',
     '........................',
+    '...........PP...........',
+    '.........^PP........^PPP',
+    '......^PPPp.....^^PP^PPp',
+    '....PPPPPp...^^PPP^^PPp~',
+    '.WWWWPKPPPP^PPPP^^PPPp..',
+    'WWWWWWPPPPPPPP^^PPPPPp~.',
+    '...wwwkPPPPPPPPPPPPPPpp~',
+    '......w^^^PPPPPPPPp~~...',
+    '.........~^^PPPp~.......',
+    '...........~p..~p.......',
+    '............~...~.......',
     '........................',
 ];
 
 const pteroB = [
     '........................',
     '........................',
-    '........................',
-    '........................',
-    '........................',
-    ...PTERO_BODY,
-    '..........PPPP..........',
-    '..........PPPP..........',
-    '...........PPPP.........',
-    '............PP..........',
+    '...........PP...........',
+    '.........^PP............',
+    '......^PPPp.............',
+    '....PPPPPp..............',
+    '.WWWWPKPPPPPPPPPPP......',
+    'WWWWWWPPPPPPPPPPPPPPPpp~',
+    '...wwwkPPPP^^PPPPPPPPp~.',
+    '......w^^PPPP^^PPP^PPp..',
+    '.........~PPPP^^PPP^Pp~.',
+    '..........~~pPPP^^PP^p..',
+    '.............~pPPP^PPp~.',
+    '...............~~pPP~...',
 ];
 
 // Tira de suelo, tileable horizontal. Grid 32×12 → 128×48 px.
@@ -639,7 +658,7 @@ export const SPRITES = Object.freeze(withLazy({
     dinoRunA, dinoRunB, dinoJump, dinoDead, dinoJumpDead, dinoDuckA, dinoDuckB, dinoDuckDead,
     jetpack, jetFlameA, jetFlameB, jetFlameIdle,
     cactusSmall, cactusWide, ...cactusRows,
-    pteroA, pteroB, jellyA, jellyB,
+    pteroA, pteroM, pteroB, jellyA, jellyB,
     ground, groundSand, groundSnow, groundGrass, groundCity, dot,
     cloud, cloudB, cloudRimTop, cloudRimBottom, cloudBRimTop, cloudBRimBottom,
     crystal, crystalSharp, ceiling, ceilingFly, portalA, portalB, chevronUp, chevronDown,

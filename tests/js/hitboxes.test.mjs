@@ -72,7 +72,8 @@ for (const [id, wardrobe] of Object.entries(WARDROBES)) {
 
 test('regresión del playtest: con una caja por dibujo se moría a 7 celdas del ptero y a 3-4 de un cristal', () => {
     // La regla de antes: la caja entera del Dino contra la del obstáculo con el
-    // relleno común. Documenta el defecto; la de ahora está en la prueba de arriba.
+    // relleno común. Documenta el defecto; la de ahora está en la prueba de arriba. (El
+    // ptero de entonces dejaba 7 y 6 celdas; el del T12.7 llena más su caja y deja 4.)
     const old = (figure, bounds, def, x, y, o) => {
         o.x = x + 6;
         o.y = y + (def.surface === 'ceiling' ? 4 : 6);
@@ -80,8 +81,8 @@ test('regresión del playtest: con una caja por dibujo se moría a 7 celdas del 
         o.h = def.h - 10;
         return aabbHit(bounds, o);
     };
-    assert.ok(worstVisibleGap('run', 'PTERO', old).gap >= 6, 'levantarse con la cola del ptero encima');
-    assert.ok(worstVisibleGap('jump', 'PTERO', old).gap >= 5);
+    assert.ok(worstVisibleGap('run', 'PTERO', old).gap >= 4, 'levantarse con la cola del ptero encima');
+    assert.ok(worstVisibleGap('jump', 'PTERO', old).gap >= 4);
     assert.ok(worstVisibleGap('flipRise', 'CRYSTAL_FLOOR', old).gap >= 3);
     assert.ok(worstVisibleGap('run', 'PTERO').gap <= 1, 'ahora, el ptero y la cabeza se tocan');
 });

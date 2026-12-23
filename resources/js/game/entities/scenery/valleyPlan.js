@@ -23,8 +23,8 @@ import { VALLEY_LIGHT, dinosaurColors } from './valleyLight.js';
 const LANES = Object.freeze({
     // Los montes no corren con el mundo: el volcán tiene que estar en su sitio cuando
     // estalla, en todos los intentos.
-    range: lane({ lift: 116, haze: 0.4, period: 1600, pin: { piece: 'range', at: 0.64, perHour: -9 }, mist: { amount: 0.7, reach: 74 }, items: [['range', 0]] }),
-    jungle: lane({ lift: 110, parallax: 0.02, haze: 0.36, period: 1280, mist: { amount: 0.55, reach: 54 }, items: [['canopy', 0]] }),
+    range: lane({ lift: 116, haze: 0.28, period: 1600, pin: { piece: 'range', at: 0.64, perHour: -9 }, mist: { amount: 0.7, reach: 80 }, items: [['range', 0]] }),
+    jungle: lane({ lift: 110, parallax: 0.02, haze: 0.3, period: 1280, mist: { amount: 0.4, reach: 44 }, items: [['canopy', 0]] }),
     shore: lane({ lift: 112, parallax: 0.03, haze: 0.24, period: 1200, items: [['shore', 0]] }),
     lagoon: lane({
         lift: 80, parallax: 0.06, haze: 0.14, period: 4500, mist: { amount: 0.16, reach: 60 }, reflect: true,
@@ -37,19 +37,19 @@ const LANES = Object.freeze({
 });
 
 const piece = pieceBook('valle', {
-    range: () => volcanoRange({ width: 800, seed: 5, hills: [[60, 36, 100], [170, 50, 96], [262, 30, 84], [520, 34, 92], [610, 46, 100], [716, 30, 90]], volcano: { x: 380, h: 94, half: 124, mouth: 11 } }),
+    range: () => volcanoRange({ width: 800, seed: 5, hills: [[52, 42, 110], [168, 62, 120], [266, 36, 84], [508, 40, 92], [606, 58, 116], [716, 36, 90]], volcano: { x: 380, h: 104, half: 150, mouth: 12 }, clouds: [[96, 96, 40], [226, 80, 34], [300, 116, 26], [486, 84, 38], [566, 104, 24], [668, 88, 44], [762, 114, 28]] }),
     canopy: () => canopy(640, 3),
     shore: () => grassShore(600, 3),
     // El acantilado de las palmeras grandes.
-    cliff: () => earthBank({ width: 252, seed: 7, steps: [[74, 42], [196, 58], [251, 19]], palms: [{ x: 42, h: 66, lean: 8, reach: 42 }, { x: 96, h: 38, lean: -5, reach: 30 }], ferns: [[14, 16], [70, 13], [128, 15], [172, 12], [216, 14]] }),
-    grove: () => earthBank({ width: 214, seed: 31, steps: [[60, 26], [150, 38], [213, 24]], palms: [{ x: 30, h: 48, lean: -6, reach: 32 }, { x: 88, h: 70, lean: 7, reach: 42 }, { x: 156, h: 44, lean: 5, reach: 30 }], ferns: [[56, 14], [118, 16], [186, 13]] }),
+    cliff: () => earthBank({ width: 252, seed: 7, steps: [[74, 42], [196, 58], [251, 19]], palms: [{ x: 42, h: 66, lean: 8, reach: 42 }, { x: 96, h: 38, lean: -5, reach: 30 }], ferns: [[16, 18], [72, 15], [132, 16], [216, 14]], bushes: [[8, 13], [64, 15], [118, 14], [150, 17], [184, 12], [206, 9]] }),
+    grove: () => earthBank({ width: 214, seed: 31, steps: [[60, 26], [150, 38], [213, 24]], palms: [{ x: 30, h: 48, lean: -6, reach: 32 }, { x: 88, h: 70, lean: 7, reach: 42 }, { x: 156, h: 44, lean: 5, reach: 30 }], ferns: [[56, 16], [120, 17], [188, 14]], bushes: [[12, 11], [52, 13], [70, 16], [108, 12], [138, 15], [172, 11]] }),
     // Los huevos que alguien dejó.
-    nest: () => earthBank({ width: 176, seed: 53, steps: [[48, 22], [130, 34], [175, 18]], palms: [{ x: 26, h: 40, lean: 6, reach: 28 }], ferns: [[56, 13], [144, 15]], nest: 96 }),
-    cape: () => earthBank({ width: 190, seed: 77, steps: [[50, 30], [120, 54], [189, 30]], palms: [{ x: 132, h: 52, lean: -8, reach: 34 }], ferns: [[22, 15], [74, 14], [170, 13]] }),
-    ferns: () => earthBank({ width: 130, seed: 91, steps: [[129, 16]], palms: [{ x: 96, h: 32, lean: 4, reach: 24 }], ferns: [[18, 16], [44, 20], [70, 15], [118, 12]] }),
-    isletTall: () => islet({ width: 82, height: 12, seed: 4, palms: [{ x: 38, h: 38, lean: 6, reach: 27 }], ferns: [[62, 10], [16, 9]] }),
-    isletPair: () => islet({ width: 100, height: 12, seed: 14, palms: [{ x: 32, h: 34, lean: -5, reach: 24 }, { x: 64, h: 27, lean: 5, reach: 21 }], ferns: [[84, 9]] }),
-    isletLow: () => islet({ width: 60, height: 8, seed: 24, ferns: [[16, 10], [36, 13], [50, 8]] }),
+    nest: () => earthBank({ width: 176, seed: 53, steps: [[48, 22], [130, 34], [175, 18]], palms: [{ x: 26, h: 40, lean: 6, reach: 28 }], ferns: [[52, 14], [146, 16]], bushes: [[12, 10], [44, 12], [66, 9], [136, 13], [160, 10]], nest: 96 }),
+    cape: () => earthBank({ width: 190, seed: 77, steps: [[50, 30], [120, 54], [189, 30]], palms: [{ x: 132, h: 52, lean: -8, reach: 34 }], ferns: [[24, 16], [76, 15], [170, 14]], bushes: [[14, 11], [58, 13], [84, 16], [116, 12], [162, 10]] }),
+    ferns: () => earthBank({ width: 130, seed: 91, steps: [[129, 16]], palms: [{ x: 96, h: 32, lean: 4, reach: 24 }], ferns: [[20, 17], [46, 21], [72, 16], [116, 13]], bushes: [[12, 9], [34, 12], [60, 14], [84, 10], [110, 11]] }),
+    isletTall: () => islet({ width: 82, height: 12, seed: 4, palms: [{ x: 38, h: 38, lean: 6, reach: 27 }], ferns: [[62, 11], [16, 10]], bushes: [[24, 8], [54, 9]] }),
+    isletPair: () => islet({ width: 100, height: 12, seed: 14, palms: [{ x: 32, h: 34, lean: -5, reach: 24 }, { x: 64, h: 27, lean: 5, reach: 21 }], ferns: [[84, 10]], bushes: [[16, 7], [48, 9], [76, 8]] }),
+    isletLow: () => islet({ width: 60, height: 8, seed: 24, ferns: [[36, 13]], bushes: [[14, 7], [28, 9], [46, 8]] }),
     padsA: () => lilies(150, 4),
     padsB: () => lilies(110, 9),
 });
@@ -61,10 +61,10 @@ export const VALLEY_LAND = Object.freeze({
     piece,
     inks: VALLEY_INKS,
     light: VALLEY_LIGHT,
-    reflection: Object.freeze({ inks: 'PGETSR', light: Object.freeze(['leaf', 0.3]), dark: Object.freeze(['leafShade', 0.5]) }),
+    reflection: Object.freeze({ inks: 'LPlGEMTSR', light: Object.freeze(['leaf', 0.3]), dark: Object.freeze(['leafShade', 0.5]) }),
     /** Lo que late con la música es la lava. */
     pulse: 'lava',
-    bright: Object.freeze({ shell: 1, grass: 0.62, earth: 0.4, leaf: 0.5, rock: 0.4, trunk: 0.38, grassShade: 0.3, lava: 0.3, earthShade: 0.2, rockShade: 0.2, leafShade: 0.16 }),
+    bright: Object.freeze({ cloud: 1, cloudShade: 0.7, shell: 1, grassLight: 0.7, leafLight: 0.6, earthMid: 0.3, rockLight: 0.5, grass: 0.62, earth: 0.4, leaf: 0.5, rock: 0.4, trunk: 0.38, grassShade: 0.3, lava: 0.3, earthShade: 0.2, rockShade: 0.2, leafShade: 0.16 }),
     deep: 'leafShade',
 });
 

@@ -10,14 +10,14 @@
 // Puro y sin Pixi: la capa, la portada de los niveles y el guardián leen lo mismo.
 
 import { trackAt } from '../../scenes/stories/index.js';
-import { GLACIER_INKS, floes, frozenRunner, iceArch, iceCliff, iceShelf, iceberg, peakRange, ribcage } from './glacierArt.js';
+import { GLACIER_INKS, floes, frozenRunner, iceArch, iceCoast, iceShelf, iceberg, peakRange, ribcage } from './glacierArt.js';
 import { GLACIER_LIGHT, herdColors } from './glacierLight.js';
 import { lane, pieceBook } from './landKit.js';
 import { MAMMOTH_INKS, MAMMOTH_POSES, mammothRows } from './mammothArt.js';
 
 /** Los planos (landKit.js explica cada campo). */
 const GLACIER_LANES = Object.freeze({
-    peaks: lane({ lift: 118, parallax: 0.016, haze: 0.55, period: 1680, mist: { amount: 0.75, reach: 90 }, items: [['peaks', 0]] }),
+    peaks: lane({ lift: 118, parallax: 0.016, haze: 0.34, period: 1680, mist: { amount: 0.7, reach: 80 }, items: [['peaks', 0]] }),
     shelf: lane({ lift: 112, parallax: 0.03, haze: 0.36, period: 1200, mist: { amount: 0, reach: 1 }, items: [['shelf', 0]] }),
     sea: lane({
         lift: 82, parallax: 0.06, haze: 0.18, period: 4300, mist: { amount: 0.2, reach: 60 }, reflect: true,
@@ -30,22 +30,40 @@ const GLACIER_LANES = Object.freeze({
 });
 
 const glacierPiece = pieceBook('glaciar', {
-    peaks: () => peakRange({ width: 840, seed: 5, peaks: [[60, 58, 0.95], [172, 82, 1.0], [246, 46, 0.8], [330, 70, 0.9], [420, 52, 0.85], [512, 92, 1.05], [600, 54, 0.8], [690, 74, 0.95], [780, 48, 0.8]] }),
+    peaks: () => peakRange({ width: 840, seed: 5, peaks: [[74, 62, 1.7], [196, 96, 1.75], [306, 52, 1.6], [414, 80, 1.8], [520, 48, 1.6], [628, 108, 1.7], [742, 66, 1.8], [806, 44, 1.5]] }),
     shelf: () => iceShelf(600, 3),
-    // El abrigo: tres pinos, el acantilado y una cueva con lumbre.
-    haven: () => iceCliff({ width: 262, seed: 7, steps: [[104, 42], [222, 68], [261, 18]], pines: [[20, 44], [48, 62], [77, 38], [128, 24]], cave: { x: 136, w: 44, h: 36 }, shadeBelow: 32 }),
-    // Un bosque sobre un banco de hielo bajo.
-    forest: () => iceCliff({ width: 220, seed: 31, steps: [[58, 34], [150, 46], [219, 33]], pines: [[18, 34], [40, 52], [66, 42], [92, 64], [120, 48], [146, 36], [176, 28]], icicle: 10 }),
-    // Un cabo pelado.
-    point: () => iceCliff({ width: 150, seed: 53, steps: [[36, 33], [104, 62], [149, 36]], pines: [[24, 30], [128, 40]] }),
+    // El abrigo: tres pinos en la nieve, la meseta con su cueva (y su lumbre) y, delante, una repisa de hielo.
+    haven: () => iceCoast({
+        width: 334, seed: 7, shelves: [
+            { x0: 132, x1: 292, up: 66, field: 15, wall: 'rock', long: 22, tufts: [156, 268], cave: { x: 184, w: 48, h: 36, up: 14 } },
+            { x0: 0, x1: 168, up: 44, field: 27, wall: 'rock', long: 26, pines: [[38, 92, 10], [84, 64, 19], [126, 42, 13]], tufts: [62] },
+            { x0: 150, x1: 333, up: 14, field: 13, long: 11, shade: 2 },
+        ],
+    }),
+    // Un bosque sobre un banco de hielo.
+    forest: () => iceCoast({
+        width: 270, seed: 31, shelves: [
+            { x0: 34, x1: 232, up: 50, field: 24, wall: 'rock', long: 20, pines: [[62, 58, 19], [92, 88, 12], [130, 62, 18], [160, 78, 9], [198, 48, 16]] },
+            { x0: 0, x1: 96, up: 34, field: 17, long: 14, pines: [[24, 46, 9], [66, 34, 6]] },
+            { x0: 184, x1: 269, up: 32, field: 15, long: 14, pines: [[236, 40, 7]] },
+        ],
+    }),
+    // Un cabo alto con un pino solo.
+    point: () => iceCoast({
+        width: 180, seed: 53, shelves: [
+            { x0: 44, x1: 142, up: 64, field: 16, wall: 'rock', long: 26, pines: [[104, 56, 8]] },
+            { x0: 0, x1: 84, up: 35, field: 15, long: 16, tufts: [30] },
+            { x0: 112, x1: 179, up: 33, field: 14, long: 14, pines: [[152, 38, 6]] },
+        ],
+    }),
     // Un banco bajo con los huesos de algo enorme.
-    bones: () => withStamp(iceCliff({ width: 130, seed: 77, steps: [[129, 20]], pines: [[108, 28]], icicle: 7 }), ribcage(), 34, 17),
-    arch: () => iceArch({ width: 150, height: 104, seed: 3 }),
-    bergWide: () => iceberg({ width: 84, height: 34, tilt: 0.45, seed: 12 }),
-    bergTall: () => iceberg({ width: 58, height: 52, tilt: -0.35, seed: 18 }),
-    bergSmall: () => iceberg({ width: 38, height: 13, tilt: -0.3, seed: 15 }),
+    bones: () => withStamp(iceCoast({ width: 150, seed: 77, shelves: [{ x0: 0, x1: 149, up: 16, field: 13, long: 9, pines: [[126, 34, 7]] }] }), ribcage(), 38, 21),
+    arch: () => iceArch({ width: 176, height: 128, seed: 3 }),
+    bergWide: () => iceberg({ width: 92, height: 36, tilt: 0.42, seed: 12 }),
+    bergTall: () => iceberg({ width: 62, height: 56, tilt: -0.35, seed: 18 }),
+    bergSmall: () => iceberg({ width: 40, height: 14, tilt: -0.3, seed: 15 }),
     // Alguien como Daino, que dejó de correr.
-    frozen: () => iceberg({ width: 98, height: 60, tilt: 0.18, seed: 21, frozen: frozenRunner() }),
+    frozen: () => iceberg({ width: 104, height: 62, tilt: 0.18, seed: 21, frozen: frozenRunner() }),
     floesA: () => floes(150, 4),
     floesB: () => floes(110, 9),
 });
@@ -68,11 +86,11 @@ export const ICE_LAND = Object.freeze({
     inks: GLACIER_INKS,
     light: GLACIER_LIGHT,
     /** El reflejo en el agua: qué tintas son claras, y cuánto llevan de qué material. */
-    reflection: Object.freeze({ inks: 'SsI', light: Object.freeze(['ice', 0.42]), dark: Object.freeze(['iceDeep', 0.5]) }),
+    reflection: Object.freeze({ inks: 'SmsLIQ', light: Object.freeze(['ice', 0.42]), dark: Object.freeze(['iceDeep', 0.5]) }),
     /** Lo que late con la música (efecto 'ridgePulse'), en vez del filo de las crestas. */
     pulse: 'snow',
     /** Para el guardián: cuánto pesa cada material al buscar la mancha más clara, y el tono de fondo. */
-    bright: Object.freeze({ snow: 1, snowShade: 0.5, ice: 0.42, iceMid: 0.2, rock: 0.2, iceDeep: 0.08, wood: 0.08, pine: 0.08, ghost: 0.05 }),
+    bright: Object.freeze({ snow: 1, snowMid: 0.72, iceLight: 0.7, snowShade: 0.5, snowDeep: 0.35, ice: 0.5, stone: 0.42, iceMid: 0.3, rock: 0.22, rockMid: 0.18, iceDeep: 0.08, wood: 0.08, pine: 0.08, ghost: 0.05 }),
     deep: 'iceDeep',
 });
 

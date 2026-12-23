@@ -496,7 +496,7 @@ export const OBSTACLE_KIND = Object.freeze({
     // Por abajo pasa 6 del cuerpo, lo justo para que la cabeza del Dino de pie,
     // cuya caja empieza 10 por debajo de lo que se ve, siga chocando con él.
     PTERO: {
-        w: 96, h: 56, altitude: 58, sprites: ['pteroA', 'pteroB'], animPeriodS: 0.18, mode: 'run', surface: 'floor', action: 'duck', role: 'duck', weight: 1,
+        w: 96, h: 56, altitude: 58, sprites: ['pteroA', 'pteroM', 'pteroB', 'pteroM'], animPeriodS: 0.1, mode: 'run', surface: 'floor', action: 'duck', role: 'duck', weight: 1,
         hitPad: { top: 20, right: 20, bottom: 10, left: 6 },
         // Desde el charter 16 llega en el primer minuto también en Relajado: las teclas del
         // principio ya no están en pantalla y saltarlo es lo que sale solo.

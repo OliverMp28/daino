@@ -314,7 +314,7 @@ export const SCENES = deepFreeze({
         },
         ...SKY,
         layers: [
-            { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'icePeaks' } },
+            { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'icePeaks', tones: 'ice' } },
             { type: 'glacier', id: 'icePeaks', label: 'Picos', params: { lane: 'peaks' } },
             { type: 'glacier', id: 'iceShelf', label: 'Orilla helada', params: { lane: 'shelf' } },
             { type: 'herd', id: 'mammoths', label: 'Mamuts' },
@@ -347,8 +347,12 @@ export const SCENES = deepFreeze({
             embers: [[13, 0], [19.5, 0], [19.8, 1], [26, 0.7], [28.5, 0.2], [29.5, 0]],
         },
         ...SKY,
+        // Su noche puede durar unos segundos (ciclo `rockfall`): la luna y las estrellas
+        // casi no se mueven, o parecería que el cielo se acelera.
+        moon: { ...MOON, rise: 15, set: 36, riseX: 0.26, setX: 0.46 },
+        starRotPerHour: 0.006,
         layers: [
-            { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'valleyRange' } },
+            { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'valleyRange', tones: 'valley' } },
             { type: 'rock', id: 'greatRock', label: 'La Gran Roca' },
             { type: 'valley', id: 'valleyRange', label: 'Montes y volcán', parts: [{ id: 'volcanoFire', label: 'Fuego y humo' }], params: { lane: 'range' } },
             { type: 'valley', id: 'valleyJungle', label: 'Selva del fondo', params: { lane: 'jungle' } },

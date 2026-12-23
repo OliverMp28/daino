@@ -14,6 +14,7 @@
 //   colorAt(state, h, out)  Su color a la altura h.
 
 import { PIXEL_SCALE, WORLD_VIEW } from '../config.js';
+import { BAR_TONES } from '../entities/scenery/barTones.js';
 import { AIRSHIP_CAST, CITY_CAST, CITY_LAND } from '../entities/scenery/cityPlan.js';
 import { ICE_HERD, ICE_LAND } from '../entities/scenery/glacierPlan.js';
 import { INK_TONES, LAND_CELL } from '../entities/scenery/landKit.js';
@@ -231,24 +232,26 @@ export const LAYER_BACKDROPS = Object.freeze({
      * de día, menos (en sombra). Aquí se mide el caso peor a cualquier hora: el tono
      * MÁS CLARO de todo el arco, como luz y a plena opacidad. Cualquier paleta de
      * efectos, girada por la tonalidad o a juego con el cielo, cae dentro de ese arco.
+     * Con los colores de la escena (`tones`, barTones.js), los tres de cada hora.
      */
     spectrum: (def, scene) => {
         const host = scene.layers.find((l) => l.id === def.params.host);
         if (host === undefined) throw new Error(`backdrops: la capa "${def.id}" (escena "${scene.id}") se apoya en "${def.params.host}", que no existe`);
         const span = LAYER_BACKDROPS[host.type](host, scene);
         if (span === null) throw new Error(`backdrops: "${def.params.host}" no tiene silueta en la que apoyar el espectro`);
+        const where = { from: Math.max(0, span.from), to: span.to + (def.params.maxRise ?? SPECTRUM_BARS.maxRise), solid: -Infinity };
+        if (def.params.tones) {
+            const own = BAR_TONES[def.params.tones];
+            const now = own.create();
+            return own.materials.map((m) => ({ ...where, colorAt: (state) => own.colors(state, 0, now)[m] }));
+        }
         const arc = ((TONE_RULES.arc[1] - TONE_RULES.arc[0]) % 360 + 360) % 360;
         let light = [0, 0, 0];
         for (let p = 0; p <= arc; p += 2) {
             const c = spectrumLight([p, p], 0, [0, 0, 0]);
             if (relativeLuminance(c) > relativeLuminance(light)) light = c;
         }
-        return {
-            from: Math.max(0, span.from),
-            to: span.to + (def.params.maxRise ?? SPECTRUM_BARS.maxRise),
-            solid: -Infinity,
-            colorAt: () => light,
-        };
+        return { ...where, colorAt: () => light };
     },
     /** Los paisajes de época (T12) y quienes andan por ellos. */
     glacier: landBackdrop(ICE_LAND),
@@ -294,7 +297,7 @@ export function sceneBackdrops(scene) {
             throw new Error(`backdrops: la capa "${def.type}" (escena "${scene.id}") no dice qué pone detrás del juego`);
         }
         const span = describe(def, scene);
-        if (span !== null) out.push({ id: def.id, ...span });
+        if (span !== null) for (const one of Array.isArray(span) ? span : [span]) out.push({ id: def.id, ...one });
     }
     return out;
 }
