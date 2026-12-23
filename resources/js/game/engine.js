@@ -67,6 +67,7 @@ import { advanceSkyClocks, createSkyAmounts, createSkyClocks, resetSkyClocks, sk
 import { createSpectrum } from './fx/spectrum.js';
 import { createParticleLayer } from './entities/ParticleLayer.js';
 import { createScenery } from './entities/Scenery.js';
+import { loadLook, lookOf, lookReady } from './assets/look.js';
 import { layerTypesReady, loadLayerTypes } from './entities/scenery/index.js';
 import { createSpeedLines } from './entities/SpeedLines.js';
 import { SCENERY, DT_CAP_S, WORLD_VIEW, WORLD_VIEW_PORTRAIT_MENU } from './config.js';
@@ -684,7 +685,8 @@ function applyHorizon() {
 }
 
 /**
- * Deja lista una escena: descarga las capas que no van en el bundle. Devuelve el
+ * Deja lista una escena: descarga las capas que no van en el bundle y el vestuario
+ * de sus obstáculos, si tiene (T12). Devuelve el
  * id de la escena que se podrá poner (la de siempre si la pedida no llega: sin
  * red, por ejemplo; una partida no se queda sin empezar por su escenario).
  *
@@ -694,7 +696,7 @@ function applyHorizon() {
 export async function loadScene(id) {
     const target = resolveScene(id);
     try {
-        await loadLayerTypes(target);
+        await Promise.all([loadLayerTypes(target), loadLook(target)]);
         return target.id;
     } catch (err) {
         console.warn(`[engine] no se pudo cargar la escena "${target.id}"; se usa la de siempre:`, err);
@@ -715,7 +717,7 @@ let sceneRequest = 0;
 export function setScene(id) {
     const next = resolveScene(id);
     const req = ++sceneRequest;
-    if (!layerTypesReady(next)) {
+    if (!layerTypesReady(next) || !lookReady(next)) {
         void loadScene(next.id).then((readyId) => {
             if (req === sceneRequest) applyScene(resolveScene(readyId));
         });
@@ -909,6 +911,8 @@ function getApi() {
         // Escenario vigente y su hora (lo lee la GameSession para su plan y el
         // panel dev para enseñarlo).
         getScene: () => scene,
+        // El dibujo de lo que se juega en ella (T12, assets/look.js).
+        getLook: () => lookOf(scene),
         getSceneElements: () => sceneElements(scene),
         getSky: () => ({ hour: appliedHour, phase: skyState.phase, elev: skyState.elev, flash: skyState.sun.flash, sceneId: scene.id, fx: fxEnabled }),
         getCanvas: () => app?.canvas ?? null,

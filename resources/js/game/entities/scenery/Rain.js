@@ -1,8 +1,9 @@
 // Capa `rain` del escenario (T02.3): la lluvia.
 //
 // Gotas de pixel art en dos profundidades (las lejanas, cortas y tenues; las
-// cercanas, largas y más claras) que caen un poco sesgadas por el viento,
-// delante del paisaje y detrás del juego. Cuántas, lo dice el arco del ambiente
+// cercanas, largas y más claras) que caen sesgadas por el viento, delante del
+// paisaje y detrás del juego. El viento va a rachas, más fuerte cuanto más llueve
+// (T12.3): la lluvia entera se tumba y se endereza. Cuántas, lo dice el arco del ambiente
 // (`state.arc.rain`: sube hacia el clímax y escampa con el alba) por el
 // presupuesto de render (`setDetail`: en el tier bajo, menos gotas). Su color es
 // el del cielo aclarado (`state.arc.rainColor`), así que se tiñen con la hora.
@@ -28,6 +29,11 @@ const SPLASH_A = Object.freeze(['.Q.Q.', 'Q...Q']);
 const SPLASH_B = Object.freeze(['.....', 'Q...Q']);
 const SPLASH_FRAME_S = 0.06;
 const SPLASH_POOL = 20;
+/**
+ * El viento: cuánto más se tumba la lluvia, con ella a tope, en calma (`lull`) y en lo
+ * más fuerte de una racha (`gust`), y cada cuánto cambia.
+ */
+const WIND = Object.freeze({ lull: 0.4, gust: 2.2, everyS: 3.4 });
 
 /**
  * @param {{ id: string, params: { count: number, fallPxS: number, slant: number, nearShare: number } }} def
@@ -43,7 +49,7 @@ export function createRainLayer(def, view) {
 
     const drops = new ParticleContainer({
         boundsArea: new Rectangle(0, 0, W, H),
-        dynamicProperties: { position: true, scale: false, rotation: false, color: true },
+        dynamicProperties: { position: true, scale: false, rotation: true, color: true },
     });
     const splashBox = new Container({ label: `${def.id}:splashes` });
     container.addChild(drops, splashBox);
@@ -85,13 +91,29 @@ export function createRainLayer(def, view) {
     let strength = 1;
     let splashIndex = 0;
     let spawnSeq = 0;
+    let t = 0;
+    /** Veces el sesgo de la escena, ahora mismo; y el ángulo con el que se dibujan. */
+    let wind = 1;
+    let lean = Math.atan(slant);
+
+    /** El viento de este instante: rachas suaves, sin periodo que se note. */
+    function blow(dt) {
+        t += dt;
+        const i = Math.floor(t / WIND.everyS);
+        const f = t / WIND.everyS - i;
+        const u = f * f * (3 - 2 * f);
+        const gust = hash01(i, 77) * (1 - u) + hash01(i + 1, 77) * u;
+        wind = 1 + intensity * (WIND.lull + (WIND.gust - WIND.lull) * gust);
+        lean = Math.atan(slant * wind);
+    }
 
     /** Sitio de una gota nueva: arriba (al caer) o en cualquier punto (al empezar o quieta). */
     function place(d, anywhere) {
         const k = spawnSeq++;
         // El viento las lleva a la izquierda: nacen también un poco a la derecha.
-        d.p.x = hash01(k, 73) * (W + groundY * slant);
+        d.p.x = hash01(k, 73) * (W + groundY * slant * wind);
         d.p.y = anywhere ? hash01(k, 74) * groundY : -hash01(k, 74) * H * 0.3 - 30;
+        d.p.rotation = lean;
     }
 
     function applyColor(d) {
@@ -130,10 +152,12 @@ export function createRainLayer(def, view) {
     return {
         container,
         tick(dt) {
+            blow(dt);
             for (let i = 0; i < active; i++) {
                 const d = pool[i];
                 d.p.y += d.vy * dt;
-                d.p.x += d.vx * dt;
+                d.p.x += d.vx * wind * dt;
+                d.p.rotation = lean;
                 if (d.p.y > groundY - 6) {
                     if (d.near && hash01(spawnSeq, 75) < 0.35) splash(d.p.x);
                     place(d, false);

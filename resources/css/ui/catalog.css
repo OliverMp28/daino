@@ -137,6 +137,53 @@ dialog.daino-catalog[open] {
     gap: 1rem;
 }
 
+/* El viaje por eras (T12): cada una es un capítulo, con su nombre, cuánto llevas
+   superado y una frase a la izquierda, y sus niveles a la derecha. En estrecho, encima.
+   No son puertas: todo está abierto. */
+.daino-catalog__intro {
+    margin: 0 0 1.4rem;
+    max-width: 70ch;
+    color: var(--d-belly);
+    line-height: 1.5;
+}
+
+.daino-era {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 1.5rem;
+    padding-top: 1.2rem;
+    border-top: var(--d-line) solid var(--d-speck);
+}
+
+.daino-era + .daino-era { margin-top: 1.6rem; }
+
+.daino-era__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.6rem 0.9rem;
+}
+
+.daino-era__name {
+    --cell: var(--u2);
+    margin: 0;
+    color: var(--d-bone);
+}
+
+.daino-era__count {
+    --cell: var(--u1);
+    color: var(--d-mute);
+}
+
+.daino-era__count[data-done="true"] { color: var(--d-spike); }
+
+.daino-era__line {
+    margin: 0;
+    color: var(--d-belly);
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
 .daino-catalog__more {
     display: flex;
     margin: 1.5rem auto 0;
@@ -720,6 +767,10 @@ dialog.daino-catalog[open] {
 @media (max-height: 560px) {
     .daino-catalog__title { --cell: var(--u2); }
     .daino-catalog__grid { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.7rem; }
+    .daino-catalog__intro { margin-bottom: 0.8rem; max-width: none; font-size: 0.85rem; }
+    .daino-era { grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; padding-top: 0.8rem; }
+    .daino-era + .daino-era { margin-top: 1rem; }
+    .daino-era__line { font-size: 0.8rem; }
     .daino-card__cover { height: calc(44 * var(--cell)); }
     .daino-card__body { padding: 0.55rem 0.7rem 0.6rem; }
     .daino-card__title { font-size: 0.95rem; }
@@ -744,6 +795,10 @@ dialog.daino-catalog[open] {
     }
 
     .daino-catalog__grid { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.7rem; }
+    .daino-era { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+    .daino-era__head { grid-template-columns: auto 1fr; align-items: baseline; gap: 0.35rem 0.9rem; }
+    .daino-era__line { grid-column: 1 / -1; }
+    .daino-era__count { grid-area: 1 / 2; }
     .daino-detail__hero { grid-template-columns: minmax(0, 1fr); }
     .daino-detail__cover { --cell: var(--u3); height: calc(56 * var(--cell)); }
     .daino-choice__scenes { grid-template-columns: 1fr; }

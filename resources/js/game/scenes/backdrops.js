@@ -14,17 +14,119 @@
 //   colorAt(state, h, out)  Su color a la altura h.
 
 import { PIXEL_SCALE, WORLD_VIEW } from '../config.js';
+import { AIRSHIP_CAST, CITY_CAST, CITY_LAND } from '../entities/scenery/cityPlan.js';
+import { ICE_HERD, ICE_LAND } from '../entities/scenery/glacierPlan.js';
+import { INK_TONES, LAND_CELL } from '../entities/scenery/landKit.js';
+import { landMist } from '../entities/scenery/landLight.js';
 import { lighthouseVisibleRows } from '../entities/scenery/lighthouseArt.js';
+import { COAST_SEA_LIFE, FLEET_CAST, ONE_DAY_SEA_LIFE, PIRATE_LAND } from '../entities/scenery/piratePlan.js';
 import { ridgeHeights, ridgePoints } from '../entities/scenery/ridgeShape.js';
 import { skylineBuildings, skylineCells, skylineGapless } from '../entities/scenery/skylineShape.js';
 import { STORY_SOLID_MATERIALS, createStoryColors, shipVisibleHeight, storyColors } from '../entities/scenery/storyArt.js';
 import { ISLAND_LIFT, islandMaterialSpans, islandVisibleHeight } from '../entities/scenery/storyIsland.js';
+import { TITAN_CAST } from '../entities/scenery/titanPlan.js';
+import { VALLEY_CAST, VALLEY_LAND } from '../entities/scenery/valleyPlan.js';
 import { SPECTRUM_BARS } from '../fx/spectrum.js';
 import { TONE_RULES, spectrumLight } from '../fx/tones.js';
 import { relativeLuminance } from './color.js';
 import { seaColorAt } from './skyModel.js';
 
 const storyTmp = createStoryColors();
+
+// ---------- Los paisajes de época (T12) ----------
+
+/**
+ * Una MANCHA del fondo: 12 filas por 21 columnas del arte (24 × 42 de mundo), un cuarto
+ * del alto del Dino por medio ancho. Lo que se juega se confunde con una mancha de su
+ * color, no con un detalle más fino que se cruza en décimas (la nieve del borde, los
+ * carámbanos, el filo del agua): por eso se mide su color medio.
+ */
+const PATCH = Object.freeze({ rows: 12, cols: 21, step: 7, solid: 0.5 });
+const patchCache = new Map();
+
+/**
+ * Por franja de alturas de un plano, las tintas de su mancha más clara: [tinta, parte][].
+ * Cuál lo es lo dicen los pesos del paisaje (`bright`): su orden no cambia con la hora.
+ */
+function lanePatches(land, lane) {
+    let bands = patchCache.get(lane);
+    if (bands !== undefined) return bands;
+    bands = [];
+    const best = [];
+    for (const [name] of lane.items) {
+        const { rows, width } = land.piece(name);
+        for (let b = 0; b * PATCH.rows < rows.length; b++) {
+            for (let x0 = 0; x0 < Math.max(1, width - PATCH.cols); x0 += PATCH.step) {
+                const count = {};
+                let n = 0;
+                for (let k = 0; k < PATCH.rows; k++) {
+                    const row = rows[rows.length - 1 - b * PATCH.rows - k];
+                    for (let x = x0; x < x0 + PATCH.cols; x++) {
+                        const ch = row?.[x] ?? '.';
+                        if (ch === '.') continue;
+                        n++;
+                        count[ch] = (count[ch] ?? 0) + 1;
+                    }
+                }
+                if (n < PATCH.rows * PATCH.cols * PATCH.solid) continue;
+                const inks = Object.entries(count).map(([ch, c]) => [ch, c / n]);
+                const light = inks.reduce((sum, [ch, k]) => sum + land.bright[land.inks[ch][0]] * INK_TONES[land.inks[ch][1]] * k, 0);
+                if (light <= (best[b] ?? -1)) continue;
+                best[b] = light;
+                bands[b] = inks;
+            }
+        }
+    }
+    patchCache.set(lane, bands);
+    return bands;
+}
+
+/**
+ * Un plano de un paisaje de época: a cada altura, el color medio de su mancha más clara
+ * (`PATCH`), con su aire y su bruma. Los de una sola pieza corrida (los picos, la orilla)
+ * no dejan huecos hasta su punto más bajo.
+ */
+const landBackdrop = (land) => (def) => {
+    const lane = land.lanes[def.params.lane];
+    const bands = lanePatches(land, lane);
+    const tops = lane.items.length === 1 ? land.piece(lane.items[0][0]).top : null;
+    const colors = land.light.create();
+    const mist = { color: [0, 0, 0], amount: 0 };
+    let hour = null;
+    return {
+        from: lane.lift,
+        to: lane.lift + Math.max(...lane.items.map(([name]) => land.piece(name).height)) * LAND_CELL,
+        solid: tops ? lane.lift + Math.min(...tops) * LAND_CELL : -Infinity,
+        colorAt: (state, h, out) => {
+            if (state.hour !== hour) {
+                hour = state.hour;
+                land.light.colors(state, lane.haze, colors);
+                const now = landMist(state, lane.mist);
+                mist.color = [...now.color];
+                mist.amount = now.amount;
+            }
+            const up = h - lane.lift;
+            const m = mist.amount * Math.max(0, Math.min(1, 1 - up / lane.mist.reach));
+            const inks = bands[Math.max(0, Math.floor(up / LAND_CELL / PATCH.rows))];
+            // Sin mancha a esa altura (agujas, copas sueltas): el tono hondo del paisaje.
+            for (let i = 0; i < 3; i++) {
+                let v = 0;
+                if (inks === undefined) v = colors[land.deep][i];
+                else for (const [ch, k] of inks) v += colors[land.inks[ch][0]][i] * INK_TONES[land.inks[ch][1]] * k;
+                out[i] = v + (mist.color[i] - v) * m;
+            }
+            return out;
+        },
+    };
+};
+
+/** Quienes andan por el fondo: siluetas en el horizonte; lo más claro que es masa. */
+const castBackdrop = (cast) => () => ({
+    from: cast.lift,
+    to: cast.lift + cast.reach,
+    solid: -Infinity,
+    colorAt: (state) => cast.colors(state)[typeof cast.body === 'function' ? cast.body(state) : cast.body],
+});
 
 /** Base de una capa: la línea del suelo o la del horizonte del cielo. */
 function anchorBase(def, scene) {
@@ -148,6 +250,22 @@ export const LAYER_BACKDROPS = Object.freeze({
             colorAt: () => light,
         };
     },
+    /** Los paisajes de época (T12) y quienes andan por ellos. */
+    glacier: landBackdrop(ICE_LAND),
+    herd: castBackdrop(ICE_HERD),
+    valley: landBackdrop(VALLEY_LAND),
+    dinosaurs: castBackdrop(VALLEY_CAST),
+    cove: landBackdrop(PIRATE_LAND),
+    fleet: castBackdrop(FLEET_CAST),
+    seaLife: (def) => castBackdrop(def.params.cast === 'oneDay' ? ONE_DAY_SEA_LIFE : COAST_SEA_LIFE)(),
+    city: landBackdrop(CITY_LAND),
+    cityFolk: castBackdrop(CITY_CAST),
+    airship: castBackdrop(AIRSHIP_CAST),
+    /** Chispas que caen por encima de los tejados, como las estrellas. */
+    fireworks: () => null,
+    titan: castBackdrop(TITAN_CAST),
+    /** La Gran Roca y su resplandor: luces locales, como el sol (un obstáculo las cruza en décimas). */
+    rock: () => null,
     /** Siempre por encima de lo que se juega (`clearancePx`, con su propio test). */
     clouds: () => null,
     /** Bajo la línea del suelo. */

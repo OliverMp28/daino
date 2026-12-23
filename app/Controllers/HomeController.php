@@ -6,8 +6,10 @@ namespace App\Controllers;
 use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Session;
 use App\Core\View;
 use App\Models\Level;
+use App\Models\User;
 use App\Services\PublishService;
 
 /**
@@ -106,6 +108,7 @@ final class HomeController
             'voutOrigin'   => $voutOrigin,
             'uploadMaxMb'  => Env::int('UPLOAD_MAX_SIZE_MB', 10),
             'serverAnalysis' => PublishService::analyzerEnabled(),
+            'sessionHint'  => self::sessionHint(),
         ]);
 
         // Quién puede embeber Daino (Ola 2, defecto D21): ella misma y el portal
@@ -115,6 +118,35 @@ final class HomeController
         // dos.
         return Response::html($html)
             ->header('Content-Security-Policy', 'frame-ancestors ' . self::frameAncestors($voutOrigin));
+    }
+
+    /**
+     * Quién mira, para pintar su ficha con la página y no uno o dos segundos después
+     * (T10): lo sabe la sesión, sin llamar a Vout.
+     *
+     *   'none'            no hay sesión: el cliente ni pregunta.
+     *   {username, …}     hay sesión: se enseña ya; el token se pide después.
+     *   ''                no se sabe (sin base de datos, ficha perdida): se pregunta.
+     *
+     * Solo nombre y avatar: el token nunca va en el HTML. La página ya sale con
+     * `Cache-Control: no-store` (la sesión de PHP), así que nadie guarda la de otro.
+     */
+    private static function sessionHint(): string
+    {
+        $voutId = Session::get('vout_id');
+        if (!is_string($voutId) || $voutId === '') {
+            return 'none';
+        }
+        try {
+            $user = User::findByVoutId($voutId);
+        } catch (\Throwable $e) {
+            error_log('[daino] sin pista de sesión en la página: ' . $e->getMessage());
+            return '';
+        }
+        return $user === null ? '' : (string) json_encode(
+            ['username' => $user->username, 'avatar_url' => $user->avatarUrl],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
     }
 
     /**

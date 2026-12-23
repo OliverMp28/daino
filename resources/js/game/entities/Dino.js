@@ -15,7 +15,8 @@
 
 import { Container, Sprite } from 'pixi.js';
 import { DINO_X, DINO_SIZE, RUN_ANIM, DOUBLE_JUMP_FX } from '../config.js';
-import { getTexture, normalizeSkinId, PIXEL_SCALE } from '../assets/pixelart.js';
+import { BASE_LOOK } from '../assets/look.js';
+import { normalizeSkinId, PIXEL_SCALE } from '../assets/pixelart.js';
 import { applyInput, bodyHitbox, bodyState } from '../systems/physics.js';
 
 /** Velocidad (1/s) con la que el sprite gira hacia la gravedad nueva: ~0.1 s de volteo. */
@@ -35,7 +36,7 @@ const NOZZLE = Object.freeze({ x: -6, y: -9 });
 
 export class Dino extends Container {
     /**
-     * @param {{ skinId?: string, reducedMotion?: boolean }} [opts]  Skin del registro
+     * @param {{ skinId?: string, reducedMotion?: boolean, look?: import('../assets/look.js').Look }} [opts]  Skin del registro
      *        DINO_SKINS (assets/pixelart.js). La elige el user en AJUSTES; AppController
      *        la pasa vía GameSession. Default 'classic'. Con `reducedMotion` no
      *        hay voltereta en el doble salto.
@@ -46,6 +47,8 @@ export class Dino extends Container {
         /** Variante de paleta con la que se resuelven TODOS los frames. */
         this.skinId = normalizeSkinId(opts.skinId ?? 'classic');
         this._reducedMotion = opts.reducedMotion === true;
+        /** El aspecto de la escena (T12): perfilado donde el fondo es claro. */
+        this._look = opts.look ?? BASE_LOOK;
 
         // --- Estado físico (lo leen y escriben physics.js y sus modos) ---
         Object.assign(this, bodyState(DINO_SIZE.h));
@@ -90,7 +93,7 @@ export class Dino extends Container {
 
     /** Una capa del dibujo: mismo ancla (los pies) y misma rejilla que el cuerpo. */
     _layer(name, skinId) {
-        const s = new Sprite(getTexture(name, skinId));
+        const s = new Sprite(this._look.texture(name, skinId));
         s.anchor.set(0.5, 1);
         this._rig.addChild(s);
         return s;
@@ -149,7 +152,7 @@ export class Dino extends Container {
     setDead() {
         this.dead = true;
         const pose = !this.grounded ? 'dinoJumpDead' : this.ducking ? 'dinoDuckDead' : 'dinoDead';
-        this._sprite.texture = getTexture(pose, this.skinId);
+        this._sprite.texture = this._look.texture(pose, this.skinId);
         this._endSpin();
     }
 
@@ -201,12 +204,12 @@ export class Dino extends Container {
                     this._runFrame = 1 - this._runFrame;
                 }
                 if (this.ducking) {
-                    this._sprite.texture = getTexture(this._runFrame === 0 ? 'dinoDuckA' : 'dinoDuckB', this.skinId);
+                    this._sprite.texture = this._look.texture(this._runFrame === 0 ? 'dinoDuckA' : 'dinoDuckB', this.skinId);
                 } else {
-                    this._sprite.texture = getTexture(this._runFrame === 0 ? 'dinoRunA' : 'dinoRunB', this.skinId);
+                    this._sprite.texture = this._look.texture(this._runFrame === 0 ? 'dinoRunA' : 'dinoRunB', this.skinId);
                 }
             } else {
-                this._sprite.texture = getTexture('dinoJump', this.skinId);
+                this._sprite.texture = this._look.texture('dinoJump', this.skinId);
             }
         }
 
@@ -263,9 +266,9 @@ export class Dino extends Container {
                 this._flameT = 0;
                 this._flameFrame = 1 - this._flameFrame;
             }
-            this._flame.texture = getTexture(this._flameFrame === 0 ? 'jetFlameA' : 'jetFlameB');
+            this._flame.texture = this._look.texture(this._flameFrame === 0 ? 'jetFlameA' : 'jetFlameB');
         } else {
-            this._flame.texture = getTexture('jetFlameIdle');
+            this._flame.texture = this._look.texture('jetFlameIdle');
         }
     }
 

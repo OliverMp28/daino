@@ -48,7 +48,7 @@ import { requestCatalogPlay, requestPrefetch } from './playRequests.js';
 import { canOpenFilePicker, pickFileViaInput, uploadMaxMb, validateMp3 } from './upload.js';
 import { myBests } from './myBests.js';
 import { ownSongs } from '../storage/ownSongs.js';
-import { cardView, emptyView, sceneChoiceView, tabsFor, PLAY_MODE, formatPoints } from './catalogModel.js';
+import { cardView, catalogSections, emptyView, sceneChoiceView, tabsFor, PLAY_MODE, formatPoints } from './catalogModel.js';
 import { button, closeButton, confirmButton, el, labelOf, px, pxWords, setLabel, setTag, stars, tag } from './kit.js';
 import { paintCover } from './pixel/coverImage.js';
 import { pixelText, setPixelText } from './pixel/text.js';
@@ -496,11 +496,19 @@ function paintGrid(main, tab, page) {
         return;
     }
 
-    const grid = el('ul', 'daino-catalog__grid');
-    for (const level of page.items) {
-        grid.appendChild(renderCard(level));
+    const gridOf = (levels) => {
+        const grid = el('ul', 'daino-catalog__grid');
+        for (const level of levels) grid.appendChild(renderCard(level));
+        return grid;
+    };
+    if (tab === 'public') {
+        // El viaje (T12): los oficiales por era y, después, los de los jugadores.
+        const { intro, sections } = catalogSections(page.items, (level) => viewOf(level).best?.completed === true);
+        if (intro !== null) main.appendChild(el('p', 'daino-catalog__intro', intro));
+        for (const s of sections) main.appendChild(renderSection(s, gridOf(s.items)));
+    } else {
+        main.appendChild(gridOf(page.items));
     }
-    main.appendChild(grid);
 
     if (page.items.length < page.total) {
         const more = button(`Cargar más (${page.total - page.items.length})`, 'daino-btn daino-catalog__more');
@@ -523,7 +531,7 @@ function paintGrid(main, tab, page) {
 
     // Se ve cuál acabas de jugar aunque el foco no pinte anillo (ratón/táctil).
     if (ui.recentLevelId !== null) {
-        grid.querySelector(`.daino-card__open[data-level-id="${CSS.escape(String(ui.recentLevelId))}"]`)
+        main.querySelector(`.daino-card__open[data-level-id="${CSS.escape(String(ui.recentLevelId))}"]`)
             ?.closest('.daino-card')?.setAttribute('data-recent', 'true');
     }
     // Foco: la tarjeta pedida al abrir o, si esto es un repintado (la red
@@ -531,13 +539,32 @@ function paintGrid(main, tab, page) {
     // el foco en <body> y el teclado perdía su sitio.
     const focusId = ui.focusLevelId ?? focusedId;
     if (focusId !== null) {
-        const card = grid.querySelector(`.daino-card__open[data-level-id="${CSS.escape(String(focusId))}"]`);
+        const card = main.querySelector(`.daino-card__open[data-level-id="${CSS.escape(String(focusId))}"]`);
         if (card instanceof HTMLElement) {
             if (ui.focusLevelId !== null) card.scrollIntoView({ block: 'nearest' });
             ui.focusLevelId = null;
             card.focus({ preventScroll: true });
         }
     }
+}
+
+/** Una era del viaje: su nombre, su frase, cuántos de sus niveles has superado y las tarjetas. */
+function renderSection(section, grid) {
+    const box = el('section', 'daino-era');
+    const id = `${DIALOG_ID}-era-${section.id}`;
+    box.dataset.era = section.id;
+    box.setAttribute('aria-labelledby', id);
+    const head = el('header', 'daino-era__head');
+    const name = pixelText(section.label, { tag: 'h3', className: 'daino-era__name' });
+    name.id = id;
+    head.append(name, el('p', 'daino-era__line', section.line));
+    if (section.done !== null) {
+        const count = px(`${section.done} de ${section.total} superados`, 'daino-era__count');
+        if (section.done === section.total) count.dataset.done = 'true';
+        head.appendChild(count);
+    }
+    box.append(head, grid);
+    return box;
 }
 
 /**

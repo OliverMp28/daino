@@ -199,14 +199,19 @@ const cactusSmallLow = [
  * alternando la altura de los brazos. Se genera: trece hileras escritas a mano
  * serían ilegibles en un diff.
  *
+ * Con otros dos dibujos de 12×24 hace la misma hilera vestida de otra época
+ * (assets/wardrobes/, T12).
+ *
  * @param {number} width  Celdas de largo (≥ 22).
+ * @param {ReadonlyArray<string>} [tall]
+ * @param {ReadonlyArray<string>} [low]
  */
-function cactusRow(width) {
+export function standingRow(width, tall = cactusSmall, low = cactusSmallLow) {
     const n = Math.max(2, Math.ceil((width - 12) / 10) + 1);
     const rows = Array.from({ length: 24 }, () => Array(width).fill('.'));
     for (let k = 0; k < n; k++) {
         const x0 = Math.round((k * (width - 12)) / (n - 1));
-        const sprite = k % 2 === 0 ? cactusSmall : cactusSmallLow;
+        const sprite = k % 2 === 0 ? tall : low;
         for (let y = 0; y < 24; y++) {
             for (let x = 0; x < 12; x++) {
                 if (sprite[y][x] !== '.') rows[y][x0 + x] = sprite[y][x];
@@ -217,7 +222,7 @@ function cactusRow(width) {
 }
 
 const cactusRows = {};
-for (const cells of CACTUS_ROW_CELLS) cactusRows[`cactusRow${cells}`] = cactusRow(cells);
+for (const cells of CACTUS_ROW_CELLS) cactusRows[`cactusRow${cells}`] = standingRow(cells);
 
 // --------------------------- Paso de medusa (charter 15) ---------------------------
 
@@ -261,18 +266,23 @@ const jellyB = jelly(1);
 
 /**
  * El paso entero en una rejilla del tamaño de su caja (config.js, `gates`): la
- * medusa arriba a la izquierda, el hueco y el saguaro abajo a la derecha.
+ * medusa arriba a la izquierda, el hueco y el saguaro abajo a la derecha. (O lo que
+ * flote y lo que esté de pie en otra época: assets/wardrobes/.)
+ *
+ * @param {number} gapCells
+ * @param {ReadonlyArray<string>} floater   14×34, como la medusa.
+ * @param {ReadonlyArray<string>} [stand]   12×24, como el saguaro.
  */
-function gateRows(gapCells, jellyRows) {
+export function gateRows(gapCells, floater, stand = cactusSmall) {
     const f = GATE.floater;
     const x0 = GATE.leftPadCells;
     const cactusX = x0 + f.wCells + gapCells;
     const rows = Array.from({ length: f.altitudeCells + f.hCells }, () => Array(cactusX + 12).fill('.'));
-    jellyRows.forEach((row, y) => {
+    floater.forEach((row, y) => {
         for (let x = 0; x < row.length; x++) if (row[x] !== '.') rows[y][x0 + x] = row[x];
     });
-    cactusSmall.forEach((row, y) => {
-        for (let x = 0; x < row.length; x++) if (row[x] !== '.') rows[rows.length - cactusSmall.length + y][cactusX + x] = row[x];
+    stand.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) if (row[x] !== '.') rows[rows.length - stand.length + y][cactusX + x] = row[x];
     });
     return rows.map((r) => r.join(''));
 }
@@ -392,6 +402,22 @@ const groundSnow = [
     'jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj',
     'jJjjjjjjjjjjjjjjjjjjjjjJjjjjjjjj',
     'jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj',
+];
+
+// Hierba de la Prehistoria (T12.5): matas sobre la línea y tierra con raíces debajo.
+const groundGrass = [
+    '.1..1.........1...1.1.......1...',
+    '11111111111111111111111111111111',
+    '21221122212211222122112212221122',
+    '32333233322333323332333233323332',
+    '33333333333333333333333333333333',
+    '33343333333333333433333333333333',
+    '33333333333443333333333333334333',
+    '33333333333333333333333333333333',
+    '34333333333333333333344333333333',
+    '33333333333333333333333333333333',
+    '33333334333333333333333333333433',
+    '33333333333333333333333333333333',
 ];
 
 // Calle de la ciudad (T02.4): el bordillo en la línea, asfalto con marcas.
@@ -614,7 +640,7 @@ export const SPRITES = Object.freeze(withLazy({
     jetpack, jetFlameA, jetFlameB, jetFlameIdle,
     cactusSmall, cactusWide, ...cactusRows,
     pteroA, pteroB, jellyA, jellyB,
-    ground, groundSand, groundSnow, groundCity, dot,
+    ground, groundSand, groundSnow, groundGrass, groundCity, dot,
     cloud, cloudB, cloudRimTop, cloudRimBottom, cloudBRimTop, cloudBRimBottom,
     crystal, crystalSharp, ceiling, ceilingFly, portalA, portalB, chevronUp, chevronDown,
     orbA, orbB, orbLit,

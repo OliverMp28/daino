@@ -13,7 +13,7 @@ import {
 } from '../../resources/js/game/scenes/registry.js';
 import { LAYER_BACKDROPS, sceneBackdrops } from '../../resources/js/game/scenes/backdrops.js';
 import { createSkyState, seaColorAt, skyStateAt } from '../../resources/js/game/scenes/skyModel.js';
-import { relativeLuminance, rgbToOklab } from '../../resources/js/game/scenes/color.js';
+import { hexToRgb, relativeLuminance, rgbToOklab } from '../../resources/js/game/scenes/color.js';
 import { checkReadability } from '../../resources/js/game/scenes/readability.js';
 import { ridgeHeights } from '../../resources/js/game/entities/scenery/ridgeShape.js';
 import {
@@ -184,31 +184,35 @@ test('el guardián mide el mar: un mar claro detrás de los cactus no pasa', () 
     const s = createSkyState();
     skyStateAt(15, coast, s);
     assert.deepEqual(checkReadability(s, coast), []);
+    // Con vestuario manda la distancia de color: un mar del color de los barriles los esconde.
+    s.sea.far.set(hexToRgb('#d09a5c'));
+    s.sea.near.set(hexToRgb('#d09a5c'));
+    const same = checkReadability(s, coast);
+    assert.ok(same.some((f) => f.backdrop === 'sea' && f.subject.startsWith('CACTUS')), JSON.stringify(same[0]));
+    // Sin él, el contraste: un mar verde claro se come los cactus de siempre.
     s.sea.far.set([0.3, 0.9, 0.55]);
     s.sea.near.set([0.3, 0.9, 0.55]);
-    const fails = checkReadability(s, coast);
+    const fails = checkReadability(s, { ...coast, wardrobe: undefined });
     assert.ok(fails.some((f) => f.backdrop === 'sea' && f.subject.startsWith('CACTUS')), JSON.stringify(fails[0]));
 });
 
 test('el guardián mide la forma real de las crestas: sus valles dejan ver el horizonte, y la neblina es la que cabe', () => {
     // La cordillera NO tapa el cielo hasta 40 unidades (lo que se creía en el
-    // T01): sus valles bajan casi al suelo. Y en la Costa el horizonte está a la
-    // vista. Con la neblina de antes (el doble en las horas cálidas), el cristal
-    // afilado y el orbe se perdían contra él (doc 11, T02.2).
+    // T01): sus valles bajan casi al suelo. Con la neblina de antes (el doble en las
+    // horas cálidas), el cristal afilado y el orbe se perdían contra él (doc 11, T02.2).
+    // (En las escenas con vestuario, todo va perfilado y aguanta más: T12.)
     const far = sceneBackdrops(SCENES.mountains).find((b) => b.id === 'mountainsFar');
     assert.ok(far.solid < 5, `los valles lejanos bajan a ${far.solid}`);
     assert.ok(far.to < 90, `y las crestas no pasan de ${far.to}`);
 
     const s = createSkyState();
-    for (const sc of [SCENES.mountains, coast]) {
-        let fails = 0;
-        for (let h = 17; h <= 31; h += 0.1) {
-            skyStateAt(h, sc, s);
-            s.sky.haze[3] *= 2;
-            fails += checkReadability(s, sc).length;
-        }
-        assert.ok(fails > 0, `${sc.id}: con el doble de neblina el guardián ya no pasa`);
+    let fails = 0;
+    for (let h = 17; h <= 31; h += 0.1) {
+        skyStateAt(h, SCENES.mountains, s);
+        s.sky.haze[3] *= 2;
+        fails += checkReadability(s, SCENES.mountains).length;
     }
+    assert.ok(fails > 0, 'con el doble de neblina el guardián ya no pasa');
 });
 
 test('la ciudad: los edificios lejanos tapan el cielo sin huecos a cualquier ancho; los cercanos dejan hueco', () => {

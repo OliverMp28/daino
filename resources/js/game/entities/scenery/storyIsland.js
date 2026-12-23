@@ -20,9 +20,10 @@
 // lo mide.
 
 import { CHILD_ROWS, STORY_CELL, STORY_SOLID_MATERIALS, WOMAN_LAMP, WOMAN_ROWS } from './storyArt.js';
+import { hash, hash2, noise2, sm, smooth } from './artKit.js';
 import {
     ISLAND_INKS, PALM_KINDS,
-    boatRows, bushRows, cottageRows, fenceRows, hash, hash2, lighthouseRows, noise2, palmRows, saplingRows, skiffRows, sm, smooth, swingRows, treeRows,
+    boatRows, bushRows, cottageRows, fenceRows, lighthouseRows, palmRows, saplingRows, skiffRows, swingRows, treeRows,
 } from './storyIslandParts.js';
 
 /** Altura (unidades de mundo) de la línea del agua de la isla sobre el suelo. */

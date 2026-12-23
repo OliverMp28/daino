@@ -422,10 +422,287 @@ const G_MORNING = {
     vignette: 0.14,
 };
 
+// ---------------------------------------------------------------------------
+// La paleta "glacial" de la Era glacial (T12.2): aire frío y limpio.
+//
+// Un día celeste (aquí el juego va perfilado, ver `outline` en scenes/registry.js: la
+// franja jugable admite más luz que en las demás), un ocaso rosa y lila sin
+// rendijas que enciende la nieve, una noche azul de luna y un alba de escarcha.
+
+const I_NOON = {
+    ...NOON,
+    top: '#468fdc', mid: '#2f60cc', horizon: '#3f7bcc', haze: '#e6f7ff', hazeAmt: 0.1,
+    sunGlow: '#f4fbff', sunGlowAmt: 0.14,
+    cloudBody: '#f4f9ff', cloudRimTop: '#ffffff', cloudRimBottom: '#a9c4ea', cloudCover: 0.7,
+    far: '#3a68b0', near: '#234a86', rim: '#e6f4ff',
+};
+const I_AFTERNOON = {
+    ...I_NOON,
+    elev: 30,
+    top: '#428ad6', mid: '#2c5cc4', horizon: '#3f76c6', hazeAmt: 0.1,
+    sunSize: 0.052, sunGlowAmt: 0.16,
+};
+const I_LATE_AFTERNOON = {
+    ...I_AFTERNOON,
+    elev: 16,
+    top: '#4a88d6', mid: '#345fb4', horizon: '#5272b4', haze: '#ffe2cc', hazeAmt: 0.1,
+    sunCore: '#fff6e0', sunEdge: '#ffdf9e', sunGlow: '#ffe6c0', sunSize: 0.058, sunHalo: 0.5, sunGlowAmt: 0.22,
+    cloudBody: '#efe9f6', cloudRimTop: '#fff6ee', cloudRimTopAmt: 0.8, cloudRimBottom: '#ffcfae', cloudRimBottomAmt: 0.5, cloudCover: 0.75,
+    far: '#4a62a4', near: '#2e437c', rim: '#ffe2c0', rimAmt: 0.15,
+    ground: '#fff4f0',
+};
+const I_GOLDEN = {
+    ...I_LATE_AFTERNOON,
+    elev: 9,
+    top: '#4668b8', mid: '#4d4a98', horizon: '#80507e', haze: '#ffc0a0', hazeAmt: 0.12,
+    sunCore: '#fff0c4', sunEdge: '#ffb874', sunGlow: '#ffc296', sunSize: 0.075, sunHalo: 0.55, sunGlowAmt: 0.3,
+    cloudBody: '#cdb6dc', cloudRimTop: '#ffeadc', cloudRimTopAmt: 0.45, cloudRimBottom: '#ffb892', cloudRimBottomAmt: 0.85, cloudCover: 0.85,
+    far: '#554a86', near: '#383060', rim: '#ffbe92', rimAmt: 0.45,
+    ground: '#ffe8e6',
+    vignette: 0.16,
+};
+const I_SUNSET = {
+    ...I_GOLDEN,
+    elev: 4.5,
+    top: '#2c2f74', mid: '#54307a', horizon: '#8a3a64', haze: '#ff9a86', hazeAmt: 0.13,
+    sunCore: '#ffe9b4', sunEdge: '#ff8a7a', sunGlow: '#ff9a92', sunSize: 0.1, sunHalo: 0.5, sunGlowAmt: 0.34,
+    stars: 0.08,
+    cloudBody: '#6a4684', cloudRimTop: '#ffb8d0', cloudRimTopAmt: 0.12, cloudRimBottom: '#ffae92', cloudRimBottomAmt: 0.95, cloudCover: 0.9,
+    far: '#4c2f66', near: '#321f48', rim: '#ff9a82', rimAmt: 0.65,
+    ground: '#ffd8dc',
+    vignette: 0.2,
+};
+const I_SUN_DOWN = {
+    ...I_SUNSET,
+    elev: 0,
+    top: '#22266a', mid: '#46286f', horizon: '#74305c', haze: '#ff8a86', hazeAmt: 0.12,
+    sunCore: '#ffdca0', sunEdge: '#ff7a78', sunGlow: '#ff8a8a', sunSize: 0.105, sunHalo: 0.45, sunGlowAmt: 0.32,
+    stars: 0.2,
+    cloudBody: '#50356f', cloudRimBottom: '#ff9088', cloudRimBottomAmt: 0.8, cloudRimTopAmt: 0.1, cloudCover: 0.85,
+    far: '#3c2658', near: '#28183e', rim: '#ff8a86', rimAmt: 0.5,
+    ground: '#ffd2dc',
+};
+const I_BLUE_HOUR = {
+    ...I_SUN_DOWN,
+    elev: -4,
+    top: '#161c54', mid: '#2e2566', horizon: '#583064', haze: '#d87a9a', hazeAmt: 0.12,
+    sunHalo: 0, sunGlowAmt: 0,
+    stars: 0.5,
+    cloudBody: '#33285a', cloudRimTop: '#a2a0e0', cloudRimTopAmt: 0.1, cloudRimBottom: '#d8789a', cloudRimBottomAmt: 0.4, cloudCover: 0.75,
+    far: '#2c2352', near: '#1d173c', rim: '#d880a0', rimAmt: 0.25,
+    ground: '#e4dcff',
+    vignette: 0.22,
+};
+const I_NIGHT = {
+    ...NIGHT,
+    top: '#050b20', mid: '#0b1938', horizon: '#16305c', haze: '#3a6aa0', hazeAmt: 0.2,
+    cloudBody: '#1a2748', cloudRimTop: '#9ab8ea', cloudRimTopAmt: 0.4, cloudRimBottom: '#4a6aa0',
+    far: '#152444', near: '#0e1932', rim: '#a4c4f0', rimAmt: 0.3,
+    ground: '#dce8ff',
+    vignette: 0.24,
+};
+const I_DUSK = {
+    ...I_NIGHT,
+    elev: -9,
+    top: '#0b1238', mid: '#1b1e50', horizon: '#33305e', haze: '#7a5a96', hazeAmt: 0.18,
+    stars: 0.85,
+    cloudBody: '#22264a', cloudRimTop: '#9ab0e4', cloudRimTopAmt: 0.2, cloudRimBottom: '#7a6aa6', cloudRimBottomAmt: 0.2, cloudCover: 0.6,
+    far: '#1f2146', near: '#151833', rim: '#9ab0e4', rimAmt: 0.18,
+    ground: '#e0e6ff',
+};
+const I_FIRST_LIGHT = {
+    ...I_NIGHT,
+    elev: -12,
+    top: '#081434', mid: '#12285a', horizon: '#24487c', haze: '#5a90c0', hazeAmt: 0.22,
+    stars: 0.7,
+    cloudBody: '#22345e', cloudRimTop: '#8fa8e0', cloudRimTopAmt: 0.2, cloudRimBottom: '#6a8ac4', cloudRimBottomAmt: 0.2, cloudCover: 0.55,
+    far: '#1b2f58', near: '#122242', rim: '#8aa4e0', rimAmt: 0.18,
+};
+const I_BLUE_DAWN = {
+    ...I_FIRST_LIGHT,
+    elev: -6,
+    top: '#152a68', mid: '#2a3f80', horizon: '#5c4c86', haze: '#ffaac0', hazeAmt: 0.13,
+    stars: 0.3,
+    cloudBody: '#4a5088', cloudRimTop: '#c0ccf6', cloudRimTopAmt: 0.2, cloudRimBottom: '#ffb4c4', cloudRimBottomAmt: 0.6, cloudCover: 0.65,
+    far: '#303f78', near: '#202b58', rim: '#ffb0c0', rimAmt: 0.3,
+    ground: '#ece8ff',
+    vignette: 0.2,
+};
+const I_PINK_DAWN = {
+    ...I_BLUE_DAWN,
+    elev: -1.5,
+    top: '#264488', mid: '#424592', horizon: '#744776', haze: '#ffc4b0', hazeAmt: 0.11,
+    sunCore: '#fff0c8', sunEdge: '#ff9aa0', sunGlow: '#ffc4b4', sunSize: 0.1, sunSlits: 0, sunHalo: 0.3, sunGlowAmt: 0.25,
+    stars: 0.08,
+    cloudBody: '#8278ac', cloudRimTop: '#ffe2ea', cloudRimTopAmt: 0.3, cloudRimBottom: '#ffceb8', cloudRimBottomAmt: 0.9, cloudCover: 0.7,
+    far: '#42488a', near: '#2c3064', rim: '#ffc0b0', rimAmt: 0.5,
+    ground: '#ffecf2',
+    vignette: 0.16,
+};
+const I_SUNRISE = {
+    ...I_PINK_DAWN,
+    elev: 3.5,
+    top: '#3a68b8', mid: '#4650a2', horizon: '#74507a', haze: '#ffd0a8', hazeAmt: 0.09,
+    sunCore: '#fff2cc', sunEdge: '#ffb092', sunGlow: '#ffc8ac', sunSize: 0.095, sunHalo: 0.4, sunGlowAmt: 0.24,
+    stars: 0,
+    cloudBody: '#b8aed6', cloudRimTop: '#fff6ec', cloudRimTopAmt: 0.4, cloudRimBottom: '#ffdcb8', cloudRimBottomAmt: 0.9, cloudCover: 0.75,
+    far: '#4a589c', near: '#303c74', rim: '#ffd0a8', rimAmt: 0.55,
+    ground: '#fff4f4',
+};
+const I_MORNING = {
+    ...I_NOON,
+    elev: 14,
+    top: '#4a8ad8', mid: '#3565ba', horizon: '#5474b6', haze: '#ffe0c4', hazeAmt: 0.09,
+    sunCore: '#fff8e2', sunEdge: '#ffd8a0', sunGlow: '#ffeacc', sunSize: 0.07, sunHalo: 0.45, sunGlowAmt: 0.16,
+    cloudBody: '#e8e8fa', cloudRimTopAmt: 0.6, cloudRimBottom: '#ffdfc4', cloudRimBottomAmt: 0.6,
+    far: '#4664a6', near: '#2c467e', rim: '#ffe2c4', rimAmt: 0.25,
+    ground: '#fffafa',
+};
+const I_LATE_MORNING = { ...I_AFTERNOON, elev: 24, top: '#428adc', horizon: '#437ac4', haze: '#e6f4ff', hazeAmt: 0.09 };
+
+// ---------------------------------------------------------------------------
+// La paleta "amber" de la Prehistoria (T12.5): aire cálido y húmedo.
+//
+// Un día azul con el horizonte dorado, un ocaso de violeta a naranja sin rendijas (aquí
+// el juego va perfilado: cabe un cielo encendido), una noche índigo con brasas en el
+// horizonte y un alba de melocotón.
+
+const J_NOON = {
+    ...NOON,
+    top: '#3f8ad4', mid: '#2f5cc0', horizon: '#4c7cc0', haze: '#fff2cc', hazeAmt: 0.1,
+    sunGlow: '#fff2cc', sunGlowAmt: 0.16,
+    cloudBody: '#fbf8ee', cloudRimTop: '#ffffff', cloudRimBottom: '#c8bfae', cloudCover: 0.7,
+    far: '#4a64a0', near: '#2c4a74', rim: '#ffeec4',
+};
+const J_AFTERNOON = {
+    ...J_NOON,
+    elev: 30,
+    top: '#3c84ce', mid: '#2e58bc', horizon: '#527cba', haze: '#ffeac0', hazeAmt: 0.11,
+    sunSize: 0.052, sunGlowAmt: 0.2,
+};
+const J_LATE_AFTERNOON = {
+    ...J_AFTERNOON,
+    elev: 16,
+    top: '#4478c4', mid: '#3c58a8', horizon: '#76709e', haze: '#ffd8a0', hazeAmt: 0.12,
+    sunCore: '#fff4cc', sunEdge: '#ffd488', sunGlow: '#ffdc9c', sunSize: 0.06, sunHalo: 0.5, sunGlowAmt: 0.28,
+    cloudBody: '#f4e6da', cloudRimTop: '#fff4e0', cloudRimTopAmt: 0.8, cloudRimBottom: '#ffc890', cloudRimBottomAmt: 0.55, cloudCover: 0.75,
+    far: '#5a5c98', near: '#3a3f70', rim: '#ffd8a0', rimAmt: 0.2,
+    ground: '#fff2e2',
+};
+const J_GOLDEN = {
+    ...J_LATE_AFTERNOON,
+    elev: 9,
+    top: '#4458ac', mid: '#5c4890', horizon: '#965274', haze: '#ffb878', hazeAmt: 0.13,
+    sunCore: '#fff0b8', sunEdge: '#ffb65a', sunGlow: '#ffbe70', sunSize: 0.078, sunHalo: 0.55, sunGlowAmt: 0.34,
+    cloudBody: '#d2aebc', cloudRimTop: '#ffe6c4', cloudRimTopAmt: 0.45, cloudRimBottom: '#ffb068', cloudRimBottomAmt: 0.85, cloudCover: 0.85,
+    far: '#5e4680', near: '#3e2e5c', rim: '#ffb868', rimAmt: 0.5,
+    ground: '#ffe8d2',
+    vignette: 0.16,
+};
+const J_SUNSET = {
+    ...J_GOLDEN,
+    elev: 4.5,
+    top: '#343480', mid: '#62387e', horizon: '#a04662', haze: '#ffa05c', hazeAmt: 0.15,
+    sunCore: '#fff0b0', sunEdge: '#ffa04a', sunGlow: '#ffa050', sunSize: 0.104, sunHalo: 0.5, sunGlowAmt: 0.4,
+    stars: 0.06,
+    cloudBody: '#6e4078', cloudRimTop: '#ffb8a0', cloudRimTopAmt: 0.14, cloudRimBottom: '#ffaa58', cloudRimBottomAmt: 0.95, cloudCover: 0.9,
+    far: '#542c5c', near: '#381d40', rim: '#ff9c50', rimAmt: 0.7,
+    ground: '#ffdcc4',
+    vignette: 0.2,
+};
+const J_SUN_DOWN = {
+    ...J_SUNSET,
+    elev: 0,
+    top: '#26266a', mid: '#4e2c70', horizon: '#843858', haze: '#ff8450', hazeAmt: 0.14,
+    sunCore: '#ffe0a0', sunEdge: '#ff843c', sunGlow: '#ff8c48', sunSize: 0.107, sunHalo: 0.45, sunGlowAmt: 0.36,
+    stars: 0.18,
+    cloudBody: '#523064', cloudRimBottom: '#ff8c50', cloudRimBottomAmt: 0.8, cloudRimTopAmt: 0.1, cloudCover: 0.85,
+    far: '#40224e', near: '#2a1634', rim: '#ff8448', rimAmt: 0.5,
+    ground: '#ffd4c0',
+};
+const J_BLUE_HOUR = {
+    ...J_SUN_DOWN,
+    elev: -4,
+    top: '#171a4e', mid: '#33235e', horizon: '#602c4a', haze: '#e0644a', hazeAmt: 0.13,
+    sunHalo: 0, sunGlowAmt: 0,
+    stars: 0.5,
+    cloudBody: '#342250', cloudRimTop: '#a090d0', cloudRimTopAmt: 0.1, cloudRimBottom: '#e06a50', cloudRimBottomAmt: 0.42, cloudCover: 0.75,
+    far: '#2c1c42', near: '#1c122c', rim: '#e06c50', rimAmt: 0.25,
+    ground: '#eadcf4',
+    vignette: 0.22,
+};
+const J_NIGHT = {
+    ...NIGHT,
+    top: '#060a1e', mid: '#0e1230', horizon: '#26182f', haze: '#6a3034', hazeAmt: 0.22,
+    cloudBody: '#1c1a34', cloudRimTop: '#96a0dc', cloudRimTopAmt: 0.35, cloudRimBottom: '#8a4a48', cloudRimBottomAmt: 0.2,
+    far: '#191630', near: '#100e22', rim: '#a08cc8', rimAmt: 0.25,
+    ground: '#e6e0f6',
+    vignette: 0.26,
+};
+const J_DUSK = {
+    ...J_NIGHT,
+    elev: -9,
+    top: '#0d1036', mid: '#1d1946', horizon: '#3e2140', haze: '#9a4448', hazeAmt: 0.18,
+    stars: 0.85,
+    cloudBody: '#251e42', cloudRimTop: '#98a0dc', cloudRimTopAmt: 0.2, cloudRimBottom: '#a05450', cloudRimBottomAmt: 0.25, cloudCover: 0.6,
+    far: '#231a3a', near: '#17112a', rim: '#b080a8', rimAmt: 0.18,
+};
+const J_FIRST_LIGHT = {
+    ...J_NIGHT,
+    elev: -12,
+    top: '#0a1230', mid: '#161e4c', horizon: '#322c52', haze: '#7a5a80', hazeAmt: 0.2,
+    stars: 0.7,
+    cloudBody: '#28284c', cloudRimTop: '#8c98d4', cloudRimTopAmt: 0.2, cloudRimBottom: '#8a6a90', cloudRimBottomAmt: 0.2, cloudCover: 0.55,
+    far: '#211f42', near: '#161530', rim: '#9088c4', rimAmt: 0.18,
+};
+const J_BLUE_DAWN = {
+    ...J_FIRST_LIGHT,
+    elev: -6,
+    top: '#16265c', mid: '#2e3674', horizon: '#64446c', haze: '#ffa890', hazeAmt: 0.14,
+    stars: 0.3,
+    cloudBody: '#4c4a7e', cloudRimTop: '#c0c4ee', cloudRimTopAmt: 0.2, cloudRimBottom: '#ffb49c', cloudRimBottomAmt: 0.6, cloudCover: 0.65,
+    far: '#38335e', near: '#262344', rim: '#ffb098', rimAmt: 0.3,
+    ground: '#f2e6f6',
+    vignette: 0.2,
+};
+const J_PINK_DAWN = {
+    ...J_BLUE_DAWN,
+    elev: -1.5,
+    top: '#264284', mid: '#46428c', horizon: '#844c66', haze: '#ffc094', hazeAmt: 0.13,
+    sunCore: '#fff0c0', sunEdge: '#ffa67a', sunGlow: '#ffc496', sunSize: 0.1, sunSlits: 0, sunHalo: 0.3, sunGlowAmt: 0.28,
+    stars: 0.06,
+    cloudBody: '#8a749e', cloudRimTop: '#ffe4d8', cloudRimTopAmt: 0.3, cloudRimBottom: '#ffcc9c', cloudRimBottomAmt: 0.9, cloudCover: 0.7,
+    far: '#4c3f76', near: '#332a52', rim: '#ffc094', rimAmt: 0.5,
+    ground: '#ffece4',
+    vignette: 0.16,
+};
+const J_SUNRISE = {
+    ...J_PINK_DAWN,
+    elev: 3.5,
+    top: '#3a64ac', mid: '#4a4e98', horizon: '#866072', haze: '#ffd29c', hazeAmt: 0.11,
+    sunCore: '#fff2c8', sunEdge: '#ffb878', sunGlow: '#ffcc94', sunSize: 0.096, sunHalo: 0.4, sunGlowAmt: 0.28,
+    stars: 0,
+    cloudBody: '#c0acca', cloudRimTop: '#fff4e4', cloudRimTopAmt: 0.4, cloudRimBottom: '#ffd8a8', cloudRimBottomAmt: 0.9, cloudCover: 0.75,
+    far: '#58528c', near: '#3a3864', rim: '#ffcc94', rimAmt: 0.55,
+    ground: '#fff4ea',
+};
+const J_MORNING = {
+    ...J_NOON,
+    elev: 14,
+    top: '#4684cc', mid: '#3860b4', horizon: '#687fb2', haze: '#ffe6bc', hazeAmt: 0.1,
+    sunCore: '#fff8de', sunEdge: '#ffdc9c', sunGlow: '#ffe8bc', sunSize: 0.07, sunHalo: 0.45, sunGlowAmt: 0.2,
+    cloudBody: '#ece6f2', cloudRimTopAmt: 0.6, cloudRimBottom: '#ffe0b8', cloudRimBottomAmt: 0.6,
+    far: '#4f689e', near: '#324a74', rim: '#ffe4bc', rimAmt: 0.25,
+    ground: '#fffaf2',
+};
+const J_LATE_MORNING = { ...J_AFTERNOON, elev: 24, top: '#3f86d0', horizon: '#547fbc', haze: '#fff0c8', hazeAmt: 0.1 };
+
 /**
  * Paletas por nombre (el `palette` de una escena).
  *   synthwave  La de siempre: día azul intenso, ocaso synthwave y noche de neón.
  *   golden     La de One Day (T02.6): teal y oro, sol sin rendijas.
+ *   glacial    La de la Era glacial (T12.2): día celeste, ocaso rosa, noche de luna.
+ *   amber      La de la Prehistoria (T12.5): día dorado, ocaso naranja, noche con brasas.
  */
 export const SKY_PALETTES = Object.freeze({
     synthwave: compilePalette({
@@ -435,6 +712,14 @@ export const SKY_PALETTES = Object.freeze({
     golden: compilePalette({
         evening: [G_NIGHT, G_DUSK, G_BLUE_HOUR, G_SUN_DOWN, G_SUNSET, G_GOLDEN, G_LATE_AFTERNOON, G_AFTERNOON, G_NOON],
         morning: [G_NIGHT, G_FIRST_LIGHT, G_BLUE_DAWN, G_PINK_DAWN, G_SUNRISE, G_MORNING, G_LATE_MORNING, G_AFTERNOON, G_NOON],
+    }),
+    glacial: compilePalette({
+        evening: [I_NIGHT, I_DUSK, I_BLUE_HOUR, I_SUN_DOWN, I_SUNSET, I_GOLDEN, I_LATE_AFTERNOON, I_AFTERNOON, I_NOON],
+        morning: [I_NIGHT, I_FIRST_LIGHT, I_BLUE_DAWN, I_PINK_DAWN, I_SUNRISE, I_MORNING, I_LATE_MORNING, I_AFTERNOON, I_NOON],
+    }),
+    amber: compilePalette({
+        evening: [J_NIGHT, J_DUSK, J_BLUE_HOUR, J_SUN_DOWN, J_SUNSET, J_GOLDEN, J_LATE_AFTERNOON, J_AFTERNOON, J_NOON],
+        morning: [J_NIGHT, J_FIRST_LIGHT, J_BLUE_DAWN, J_PINK_DAWN, J_SUNRISE, J_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
     }),
 });
 

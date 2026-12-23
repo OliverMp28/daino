@@ -144,3 +144,24 @@ test('direcciones: un enlace compartido lleva la portada, y la página su icono;
     }
     assertSame([1920, 1080], array_slice(getimagesize(__DIR__ . '/../../public/portada.jpg'), 0, 2));
 });
+
+test('la página dice si hay sesión y de quién, nunca el token (T10)', function (): void {
+    $before = $_SESSION ?? [];
+    try {
+        $_SESSION = [];
+        assertSame('none', metaContent(page('/'), 'name', 'daino:session'), 'sin sesión: el cliente ni pregunta');
+
+        $user = makeUser('la "ñu" <b>');
+        $_SESSION = ['vout_id' => $user->voutId, 'access_token' => 'token-secreto'];
+        $res = page('/niveles');
+        $hint = html_entity_decode((string) metaContent($res, 'name', 'daino:session'), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        assertSame(['username' => $user->username, 'avatar_url' => $user->avatarUrl], json_decode($hint, true));
+        assertTrue(!str_contains($res->body(), 'token-secreto'), 'el token no va en el HTML');
+        assertTrue(!str_contains($res->body(), $user->voutId), 'ni su identificador: solo lo que se enseña');
+
+        $_SESSION = ['vout_id' => '00000000-0000-4000-8000-000000000000'];
+        assertSame('', metaContent(page('/'), 'name', 'daino:session'), 'sesión sin ficha: no se sabe, y se pregunta');
+    } finally {
+        $_SESSION = $before;
+    }
+});

@@ -44,6 +44,11 @@ dialog.daino-run[data-mode="results"]::backdrop {
     background: rgb(11 12 26 / 0.5);
 }
 
+/* Y al superar el nivel, casi entera: detrás acaba de contarse la historia de su era. */
+dialog.daino-run[data-mode="results"][data-tone="win"]::backdrop {
+    background: rgb(11 12 26 / 0.16);
+}
+
 .daino-run__card {
     --accent: var(--d-bone);
     --fill: var(--d-spike);

@@ -2141,6 +2141,7 @@ Sin revisar: las dependencias del analizador (`pip-audit`). Al subir: pasar los 
 **Ideas.** (a) Tres estados: mientras no se sabe, hueco reservado en vez del botón. (b) Que la página ya venga del servidor con nombre y avatar (lo sabe por la cookie de sesión, sin llamar a Vout), y el token se pida después. (b) es lo que quita la espera; (a) solo el parpadeo. Antes, medir en producción cuánto tarda cada paso. Ojo: mientras no se sabe, el resto de la interfaz (catálogo, marcas, "Míos") tampoco debe comportarse como anónimo.
 
 - [x] **T10.1** Aplicada la (a): `client.isIdentityKnown()` y el evento `daino:auth:ready`; hasta saberlo, el sitio de la ficha queda vacío (5 s como mucho) y ni la ficha del nivel ni el ranking dicen "inicia sesión". Sin medir en producción cuánto tarda cada paso: si la espera se nota, queda la (b).
+- [x] **T10.2** Aplicada también la (b): el user notó la espera ("se queda en blanco y luego de 2 segundos sale el botón"). La página trae en `<meta name="daino:session">` si hay sesión y de quién (`HomeController::sessionHint`, nombre y avatar de la ficha local; nunca el token). Sin sesión, el cliente ni pregunta; con ella, la ficha sale al montar y el token llega después (`client.expectedUser()`: se enseña, no es una identidad). Dentro de Vout no se usa.
 
 ---
 

@@ -14,7 +14,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DINO_SIZE, DINO_X, OBSTACLE_KIND, PIXEL_SCALE, STANDING_NOTCH, DINO_HITBOX_PADDING } from '../../resources/js/game/config.js';
+import { PALETTE } from '../../resources/js/game/assets/palette.js';
 import { SPRITES } from '../../resources/js/game/assets/sprites.js';
+import { WARDROBES, outlineContrasts, OUTLINED_RULES } from '../../resources/js/game/scenes/readability.js';
+import { SCENES } from '../../resources/js/game/scenes/registry.js';
 import {
     FIGURE, aabbHit, bodyFigure, bodyHitbox, bodyState, figureHit, obstacleHit, obstacleHitbox, obstacleRects, obstacleTopY,
 } from '../../resources/js/game/systems/physics.js';
@@ -36,6 +39,36 @@ test('cuando el juego da choque, los dibujos se tocan: ninguna postura con ning�
         }
     }
 });
+
+for (const [id, wardrobe] of Object.entries(WARDROBES)) {
+    test(`vestuario «${id}» (T12): el mismo obstáculo con otro dibujo; lo que choca sigue siendo lo que se ve`, () => {
+        const size = (rows) => [Math.max(...rows.map((r) => r.length)), rows.length];
+        for (const [name, rows] of Object.entries(wardrobe.sprites)) {
+            assert.ok(SPRITES[name] !== undefined, `${name}: viste a un dibujo que existe`);
+            assert.deepEqual(size(rows), size(SPRITES[name]), `${name}: misma rejilla`);
+            const unknown = [...new Set(rows.join(''))].filter((c) => c !== '.' && PALETTE[c] === undefined);
+            assert.deepEqual(unknown, [], `${name}: colores que no están en la paleta`);
+        }
+        let dressed = 0;
+        for (const pose of Object.keys(POSES)) {
+            for (const kind of solidKindsFor(pose)) {
+                if (!OBSTACLE_KIND[kind].sprites.some((n) => wardrobe.sprites[n] !== undefined)) continue;
+                dressed++;
+                const w = worstVisibleGap(pose, kind, undefined, wardrobe.sprites);
+                assert.ok(
+                    w.gap <= MAX_VISIBLE_GAP,
+                    `${pose} contra ${kind}: ${w.gap} celdas de aire con el Dino a ${w.at?.height} y el obstáculo en x=${w.at?.obstacleX} (${w.at?.frames})`,
+                );
+            }
+        }
+        assert.ok(dressed > 0);
+        // La silueta la da el contorno: cada dibujo se separa del suyo sin mirar el fondo.
+        for (const { subject, ratio } of outlineContrasts(wardrobe)) {
+            assert.ok(ratio >= OUTLINED_RULES.edge, `${subject}: ${ratio.toFixed(1)}:1 contra su contorno`);
+        }
+        assert.ok(Object.values(SCENES).some((s) => s.wardrobe === id), 'alguna escena lo lleva');
+    });
+}
 
 test('regresión del playtest: con una caja por dibujo se moría a 7 celdas del ptero y a 3-4 de un cristal', () => {
     // La regla de antes: la caja entera del Dino contra la del obstáculo con el

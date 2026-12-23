@@ -28,7 +28,7 @@ import { pickPortrait, rankPortraits, route, routeFit, traitsOfAnalysis } from '
 
 export { routeFit };
 
-export const SCENE_CASTING_VERSION = 1;
+export const SCENE_CASTING_VERSION = 2;
 
 export const CASTING_RULES = Object.freeze({
     /** Encaje mínimo del mejor ambiente [0,1]. */
@@ -91,6 +91,16 @@ export const SCENE_CASTING = Object.freeze({
             ['shimmer', 0.4, 0.8],
             ['valence', 0.5, 0.7],
             ['groove', 0.7, 0.4],
+        ]),
+    ]),
+    valley: Object.freeze([
+        // Con fuerza, luminosa y de tambores: una canción para correr. Orgánica (sin el
+        // brillo de la percusión latina, que es Costa) y sin bucle de máquina.
+        route('wild', 'con fuerza, luminosa y de tambores', [
+            ['arousal', 0.45, 0.7],
+            ['valence', 0.5, 0.72],
+            ['sparkle', 0.5, 0.2],
+            ['groove', 0.85, 0.55],
         ]),
     ]),
     rain: Object.freeze([

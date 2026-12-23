@@ -9,14 +9,15 @@
 //                       header del menú o un anchor en HUD). Idempotente.
 //   - dispose()         Quita el chip + listeners.
 //
-// Hasta saber si hay sesión no se dice nada (T10): enseñar "Iniciar sesión" y
-// cambiarlo por tu ficha medio segundo después parecía que te había echado.
+// La página ya trae del servidor si hay sesión y de quién (T10, `expectedUser`): la
+// ficha sale al montar y el token llega después. Si no lo sabe, no se dice nada:
+// enseñar "Iniciar sesión" y cambiarlo por tu ficha parecía que te había echado.
 //
 // El render reacciona a eventos `daino:auth:login` / `daino:auth:logout` /
 // `daino:auth:ready` (dispatcheados por client.js). No suscribe a onAuthChange porque queremos
 // que cualquier punto del UI pueda escuchar el mismo canal.
 
-import { getUser, isIdentityKnown, takeSessionLost } from '../api/client.js';
+import { expectedUser, getUser, init as whenIdentityKnown, isIdentityKnown, takeSessionLost } from '../api/client.js';
 import { isBridgeEmbedded } from '../iframe/bridge.js';
 import { openProfileModal } from './modals.js';
 import { renderAvatar } from './avatar.js';
@@ -54,13 +55,12 @@ export function mount(container) {
     chipEl = document.createElement('div');
     chipEl.className = 'daino-auth-chip';
     container.appendChild(chipEl);
-    if (isIdentityKnown() || getUser() !== null) {
-        render();
-    } else {
+    render();
+    if (!isIdentityKnown() && getUser() === null) {
         onReady = () => {
             window.clearTimeout(unknownTimer);
             // Con sesión ya la pintó `daino:auth:login`.
-            if (getUser() === null) render();
+            if (getUser() === null) render(true);
         };
         window.addEventListener('daino:auth:ready', onReady, { once: true });
         unknownTimer = window.setTimeout(onReady, UNKNOWN_MAX_MS);
@@ -98,12 +98,14 @@ export function dispose() {
     }
 }
 
-function render() {
+/** @param {boolean} [offer]  Ofrecer entrar aunque aún no haya respuesta (se ha esperado bastante). */
+function render(offer = false) {
     if (chipEl === null) return;
+    const user = getUser() ?? expectedUser();
     chipEl.innerHTML = '';
-    const user = getUser();
 
     if (user === null) {
+        if (!isIdentityKnown() && offer !== true) return;
         // Anónimo — botón LOGIN. Es navegación a /auth/login, así que <a>.
         // Discreto: el único bloque rosa del menú es JUGAR.
         chipEl.appendChild(linkButton('Iniciar sesión', '/auth/login', 'daino-btn daino-btn--sm'));
@@ -124,7 +126,8 @@ function render() {
 
     button.appendChild(avatar);
     button.appendChild(username);
-    button.addEventListener('click', () => openProfileModal());
+    // Con el token de camino, el perfil espera a saber quién es de verdad.
+    button.addEventListener('click', () => { void whenIdentityKnown().then(() => openProfileModal()); });
 
     chipEl.appendChild(button);
 }

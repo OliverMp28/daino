@@ -131,10 +131,10 @@ export function createSkyState() {
         sea: { far: f3(), near: f3(), crest: f3(), crestAmt: 0, sunGlint: f4(), moonGlint: f4() },
         /**
          * El arco del ambiente (T02.3/T02.4, weather.js): encapotado, lluvia,
-         * relámpagos, nieve y ventanas encendidas, en [0,1]; y el color de la
+         * relámpagos, nieve, brasas y ventanas encendidas, en [0,1]; y el color de la
          * lluvia y de la nieve a esta hora (sale del cielo).
          */
-        arc: { overcast: 0, rain: 0, lightning: 0, snow: 0, windows: 0, rainColor: f3(), snowColor: f3() },
+        arc: { overcast: 0, rain: 0, lightning: 0, snow: 0, embers: 0, windows: 0, rainColor: f3(), snowColor: f3() },
         _p: createPaletteSample(),
     };
 }
@@ -428,6 +428,7 @@ const SEA_SHAPE = Object.freeze({
 
 const labA = [0, 0, 0];
 const labB = [0, 0, 0];
+const deepTmp = [0, 0, 0];
 const deepCache = new Map();
 const skyTmp = [0, 0, 0];
 
@@ -456,13 +457,24 @@ function waterColor(sky, deep, reflect, dark, out) {
  * sol es más largo y fuerte con el sol bajo, y se apaga cuando se ha puesto.
  *
  * @param {ReturnType<typeof createSkyState>} out  Con el cielo ya calculado.
- * @param {{ deep: string }} sea
+ * `sea.night`: el agua honda de noche, si no es la misma (un mar claro de día no
+ * puede brillar igual a oscuras). `sea.bright`: cuánto se oscurece lejos y en la
+ * orilla, en vez de lo de siempre (escenas con el juego perfilado, `wardrobe`).
+ *
+ * @param {{ deep: string, night?: string, bright?: [number, number] }} sea
  */
 function seaStateAt(out, sea) {
     const S = SEA_SHAPE;
-    const deep = deepLab(sea.deep);
-    waterColor(skyColorAt(out, 1, skyTmp), deep, S.reflectFar, S.darkFar, out.sea.far);
-    waterColor(out.sky.top, deep, S.reflectNear, S.darkNear, out.sea.near);
+    let deep = deepLab(sea.deep);
+    if (sea.night !== undefined) {
+        const dark = deepLab(sea.night);
+        const day = clamp01((out.elev + 4) / 16);
+        for (let i = 0; i < 3; i++) deepTmp[i] = dark[i] + (deep[i] - dark[i]) * day;
+        deep = deepTmp;
+    }
+    const [darkFar, darkNear] = sea.bright ?? [S.darkFar, S.darkNear];
+    waterColor(skyColorAt(out, 1, skyTmp), deep, S.reflectFar, darkFar, out.sea.far);
+    waterColor(out.sky.top, deep, S.reflectNear, darkNear, out.sea.near);
 
     // Crestas: el color del cielo a ras del agua, aclarado.
     skyColorAt(out, 0.9, skyTmp);

@@ -7,6 +7,9 @@
 //
 // Sincronía: P/C espejan COLOR_BEAT/COLOR_HIGH de background.frag.
 
+/** El contorno de lo que se juega en las escenas con vestuario (assets/look.js). */
+export const OUTLINE_INK = '#0d1430';
+
 export const PALETTE = Object.freeze({
     // Dino
     W: '#f2f5ff', // cuerpo — blanco frío que destaca sobre el fondo oscuro
@@ -37,6 +40,40 @@ export const PALETTE = Object.freeze({
     S: '#eef3ff', // nieve
     j: '#171c30', // tierra helada
     J: '#5a6a92', // escarcha
+    // Vestuario de la Era glacial (T12.2): hielo claro, para que se lea delante del
+    // hielo del fondo, y la cadena de la que cuelga el bloque.
+    X: '#effcff', // arista que da a la luz
+    I: '#a4e8ff', // hielo
+    i: '#5fbdec', // hielo en sombra
+    y: '#2f86c8', // hielo hondo
+    B: '#c4cfe6', // eslabón
+    u: '#6d7ba6', // eslabón en sombra
+    // Vestuario y suelo de la Prehistoria (T12.5)
+    1: '#a6d65c', // hierba a la luz
+    2: '#5d9a3e', // hierba, musgo y lianas
+    3: '#241a26', // tierra húmeda
+    4: '#5e4652', // raíces y guijarros
+    5: '#d6d3e2', // piedra a la luz
+    6: '#9d98b8', // piedra
+    7: '#5f5b80', // piedra en sombra
+    8: '#d9bd92', // cáscara en sombra y sus motas (la cáscara es S)
+    9: '#ff9348', // cría
+    T: '#ffcf92', // su panza
+    t: '#d4622a', // su lomo en sombra
+    f: '#f0a83c', // cera y madera
+    h: '#a8622c', // cera y madera en sombra
+    l: '#ffdc8c', // miel a la luz
+    // Vestuario de los Mares piratas (T12.4)
+    '#': '#d09a5c', // madera a la luz
+    '%': '#9c6238', // madera
+    '&': '#5a3626', // madera en sombra
+    '=': '#9aa9de', // hierro a la luz (en sombra, el del eslabón)
+    $: '#ffd24a', // oro
+    '+': '#e09a2c', // oro en sombra
+    // Vestuario de la Ciudad (T12.3)
+    0: '#ff4a3c', // luz roja
+    '*': '#35c2b4', // chapa pintada
+    '@': '#1d7f84', // chapa en sombra
     // Calle de la ciudad (T02.4): el bordillo y el asfalto.
     c: '#9aa3c7', // bordillo
     d: '#14141e', // asfalto

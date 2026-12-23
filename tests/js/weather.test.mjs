@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { LIGHTNING, arcAt, createLightningClock, flashAt, sampleCurve } from '../../resources/js/game/scenes/weather.js';
+import { ARC_KEYS, LIGHTNING, arcAt, createLightningClock, flashAt, sampleCurve } from '../../resources/js/game/scenes/weather.js';
 import { SCENES, sceneCycle } from '../../resources/js/game/scenes/registry.js';
 import { planSky } from '../../resources/js/game/scenes/skyClock.js';
 
@@ -31,7 +31,7 @@ test('una curva del arco: lineal entre puntos, plana fuera y con las horas de la
     assert.equal(sampleCurve(curve, 31), 0.5);
     assert.equal(sampleCurve([], 20), 0);
     const out = arcAt(SCENES.mountains, 20, {});
-    assert.deepEqual(Object.values(out), [0, 0, 0, 0, 0], 'la Cordillera no tiene clima');
+    assert.deepEqual(Object.values(out), ARC_KEYS.map(() => 0), 'la Cordillera no tiene clima');
 });
 
 test('la tormenta estalla con el clímax y escampa con el alba (oficiales como regresión)', () => {

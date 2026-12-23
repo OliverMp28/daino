@@ -29,7 +29,7 @@ const ACCEPTABLE = {
     'last-christmas': ['snow', 'city', 'coast', null],      // pop con campanas
     'mi-fiesta': ['city', 'coast', null],                   // reguetón en menor
     'one-day': ['snow', 'rain', 'coast', null],             // orquestal tranquila y sin percusión (juega su historia, T02.6)
-    'running-with-the-wolves': ['storm', 'snow', null],     // épica con tambores
+    'running-with-the-wolves': ['valley', 'storm', 'snow', null], // épica con tambores: correr
     'sugar-red': ['city', 'storm', null],                   // electrónica de club
     time: ['snow', 'rain', 'coast', null],                  // lenta y sostenida
     'whats-up-danger': ['city', 'storm', null],             // hip-hop/rock con graves
@@ -41,7 +41,7 @@ const EXPECTED = {
     'last-christmas': ['snow', 'shimmer'],
     'mi-fiesta': ['city', 'urban'],
     'one-day': [null, null],
-    'running-with-the-wolves': [null, null],
+    'running-with-the-wolves': ['valley', 'wild'],
     'sugar-red': ['city', 'urban'],
     time: ['snow', 'still'],
     'whats-up-danger': ['city', 'urban'],
@@ -148,6 +148,7 @@ test('retratos de libro: cada ambiente reconoce la canción que es claramente su
         ['coast', 'balada en mayor', { arousal: 0.1, valence: 0.9, drama: 0.4, stillness: 0.3 }],
         ['snow', 'ambient casi quieta', { arousal: 0.05, valence: 0.6, drama: 0.3, groove: 0.1, stillness: 0.95 }],
         ['snow', 'canción de campanas', { arousal: 0.6, valence: 0.8, drama: 0.1, groove: 0.2, sparkle: 0.9, brightHits: 0.05, shimmer: 0.85, stillness: 0.1 }],
+        ['valley', 'himno con tambores', { arousal: 0.75, valence: 0.8, drama: 0.55, groove: 0.4, sparkle: 0.05 }],
         ['rain', 'balada triste de piano', { arousal: 0.2, valence: 0.1, drama: 0.4, groove: 0.2, sparkle: 0.05, stillness: 0.6 }],
     ];
     for (const [scene, name, over] of cases) {

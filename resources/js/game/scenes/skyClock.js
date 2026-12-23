@@ -114,6 +114,12 @@ export const NOCTURNE_RULES = Object.freeze({
  */
 export const SKY_CYCLES = Object.freeze({
     journey: Object.freeze({ kind: 'journey', rules: SKY_RULES, hours: SKY_HOURS }),
+    /**
+     * La noche que cayó la Gran Roca (T12.5): el mismo viaje, pero la noche cae con el
+     * clímax aunque quede poca canción. La Roca cae con ella, y correr esos segundos es
+     * de lo que va el nivel.
+     */
+    rockfall: Object.freeze({ kind: 'journey', rules: Object.freeze({ ...SKY_RULES, nightMinS: 7 }), hours: SKY_HOURS }),
     nocturne: Object.freeze({ kind: 'nocturne', rules: SKY_RULES, hours: SKY_HOURS, night: NOCTURNE_RULES }),
 });
 

@@ -61,6 +61,8 @@
 import { Dino } from './entities/Dino.js';
 import { Obstacle } from './entities/Obstacle.js';
 import { createSpawner } from './systems/spawner.js';
+import { BASE_LOOK } from './assets/look.js';
+import { eraOf } from './scenes/eras.js';
 import { prewarm } from './systems/prewarm.js';
 import { createBeatClock } from './systems/beatClock.js';
 import { createSongDirector } from './systems/songDirector.js';
@@ -85,7 +87,7 @@ import { createFixedStepper } from './systems/fixedStep.js';
 import { createInputTimeline, songTimeOfEvent } from './systems/inputTimeline.js';
 import { countMechanicSeen, countModeSeen } from '../ui/settings.js';
 import {
-    DT_CAP_S, DINO_SIZE, MODE_COLORS, OBSTACLE_KIND,
+    DT_CAP_S, DINO_SIZE, MODE_COLORS,
     SHAKE, HITSTOP_S, DEATH_FLASH, SCENERY, RUN_DUST,
     PHYSICS_STEP_S, MAX_PHYSICS_CATCHUP_S, DROP_FX, ON_BEAT, GEAR_FX, MODE_FX, FLY_JET, JUMP_RING_FX, DOUBLE_JUMP_FX,
 } from './config.js';
@@ -276,7 +278,9 @@ export class GameSession {
         this._groundY = groundY;
 
         // Dino (con el skin elegido por el user en AJUSTES).
-        this.dino = new Dino({ skinId: this.skinId, reducedMotion: this.engine.reducedMotion });
+        // El aspecto de la época (T12): otro dibujo para lo mismo.
+        const look = this.engine.getLook?.() ?? BASE_LOOK;
+        this.dino = new Dino({ skinId: this.skinId, reducedMotion: this.engine.reducedMotion, look });
         this.dino.y = groundY - DINO_SIZE.h;
         layers.gameLayer.addChild(this.dino);
 
@@ -285,7 +289,7 @@ export class GameSession {
             events: this.chart.events,
             speed: this._speed,
             layer: layers.gameLayer,
-            createObstacle: (kind) => new Obstacle(kind),
+            createObstacle: (kind) => new Obstacle(kind, look),
         });
 
         // Portales y techo de los modos, POR DETRÁS del Dino y los obstáculos:
@@ -305,8 +309,11 @@ export class GameSession {
         this.hud.update(0, this.startAt, this._playEndSec);
         if (this.title) this.hud.setSong(this.title);
         // Reintento: "Intento N" al arrancar (se retira solo en `_tick`).
-        this._attemptBanner = this.practice || this.attempt > 1;
-        if (this._attemptBanner) this.hud.setBanner?.(this.practice ? 'Práctica' : `Intento ${this.attempt}`);
+        // La primera vez se lee dónde estás: la era de este escenario (T12).
+        const era = eraOf(this.engine.getScene?.())?.label ?? '';
+        const banner = this.practice ? 'Práctica' : this.attempt > 1 ? `Intento ${this.attempt}` : era;
+        this._attemptBanner = banner !== '';
+        if (this._attemptBanner) this.hud.setBanner?.(banner);
         if (this.showControls) {
             this.hud.setControls?.(true);
             this._hintsShown = true;
@@ -325,7 +332,7 @@ export class GameSession {
         const firstOf = new Map();
         // (En práctica, lo que quedó antes del punto de control ya no está en el chart.)
         for (const e of obstacleEvents(this.chart)) {
-            const hint = OBSTACLE_KIND[e.kind].hint;
+            const hint = look.hint(e.kind);
             if (hint === undefined) continue;
             const id = hint.id ?? e.kind;
             if (!firstOf.has(id)) firstOf.set(id, { t: e.t, hint });

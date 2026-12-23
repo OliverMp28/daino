@@ -16,6 +16,7 @@
  *                           en standalone donde no hay parent.
  *   - int    $uploadMaxMb   Tamaño máximo permitido para drag&drop de MP3.
  *                           Lo lee resources/js/ui/upload.js.
+ *   - string $sessionHint   Quién mira: 'none', su nombre y avatar en JSON, o ''.
  *   - string $content       HTML pre-renderizado de la página hija. NO escapar.
  *
  * Estructura visual (consistente con docs 06):
@@ -56,6 +57,10 @@ use App\Core\ViteAssets;
          publica (ANALYZER_ENABLED). Sin él, publicar es inmediato y no hay
          dificultades que elegir: la ficha no puede prometer lo contrario. -->
     <meta name="daino:server-analysis" content="<?= ($serverAnalysis ?? true) ? 'on' : 'off' ?>">
+
+    <!-- Contrato con resources/js/api/client.js: si hay sesión y de quién, para
+         pintar la ficha con la página. Nunca el token. -->
+    <meta name="daino:session" content="<?= View::e($sessionHint ?? '') ?>">
 
     <title><?= View::e($title) ?></title>
 

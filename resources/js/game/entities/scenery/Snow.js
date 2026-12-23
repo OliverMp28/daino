@@ -7,6 +7,9 @@
 // color es el del cielo casi blanco (`state.arc.snowColor`): de noche, azulados;
 // al atardecer, rosados.
 //
+// Las BRASAS del volcán (T12.5) son lo mismo con otra curva (`params.arc`) y su propio
+// color (`params.color`).
+//
 // Con reduced motion (`view.still`) se quedan quietos. Se carga bajo demanda con
 // la escena.
 
@@ -23,11 +26,12 @@ const FLAKE = Object.freeze(['Q']);
 const FAR_SCALE = 0.5;
 
 /**
- * @param {{ id: string, params: { count: number, fallPxS: [number, number], swayPxS: number, parallax: [number, number], nearShare: number } }} def
+ * @param {{ id: string, params: { count: number, fallPxS: [number, number], swayPxS: number, parallax: [number, number], nearShare: number, arc?: 'snow' | 'embers', color?: number } }} def
  * @param {{ width: number, height: number, groundY: number, still?: boolean }} view
  */
 export function createSnowLayer(def, view) {
     const { count, fallPxS, swayPxS, parallax, nearShare } = def.params;
+    const arc = def.params.arc ?? 'snow';
     const still = view.still === true;
     const container = new Container({ label: def.id });
     let W = view.width;
@@ -116,8 +120,8 @@ export function createSnowLayer(def, view) {
         },
         /** @param {ReturnType<import('../../scenes/skyModel.js').createSkyState>} state */
         light(state) {
-            intensity = state.arc.snow;
-            const c = rgbToNumber(state.arc.snowColor);
+            intensity = state.arc[arc];
+            const c = def.params.color ?? rgbToNumber(state.arc.snowColor);
             if (c !== tint) {
                 tint = c;
                 for (let i = 0; i < active; i++) pool[i].p.tint = tint;

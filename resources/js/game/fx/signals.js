@@ -14,7 +14,6 @@
 import { GROUND_OFFSET_PX, WORLD_VIEW } from '../config.js';
 import { relativeLuminance } from '../scenes/color.js';
 import { skyColorAt } from '../scenes/skyModel.js';
-import { FX_LIMIT } from './limiter.js';
 
 /**
  * @typedef {ReturnType<typeof createFxSignals>} FxSignals
@@ -45,14 +44,14 @@ export function readSkySignals(state, scene, s, viewHeight = WORLD_VIEW.targetHe
     sky.stars = state.stars.vis;
     sky.sunUp = Math.max(0, Math.min(1, (state.elev + 2) / 4));
     sky.precip = Math.max(state.arc.rain, state.arc.snow);
-    // Lo más claro del cielo por encima de la franja jugable: el tope del bombeo
-    // (flashSafety.js). Dentro de la franja manda el limitador.
+    // Lo más claro del cielo, de arriba al horizonte: el tope del bombeo
+    // (flashSafety.js). El horizonte cuenta: con el juego perfilado (T12) una escena lo
+    // puede tener claro, y el bombeo oscurece el cielo entero.
     const rise = scene.horizonRise ?? 0;
     const skyH = Math.max(1, viewHeight - GROUND_OFFSET_PX - rise);
-    const topFrac = Math.max(0, Math.min(1, 1 - (FX_LIMIT.playTopPx - rise) / skyH));
     let maxLuma = 0;
-    for (let k = 0; k <= 4; k++) {
-        const l = relativeLuminance(skyColorAt(state, (topFrac * k) / 4, skyTmp));
+    for (let k = 0; k <= 6; k++) {
+        const l = relativeLuminance(skyColorAt(state, k / 6, skyTmp));
         if (l > maxLuma) maxLuma = l;
     }
     sky.maxLuma = maxLuma;
@@ -103,7 +102,7 @@ export function createFxSignals() {
             sunUp: 1,
             /** [0,1] lluvia o nieve de la escena a esta hora. */
             precip: 0,
-            /** Luminancia del punto más claro del cielo por encima de la franja jugable. */
+            /** Luminancia del punto más claro del cielo. */
             maxLuma: 0,
             /** Color del cielo detrás de lo que se juega (negro hasta que se lee la primera hora). */
             band: [0, 0, 0],

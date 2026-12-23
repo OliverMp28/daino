@@ -15,6 +15,8 @@
 
 ---
 
+> **Desde el T12 ([doc 13](13-Roadmap-Viaje-y-Enganche.md), 23 dic 2026)** cada escena pertenece a una era y puede vestir los obstáculos. La Nieve es la **Era glacial**; Costa, Lluvia y One Day son los **Mares piratas**; la Ciudad y la Tormenta tienen historia propia, y hay una escena nueva, **Prehistoria** (`valley`). Lo que aquí se dice de esos paisajes es cómo nacieron; cómo son hoy, allí. Con vestuario el juego va perfilado y el fondo puede ser claro: el guardián lo mide de otra manera.
+
 ## Índice
 
 - [1. Diagnóstico](#1-diagnóstico)

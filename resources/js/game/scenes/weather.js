@@ -18,9 +18,10 @@ import { hash01 } from '../entities/scenery/ridgeShape.js';
  *   rain       fuerza de la lluvia
  *   lightning  frecuencia de los relámpagos
  *   snow       fuerza de la nevada
+ *   embers     brasas que caen del volcán
  *   windows    ventanas encendidas de la ciudad
  */
-export const ARC_KEYS = Object.freeze(['overcast', 'rain', 'lightning', 'snow', 'windows']);
+export const ARC_KEYS = Object.freeze(['overcast', 'rain', 'lightning', 'snow', 'embers', 'windows']);
 
 /** Hora "de la noche continua": de 12:00 a 35:59 (las 5:00 son 29), como skyModel. */
 function continuousHour(hour) {

@@ -45,6 +45,7 @@ export const SCENE_ID_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
  * @typedef {object} SceneDef
  * @property {string} id
  * @property {string} label         Nombre para quien sube un nivel y para el panel dev.
+ * @property {string} era           A qué era del viaje pertenece (scenes/eras.js, T12).
  * @property {'ambient' | 'story'} kind
  * @property {boolean} selectable   Se puede elegir para un nivel (solo ambientes).
  * @property {string} blurb         Una línea que describe el ambiente en el selector.
@@ -55,8 +56,10 @@ export const SCENE_ID_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
  *   unidades de mundo. 0: el horizonte es la línea del suelo (la cordillera lo tapa
  *   entero). La Costa lo sube para que el mar llegue hasta él y el sol se ponga en
  *   el agua a la vista.
- * @property {{ deep: string }} [sea]  Color del agua profunda; el resto del mar lo
+ * @property {{ deep: string, night?: string, bright?: [number, number] }} [sea]  Color del agua profunda (`night`, de noche; `bright`, skyModel.js); el resto del mar lo
  *   pone el cielo que refleja (skyModel.js). Solo en escenas con capa `sea`.
+ * @property {string} [wardrobe]    Vestuario de los obstáculos (T12, assets/look.js): los
+ *   mismos, dibujados con lo que hay en esa época y perfilados. Sin él, los de siempre.
  * @property {{ tint: string, mix: number, dark: number }} [overcast]  El cielo
  *   cubierto de la escena: hacia qué color va (`tint`), cuánto (`mix`) y cuánto se
  *   oscurece (`dark`) con el arco `overcast` a tope.
@@ -137,7 +140,8 @@ const CITY_SPECTRUM = { type: 'spectrum', id: 'spectrumBars', label: 'Barras del
 // unos 3-4 minutos: entra por la derecha al empezar y sigue a la vista cuando
 // anochece y se enciende (a 0.012 salía por la izquierda a mitad de un nivel rápido).
 const COAST_HORIZON = 120;
-const COAST_SEA = { deep: '#061634' };
+// Turquesa de día: aquí el juego va perfilado (vestuario `pirate`) y cabe un mar claro.
+const COAST_SEA = { deep: '#0e7c94', night: '#0a2a44', bright: [0.92, 0.74] };
 const ISLANDS = { type: 'ridge', id: 'islands', label: 'Islas', color: 'far', rim: 0.8,
     params: { anchor: 'horizon', baseRise: 6, jag: 34, step: 36, seed: 53, parallax: 0.03, gaps: 0.5, gapRun: 3 } };
 const LIGHTHOUSE = { type: 'lighthouse', id: 'lighthouse', label: 'Faro',
@@ -154,6 +158,12 @@ const SEA = { type: 'sea', id: 'sea', label: 'Mar',
 // pensar que la vista avanzaba y la isla no). Son olas que van hacia la isla y
 // rompen en su pared (StoryCliff.js).
 const STORY_SEA = { ...SEA, params: { ...SEA.params, parallax: [0, 0], drift: 26 } };
+// Los Mares piratas (T12.4): los barcos, en el horizonte; lo que vive en el agua, delante
+// de la línea del mar; y los dos planos de costa (piratePlan.js cuenta su historia).
+const FLEET = { type: 'fleet', id: 'fleet', label: 'Barcos y gaviotas' };
+const SEA_LIFE = { type: 'seaLife', id: 'seaLife', label: 'Ballena y orcas', params: { cast: 'coast' } };
+const REEF = { type: 'cove', id: 'coveReef', label: 'Bancos de arena', params: { lane: 'reef' } };
+const COVE = { type: 'cove', id: 'coveShore', label: 'Costa pirata', parts: [{ id: 'coveLights', label: 'Antorchas y faroles' }], params: { lane: 'cove' } };
 const SAND = { type: 'ground', id: 'ground', label: 'Arena', params: { sprite: 'groundSand' } };
 
 // El clima (T02.3): capas que caen delante del paisaje y detrás del juego. La
@@ -191,6 +201,7 @@ export const SCENES = deepFreeze({
     mountains: {
         id: 'mountains',
         label: 'Cordillera',
+        era: 'prehistory',
         kind: 'ambient',
         selectable: true,
         blurb: 'Montañas en el horizonte y un cielo que va del día a la noche con la canción.',
@@ -210,9 +221,10 @@ export const SCENES = deepFreeze({
     coast: {
         id: 'coast',
         label: 'Costa',
+        era: 'pirate',
         kind: 'ambient',
         selectable: true,
-        blurb: 'El mar hasta el horizonte, islas lejanas y un faro que se enciende al anochecer.',
+        blurb: 'Una costa de piratas: bancos de arena, un fuerte y una peña con forma de calavera. De noche, un barco que no debería estar ahí.',
         palette: 'synthwave',
         cycle: 'journey',
         menuHour: 18.2,
@@ -220,9 +232,10 @@ export const SCENES = deepFreeze({
         // ptero (40-114) queda sobre el mar, oscuro, y el cielo jugable es el de
         // siempre (lo vigila el guardián).
         horizonRise: COAST_HORIZON,
+        wardrobe: 'pirate',
         sea: COAST_SEA,
         ...SKY,
-        layers: [ISLANDS, LIGHTHOUSE, SEA, CLOUDS, SAND],
+        layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, COVE, CLOUDS, SAND],
     },
     // Lluvia (T02.3): la Costa bajo una lluvia mansa, sin relámpagos. Arrecia al
     // anochecer (con el clímax) y escampa con el alba. El mar refleja el cielo
@@ -230,6 +243,7 @@ export const SCENES = deepFreeze({
     rain: {
         id: 'rain',
         label: 'Lluvia',
+        era: 'pirate',
         kind: 'ambient',
         selectable: true,
         blurb: 'La costa bajo una lluvia mansa que arrecia al anochecer y escampa con el alba.',
@@ -237,6 +251,7 @@ export const SCENES = deepFreeze({
         cycle: 'journey',
         menuHour: 18.2,
         horizonRise: COAST_HORIZON,
+        wardrobe: 'pirate',
         sea: COAST_SEA,
         overcast: { tint: '#2e3a52', mix: 0.5, dark: 0.15 },
         arc: {
@@ -245,7 +260,7 @@ export const SCENES = deepFreeze({
         },
         fx: CLOSED_SKY_FX,
         ...SKY,
-        layers: [ISLANDS, LIGHTHOUSE, SEA, STORM_CLOUDS, RAIN, SAND],
+        layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, COVE, STORM_CLOUDS, RAIN, SAND],
     },
     // Tormenta (T02.3): la Cordillera bajo una tormenta. Llovizna por la tarde,
     // relámpagos desde el ocaso, la tormenta entera con la noche (que cae con el
@@ -253,13 +268,15 @@ export const SCENES = deepFreeze({
     storm: {
         id: 'storm',
         label: 'Tormenta',
+        era: 'prehistory',
         kind: 'ambient',
         selectable: true,
-        blurb: 'Montañas bajo una tormenta que estalla con el clímax, entre relámpagos, y escampa al amanecer.',
+        blurb: 'Donde cayó la Roca todavía truena. La tormenta estalla con el clímax, y una de las montañas no es una montaña.',
         palette: 'synthwave',
         cycle: 'journey',
         menuHour: 18.2,
         horizonRise: 0,
+        wardrobe: 'prehistory',
         overcast: { tint: '#262b3d', mix: 0.6, dark: 0.22 },
         arc: {
             overcast: [[13, 0.65], [17.25, 0.8], [19.5, 1], [28, 0.85], [30.6, 0.4]],
@@ -268,36 +285,81 @@ export const SCENES = deepFreeze({
         },
         fx: CLOSED_SKY_FX,
         ...SKY,
-        layers: [LIGHTNING, RIDGE_SPECTRUM, FAR_RIDGE, NEAR_RIDGE, STORM_CLOUDS, RAIN, GROUND],
+        layers: [LIGHTNING, { type: 'titan', id: 'titan', label: 'El que duerme' }, RIDGE_SPECTRUM, FAR_RIDGE, NEAR_RIDGE, STORM_CLOUDS, RAIN, GROUND],
     },
-    // Nieve (T02.3): la Cordillera nevada. El filo de las crestas es nieve a
-    // cualquier hora; la nevada empieza suave, arrecia hacia el clímax y amaina
-    // con el alba, que llega sobre la nieve recién caída.
+    // Era glacial (T12.2; hasta entonces, "Nieve": la Cordillera nevada). Un mar
+    // helado: picos en el horizonte, la orilla por la que anda la manada de mamuts,
+    // icebergs, un arco y una costa con pinos y una cueva con lumbre. La nevada
+    // empieza suave, arrecia hacia el clímax y amaina con el alba; con ella va la
+    // historia de la cría que se queda atrás (glacierPlan.js, `HERD_TRACKS`).
     snow: {
         id: 'snow',
-        label: 'Nieve',
+        label: 'Era glacial',
+        era: 'ice',
         kind: 'ambient',
         selectable: true,
-        blurb: 'Montañas nevadas y una nevada que arrecia hacia el clímax y amaina con el alba.',
-        palette: 'synthwave',
+        blurb: 'Un mar helado con icebergs, pinos nevados y una manada de mamuts. La nevada arrecia con el clímax y amaina al alba.',
+        palette: 'glacial',
         cycle: 'journey',
-        menuHour: 18.2,
-        horizonRise: 0,
-        overcast: { tint: '#46506c', mix: 0.35, dark: 0.08 },
+        menuHour: 17.6,
+        horizonRise: COAST_HORIZON,
+        wardrobe: 'ice',
+        sea: { deep: '#1560a6', night: '#0b2348', bright: [0.92, 0.84] },
+        overcast: { tint: '#46587c', mix: 0.35, dark: 0.08 },
         // De noche, con la nevada entera, el cielo se cierra: los copos no se
         // confunden con las estrellas.
         arc: {
-            overcast: [[13, 0.45], [18.85, 0.6], [19.5, 0.9], [27, 0.8], [29, 0.45], [30.6, 0.15]],
+            overcast: [[13, 0.05], [17.25, 0.15], [18.85, 0.5], [19.5, 0.9], [27, 0.8], [29, 0.3], [30.6, 0.05]],
             snow: [[13, 0.3], [17.25, 0.45], [19.5, 1], [27, 0.7], [29, 0.3], [30.6, 0.06]],
         },
         ...SKY,
         layers: [
-            RIDGE_SPECTRUM,
-            { ...FAR_RIDGE, snowRim: 0.9, parts: [{ id: 'ridgeSnow', label: 'Nieve de las crestas' }] },
-            { ...NEAR_RIDGE, snowRim: 0.7, parts: [{ id: 'ridgeSnow', label: 'Nieve de las crestas' }] },
+            { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'icePeaks' } },
+            { type: 'glacier', id: 'icePeaks', label: 'Picos', params: { lane: 'peaks' } },
+            { type: 'glacier', id: 'iceShelf', label: 'Orilla helada', params: { lane: 'shelf' } },
+            { type: 'herd', id: 'mammoths', label: 'Mamuts' },
+            SEA,
+            { type: 'glacier', id: 'icebergs', label: 'Icebergs y arco', params: { lane: 'sea' } },
+            { type: 'glacier', id: 'iceCoast', label: 'Costa helada', parts: [{ id: 'iceHearth', label: 'Lumbre de la cueva' }], params: { lane: 'coast' } },
             CLOUDS,
             SNOW,
             { type: 'ground', id: 'ground', label: 'Suelo nevado', params: { sprite: 'groundSnow' } },
+        ],
+    },
+    // Prehistoria (T12.5): el valle de Daino, la noche que cayó la Gran Roca. Una laguna
+    // entre la selva, dinosaurios comiendo a la orilla y un volcán que humea. Al atardecer
+    // una luz crece en el cielo; cae con el clímax, el volcán estalla y todos corren. Quien
+    // llega al alba encuentra a los suyos (valleyPlan.js, `VALLEY_CAST`).
+    valley: {
+        id: 'valley',
+        label: 'Prehistoria',
+        era: 'prehistory',
+        kind: 'ambient',
+        selectable: true,
+        blurb: 'El valle de Daino: dinosaurios a la orilla, un volcán y, con el clímax, la noche que cayó la Gran Roca.',
+        palette: 'amber',
+        cycle: 'rockfall',
+        menuHour: 17.9,
+        horizonRise: COAST_HORIZON,
+        wardrobe: 'prehistory',
+        sea: { deep: '#12606c', night: '#0c2c3e', bright: [0.92, 0.86] },
+        arc: {
+            embers: [[13, 0], [19.5, 0], [19.8, 1], [26, 0.7], [28.5, 0.2], [29.5, 0]],
+        },
+        ...SKY,
+        layers: [
+            { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'valleyRange' } },
+            { type: 'rock', id: 'greatRock', label: 'La Gran Roca' },
+            { type: 'valley', id: 'valleyRange', label: 'Montes y volcán', parts: [{ id: 'volcanoFire', label: 'Fuego y humo' }], params: { lane: 'range' } },
+            { type: 'valley', id: 'valleyJungle', label: 'Selva del fondo', params: { lane: 'jungle' } },
+            { type: 'valley', id: 'valleyShore', label: 'Orilla', params: { lane: 'shore' } },
+            { type: 'dinosaurs', id: 'dinosaurs', label: 'Dinosaurios' },
+            SEA,
+            { type: 'valley', id: 'valleyLagoon', label: 'Islotes', params: { lane: 'lagoon' } },
+            { type: 'valley', id: 'valleyBank', label: 'Ribera cercana', params: { lane: 'bank' } },
+            CLOUDS,
+            { type: 'snow', id: 'embers', label: 'Brasas', params: { arc: 'embers', color: 0xff8a3c, count: 70, fallPxS: [22, 54], swayPxS: 26, parallax: [0.12, 0.45], nearShare: 0.3 } },
+            { type: 'ground', id: 'ground', label: 'Hierba', params: { sprite: 'groundGrass' } },
         ],
     },
     // Ciudad de noche (T02.4): una noche entera (ciclo `nocturne`). La canción
@@ -306,13 +368,15 @@ export const SCENES = deepFreeze({
     city: {
         id: 'city',
         label: 'Ciudad de noche',
+        era: 'city',
         kind: 'ambient',
         selectable: true,
-        blurb: 'La noche entera en la ciudad: se enciende al empezar, vive su medianoche en el clímax y amanece.',
+        blurb: 'La noche entera en la ciudad, con su museo. Al llegar la medianoche hay fuegos artificiales y alguien baja de su pedestal.',
         palette: 'synthwave',
         cycle: 'nocturne',
         menuHour: 21.5,
         horizonRise: 0,
+        wardrobe: 'city',
         arc: {
             windows: [[18.6, 0], [19.6, 0.5], [24, 0.9], [27, 0.55], [29, 0.3], [30.6, 0.06]],
         },
@@ -322,6 +386,8 @@ export const SCENES = deepFreeze({
             // hasta el más bajo (el horizonte, con su neblina, no asoma cerca del
             // suelo, y el guardián lo sabe). Los cercanos dejan huecos.
             // Detrás de ellos, el espectro: luz que sube de entre los tejados.
+            { type: 'fireworks', id: 'fireworks', label: 'Fuegos artificiales' },
+            { type: 'airship', id: 'airship', label: 'Dirigible' },
             CITY_SPECTRUM,
             { type: 'skyline', id: 'cityFar', label: 'Edificios lejanos', color: 'far',
                 parts: [
@@ -329,9 +395,19 @@ export const SCENES = deepFreeze({
                     { id: 'cityBeacons', label: 'Luces de las antenas' },
                 ],
                 params: { seed: 5, minW: 5, maxW: 12, minH: 24, maxH: 50, gapMax: 0, antennaChance: 0.5, stepChance: 0.25, parallax: 0.05, windowAlpha: 0.72 } },
+            // Por el viaducto pasan el tren y, desde medianoche, el esqueleto del museo.
+            { type: 'city', id: 'cityRail', label: 'Viaducto', params: { lane: 'rail' } },
+            { type: 'cityFolk', id: 'cityFolk', label: 'Tren y esqueleto' },
             { type: 'skyline', id: 'cityNear', label: 'Edificios cercanos', color: 'near',
                 parts: [{ id: 'cityWindows', label: 'Ventanas' }],
                 params: { seed: 41, minW: 6, maxW: 14, minH: 9, maxH: 22, gapMax: 2, antennaChance: 0, stepChance: 0.3, parallax: 0.1, windowAlpha: 1 } },
+            { type: 'city', id: 'cityAvenue', label: 'Avenida',
+                parts: [
+                    { id: 'cityMuseum', label: 'Vitrina del museo' },
+                    { id: 'cityNeon', label: 'Dinosaurio de neón' },
+                    { id: 'cityEqualizer', label: 'Valla de la música' },
+                ],
+                params: { lane: 'avenue' } },
             CLOUDS,
             { type: 'ground', id: 'ground', label: 'Calle', params: { sprite: 'groundCity' } },
         ],
@@ -346,12 +422,14 @@ export const SCENES = deepFreeze({
     'one-day': {
         ...ONE_DAY_SKY,
         label: 'El destello verde',
+        era: 'pirate',
         kind: 'story',
         selectable: false,
         blurb: 'One Day: la despedida en el mar, diez años de espera y el regreso con el destello verde.',
         cycle: 'story',
         story: ONE_DAY,
         greenFlash: true,
+        wardrobe: 'pirate',
         // Los efectos, lo esencial y con sus colores (T03.1, decisión del user): late
         // la línea del suelo, titilan las estrellas de la noche de la espera y el
         // drop sigue teniendo su momento. Nada toca el horizonte, el sol, el mar ni
@@ -376,6 +454,7 @@ export const SCENES = deepFreeze({
                 parts: [{ id: 'storySpray', label: 'Agua y estela' }, { id: 'storyShipLamp', label: 'Luces de popa' }],
                 params: { tracks: ONE_DAY.tracks.ship } },
             STORY_SEA,
+            { ...SEA_LIFE, label: 'Ballena', params: { cast: 'oneDay' } },
             { type: 'storyCliff', id: 'storyCliff', label: 'La isla',
                 parts: [
                     { id: 'storyFigures', label: 'Ella y el hijo' },

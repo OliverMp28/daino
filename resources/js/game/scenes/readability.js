@@ -17,6 +17,16 @@
 // No se miden el disco y el halo del sol ni la luna: son locales y un obstáculo
 // los cruza en décimas.
 //
+// CON VESTUARIO (T12, assets/look.js) lo que se juega va PERFILADO: un contorno casi
+// negro de una celda. La silueta la da el contorno contra el dibujo (≥ 4.5:1 siempre, y
+// eso se mide), así que el fondo puede ser claro: nieve, hielo, un día celeste. Lo que
+// queda por vigilar es que detrás no haya una MANCHA del mismo color que lo que se juega
+// (backdrops.js mide manchas de un cuarto del Dino, no detalles). Se mide en distancia de
+// color (OKLab) y no en luminancia: un cristal violeta delante del hielo azul mide 1:1 y
+// se ve a la primera. Calibrado con capturas de la Era glacial a todas las horas, con lo
+// más parecido delante de lo más parecido: el Dino blanco sobre la nieve al sol queda a
+// 0.105 y el bloque de hielo que cuelga, a 0.057; los dos se leen sin buscarlos.
+//
 // Las alturas y los colores salen del registro de obstáculos (config.js) y de la
 // paleta del pixel art (assets/palette.js): un obstáculo nuevo entra solo en la
 // prueba, y si su sprite no tiene color asignado aquí, la prueba lo dice.
@@ -25,10 +35,14 @@
 // mar, islas, el faro… Y el cielo empieza en el horizonte de la escena
 // (`horizonRise`), no siempre en el suelo.
 
-import { PALETTE } from '../assets/palette.js';
+import { OUTLINE_INK, PALETTE } from '../assets/palette.js';
+import { CITY_WARDROBE } from '../assets/wardrobes/city.js';
+import { ICE_WARDROBE } from '../assets/wardrobes/ice.js';
+import { PIRATE_WARDROBE } from '../assets/wardrobes/pirate.js';
+import { PREHISTORY_WARDROBE } from '../assets/wardrobes/prehistory.js';
 import { CORRIDOR_HEIGHT_PX, GROUND_OFFSET_PX, MODE_COLORS, OBSTACLE_KIND, WORLD_VIEW } from '../config.js';
 import { sceneBackdrops } from './backdrops.js';
-import { contrastRatio, hexToRgb } from './color.js';
+import { contrastRatio, hexToRgb, rgbToOklab } from './color.js';
 import { skyColorAt } from './skyModel.js';
 
 export const READABILITY_RULES = Object.freeze({
@@ -41,6 +55,18 @@ export const READABILITY_RULES = Object.freeze({
     stepPx: 8,
 });
 
+/** Con el juego perfilado (escenas con vestuario). */
+export const OUTLINED_RULES = Object.freeze({
+    /** El dibujo contra su contorno: la silueta. */
+    edge: 4.5,
+    /** Distancia de color a la mancha de detrás: el jugador, y todo lo demás. */
+    dinoGap: 0.1,
+    gap: 0.05,
+});
+
+/** Los vestuarios que declaran las escenas (aquí se miden todos; el juego los carga aparte). */
+export const WARDROBES = Object.freeze({ city: CITY_WARDROBE, ice: ICE_WARDROBE, pirate: PIRATE_WARDROBE, prehistory: PREHISTORY_WARDROBE });
+
 /** Carácter de la paleta que domina cada sprite de obstáculo (su cuerpo). */
 export const SPRITE_BODY = Object.freeze({
     cactusSmall: 'G',
@@ -51,8 +77,13 @@ export const SPRITE_BODY = Object.freeze({
     orbA: 'r',
 });
 
-/** Carácter del cuerpo de un sprite (las hileras de cactus son cactus). */
-export function spriteBody(sprite) {
+/**
+ * Carácter del cuerpo de un sprite (las hileras de cactus son cactus), con el dibujo
+ * de un vestuario si lo cambia (`bodies`: por el nombre o por la familia, sin su número).
+ */
+export function spriteBody(sprite, wardrobe = null) {
+    const own = wardrobe?.bodies[sprite] ?? wardrobe?.bodies[sprite.replace(/\d+[AB]?$/, '')];
+    if (own !== undefined) return own;
     if (sprite.startsWith('cactusRow')) return 'G';
     // El paso de medusa: su cactus ya lo mide el saguaro; aquí cuenta la medusa.
     if (sprite.startsWith('gate')) return 'Z';
@@ -64,15 +95,16 @@ export function spriteBody(sprite) {
  * Lo que se juega: color, umbral y franja de alturas sobre el suelo (unidades
  * de mundo). Sale del registro de obstáculos.
  *
+ * @param {object | null} [wardrobe]  El vestuario de la escena, si lo tiene.
  * @returns {Array<{ id: string, color: number[], min: number, from: number, to: number }>}
  */
-export function playSubjects() {
+export function playSubjects(wardrobe = null) {
     const R = READABILITY_RULES;
     const out = [{ id: 'Dino', color: hexToRgb(PALETTE.W), min: R.dino, from: 0, to: R.dinoTopPx }];
     const seen = new Set();
     for (const [kind, def] of Object.entries(OBSTACLE_KIND)) {
         const sprite = def.sprites[0];
-        const ch = spriteBody(sprite);
+        const ch = spriteBody(sprite, wardrobe);
         if (ch === null) throw new Error(`readability: el sprite "${sprite}" (${kind}) no tiene color en SPRITE_BODY`);
         // Un kind que no llena su caja dice a qué alturas dibuja ese color (`drawn`).
         for (const [low, high] of def.drawn ?? [[def.altitude, def.altitude + def.h]]) {
@@ -101,7 +133,8 @@ export function heightToSkyFrac(heightPx, viewHeight = WORLD_VIEW.targetHeight, 
 }
 
 /**
- * Fallos de legibilidad de un estado del cielo. Vacío = todo se lee.
+ * Fallos de legibilidad de un estado del cielo. Vacío = todo se lee. `ratio` es el
+ * contraste o, con el juego perfilado, la distancia de color.
  *
  * `opts.sky` (T03.1): el cielo CON efectos. Recibe el color del cielo a una altura
  * y devuelve el que queda con ellos; el guardián mide ese (tests/js/fx-guard.test.mjs
@@ -116,26 +149,64 @@ export function heightToSkyFrac(heightPx, viewHeight = WORLD_VIEW.targetHeight, 
 export function checkReadability(state, scene, opts = {}) {
     const R = READABILITY_RULES;
     const rise = scene.horizonRise ?? 0;
-    const spans = sceneBackdrops(scene);
+    const { spans, subjects, outlined } = sceneCheck(scene);
     // Por debajo del horizonte, o de lo que alguna capa tapa siempre, no asoma el cielo.
     const skyFrom = Math.max(rise, ...spans.map((b) => b.solid));
     const failures = [];
     const tmp = [0, 0, 0];
-    for (const s of playSubjects()) {
+    // Lo que hay detrás a cada altura se calcula una vez, no una por obstáculo.
+    const behind = new Map();
+    const backdropsAt = (h) => {
+        let list = behind.get(h);
+        if (list !== undefined) return list;
+        list = [];
+        if (h >= skyFrom) {
+            const sky = skyColorAt(state, heightToSkyFrac(h, undefined, rise), tmp).slice();
+            list.push(['cielo', opts.sky ? opts.sky(sky, h) : sky]);
+        }
+        for (const b of spans) {
+            if (h >= b.from && h <= b.to) list.push([b.id, Array.from(b.colorAt(state, h, tmp))]);
+        }
+        behind.set(h, list);
+        return list;
+    };
+    for (const s of subjects) {
         for (let h = s.from; h <= s.to; h += R.stepPx) {
-            const backdrops = [];
-            if (h >= skyFrom) {
-                const sky = skyColorAt(state, heightToSkyFrac(h, undefined, rise), tmp).slice();
-                backdrops.push(['cielo', opts.sky ? opts.sky(sky, h) : sky]);
-            }
-            for (const b of spans) {
-                if (h >= b.from && h <= b.to) backdrops.push([b.id, Array.from(b.colorAt(state, h, tmp))]);
-            }
-            for (const [name, color] of backdrops) {
-                const ratio = contrastRatio(s.color, color);
-                if (ratio < s.min) failures.push({ subject: s.id, heightPx: h, backdrop: name, ratio, min: s.min });
+            for (const [name, color] of backdropsAt(h)) {
+                const ratio = outlined ? colorGap(s.color, color) : contrastRatio(s.color, color);
+                const min = !outlined ? s.min : s.id === 'Dino' ? OUTLINED_RULES.dinoGap : OUTLINED_RULES.gap;
+                if (ratio < min) failures.push({ subject: s.id, heightPx: h, backdrop: name, ratio, min });
             }
         }
     }
     return failures;
+}
+
+const checks = new WeakMap();
+
+/** Lo que no cambia con la hora: los fondos de la escena y lo que se juega delante. */
+function sceneCheck(scene) {
+    let c = checks.get(scene);
+    if (c !== undefined) return c;
+    const wardrobe = scene.wardrobe === undefined ? null : WARDROBES[scene.wardrobe];
+    if (wardrobe === undefined) throw new Error(`readability: el vestuario "${scene.wardrobe}" (escena "${scene.id}") no está en WARDROBES`);
+    c = { spans: sceneBackdrops(scene), subjects: playSubjects(wardrobe), outlined: wardrobe !== null };
+    checks.set(scene, c);
+    return c;
+}
+
+const labA = [0, 0, 0];
+const labB = [0, 0, 0];
+
+/** Distancia de color (OKLab; 0.02 ya se nota). */
+function colorGap(a, b) {
+    const x = rgbToOklab(a, labA);
+    const y = rgbToOklab(b, labB);
+    return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
+
+/** La silueta de lo que se juega con un vestuario: cada dibujo contra su contorno. */
+export function outlineContrasts(wardrobe) {
+    const ink = hexToRgb(OUTLINE_INK);
+    return playSubjects(wardrobe).map((s) => ({ subject: s.id, ratio: contrastRatio(s.color, ink) }));
 }

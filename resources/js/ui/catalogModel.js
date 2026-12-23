@@ -11,6 +11,7 @@
 
 import { mergeBest } from '../storage/localBests.js';
 import { DIFFICULTY_NAMES } from '../game/levels/difficulty.js';
+import { ERAS, JOURNEY_LINE, eraOf } from '../game/scenes/eras.js';
 import { DEFAULT_SCENE, SELECTABLE_SCENES, autoSceneId, playSceneId, resolveScene } from '../game/scenes/registry.js';
 import { coverSpec, sceneCoverSpec } from './coverModel.js';
 import { publishView, PUBLISH_STATE } from './publishModel.js';
@@ -144,6 +145,32 @@ export function cardView(level, localBest = null, opts = {}) {
         /** Lo que anuncia la tarjeta a un lector de pantalla: qué hace pulsarla. */
         actionLabel: `${actionLabel}. ${difficulty.label}. ${duration}.`,
     };
+}
+
+// --------------------------- El viaje por eras (T12) ---------------------------
+
+/**
+ * El catálogo público, contado como un viaje: los oficiales por era (la de su escenario)
+ * y, después, lo publicado por los jugadores. Todo abierto: es un orden, no un camino
+ * con puertas. Dentro de cada era se respeta el orden de la API (de fácil a difícil).
+ *
+ * @param {object[]} items                       Niveles de la pestaña «Todos».
+ * @param {(level: object) => boolean} isDone    Si quien mira lo ha superado.
+ * @returns {{ intro: string | null, sections: Array<{ id: string, label: string, line: string, done: number | null, total: number, items: object[] }> }}
+ *          `done`: null en lo de los jugadores (no es una lista que se complete).
+ */
+export function catalogSections(items, isDone) {
+    const official = items.filter((l) => l.is_official === true);
+    const byEra = new Map(ERAS.map((e) => [e.id, []]));
+    for (const level of official) byEra.get(eraOf(resolveScene(playSceneId(level))).id).push(level);
+    const sections = ERAS
+        .filter((e) => byEra.get(e.id).length > 0)
+        .map((e) => ({ ...e, done: byEra.get(e.id).filter(isDone).length, total: byEra.get(e.id).length, items: byEra.get(e.id) }));
+    const players = items.filter((l) => l.is_official !== true);
+    if (players.length > 0) {
+        sections.push({ id: 'players', label: 'De los jugadores', line: 'Canciones que ha publicado quien juega.', done: null, total: players.length, items: players });
+    }
+    return { intro: official.length > 0 ? JOURNEY_LINE : null, sections };
 }
 
 // --------------------------- Escenario (T02.1) ---------------------------

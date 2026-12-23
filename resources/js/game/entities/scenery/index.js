@@ -48,6 +48,19 @@ export const LAZY_LAYER_TYPES = Object.freeze({
     skyline: () => import('./Skyline.js').then((m) => m.createSkylineLayer),
     storyShip: () => import('./StoryShip.js').then((m) => m.createStoryShipLayer),
     storyCliff: () => import('./StoryCliff.js').then((m) => m.createStoryCliffLayer),
+    glacier: () => import('./Glacier.js').then((m) => m.createGlacierLayer),
+    herd: () => import('./Herd.js').then((m) => m.createHerdLayer),
+    valley: () => import('./Valley.js').then((m) => m.createValleyLayer),
+    dinosaurs: () => import('./Dinosaurs.js').then((m) => m.createDinosaurLayer),
+    rock: () => import('./Rock.js').then((m) => m.createRockLayer),
+    cove: () => import('./Cove.js').then((m) => m.createCoveLayer),
+    fleet: () => import('./SeaFolk.js').then((m) => m.createFleetLayer),
+    seaLife: () => import('./SeaFolk.js').then((m) => m.createSeaLifeLayer),
+    city: () => import('./City.js').then((m) => m.createCityLayer),
+    cityFolk: () => import('./CityFolk.js').then((m) => m.createCityFolkLayer),
+    airship: () => import('./CityFolk.js').then((m) => m.createAirshipLayer),
+    titan: () => import('./Titan.js').then((m) => m.createTitanLayer),
+    fireworks: () => import('./Fireworks.js').then((m) => m.createFireworksLayer),
 });
 
 /** Implementaciones disponibles ya (las del bundle y las que se han cargado). */
@@ -66,8 +79,9 @@ export function layerTypesReady(scene) {
 }
 
 /**
- * Carga las capas que le falten a una escena. Idempotente; rechaza si un tipo
- * no existe o su chunk no llega (sin red, por ejemplo).
+ * Carga las capas que le falten a una escena y deja dibujado el arte de las que lo
+ * hacen por adelantado (`prepare`, prepare.js). Idempotente; rechaza si un tipo no
+ * existe o su chunk no llega (sin red, por ejemplo).
  *
  * @param {import('../../scenes/registry.js').SceneDef} scene
  */
@@ -83,4 +97,6 @@ export async function loadLayerTypes(scene) {
         }
         return loading.get(l.type);
     }));
+    // De una en una: cada una suelta el hilo cuando le toca.
+    for (const l of scene.layers) await ready.get(l.type).prepare?.(l);
 }

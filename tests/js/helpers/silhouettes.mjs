@@ -17,8 +17,8 @@ const GROUND = 1000;
 const REACH = 16;
 
 /** Celdas opacas de un dibujo, como lista de [columna, fila]; `flipY`: reflejado en vertical. */
-function cellsOf(name, flipY = false) {
-    const rows = SPRITES[name];
+function cellsOf(name, flipY = false, sprites = {}) {
+    const rows = sprites[name] ?? SPRITES[name];
     const out = [];
     for (let y = 0; y < rows.length; y++) {
         for (let x = 0; x < rows[y].length; x++) {
@@ -87,14 +87,16 @@ export const POSES = Object.freeze({
  * @param {string} kind
  * @param {(figure: number, bounds: object, def: object, x: number, y: number, scratch: object) => boolean} [hit]
  *        La colisión a medir; por defecto, la del juego. (Para comparar con otra regla.)
+ * @param {Record<string, ReadonlyArray<string>>} [sprites]  El vestuario de una época
+ *        (assets/wardrobes/): otro dibujo para el mismo obstáculo.
  * @returns {{ gap: number, hits: number, at: { height: number, obstacleX: number, frames: string } | null }}
  *          `hits` = posiciones con choque; `gap` 0 si no hay ninguna.
  */
-export function worstVisibleGap(poseId, kind, hit = obstacleHit) {
+export function worstVisibleGap(poseId, kind, hit = obstacleHit, sprites = {}) {
     const pose = POSES[poseId];
     const def = OBSTACLE_KIND[kind];
     const ceiling = def.surface === 'ceiling';
-    const fields = def.sprites.map((name) => ({ name, shape: cellsOf(name, ceiling), field: null }));
+    const fields = def.sprites.map((name) => ({ name, shape: cellsOf(name, ceiling, sprites), field: null }));
     for (const f of fields) f.field = distanceField(f.shape);
     const dinos = pose.frames.map((name) => ({ name, ...cellsOf(name, pose.flipY === true) }));
 

@@ -53,6 +53,13 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
  */
 const REFRESH_MARGIN_MS = 60_000;
 
+/**
+ * Lo que la página trae del servidor sobre quién mira (HomeController::sessionHint,
+ * T10): 'none' (no hay sesión: no hace falta preguntar), `{ username, avatar_url }`
+ * (la hay: se enseña mientras llega el token) o null (no se sabe).
+ */
+const pageSession = readPageSession();
+
 let accessToken = null;
 let csrfToken = null;
 /** Cuándo caduca el access token, en el reloj de ESTE equipo (ms). 0 = no se sabe (embebido). */
@@ -67,6 +74,19 @@ let sessionLost = false;
 /** Embebido: aviso programado para la hora en que caduca el token del portal. */
 let bridgeExpiryTimer = null;
 const authChangeHandlers = new Set();
+
+function readPageSession() {
+    const raw = document.querySelector('meta[name="daino:session"]')?.getAttribute('content') ?? '';
+    if (raw === 'none') return 'none';
+    try {
+        const who = JSON.parse(raw);
+        return typeof who?.username === 'string' && who.username !== ''
+            ? { username: who.username, avatar_url: typeof who.avatar_url === 'string' ? who.avatar_url : null }
+            : null;
+    } catch {
+        return null;
+    }
+}
 
 function emitAuthChange(kind /* 'login' | 'logout' | 'token-refreshed' */) {
     for (const fn of authChangeHandlers) {
@@ -167,7 +187,8 @@ export function init() {
                     });
                 });
             });
-        } else {
+        } else if (pageSession !== 'none') {
+            // (Con 'none' el servidor ya ha dicho que no hay nadie: anónimo desde ya.)
             try {
                 const r = await fetch('/api/me/token', {
                     method: 'GET',
@@ -474,6 +495,17 @@ async function doUpload(path, formData) {
  */
 export function isIdentityKnown() {
     return initialized;
+}
+
+/**
+ * Quién será, según la página, mientras se comprueba su sesión: `{ username,
+ * avatar_url }` para enseñar, no una identidad (sin `vout_id` ni token). null si
+ * no hay nadie, si no se sabe o si ya se sabe de verdad (`getUser()`).
+ * Dentro del portal la identidad es la de Vout, no la de la cookie: nunca.
+ */
+export function expectedUser() {
+    if (initialized || pageSession === 'none' || isBridgeEmbedded()) return null;
+    return pageSession;
 }
 
 /** Devuelve el user hidratado, o null si anónimo. */

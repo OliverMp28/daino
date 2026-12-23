@@ -194,9 +194,11 @@ test('destellos: lo que late con el pulso no llega a ser un destello, ni de día
             }
         }
     }
-    // De noche el bombeo va entero; de día, el tope lo recorta un poco. Y de día se ve.
+    // De noche el bombeo va entero; de día, el tope lo recorta un poco. Y de día se ve:
+    // en los cielos más claros (el hielo, el valle) se quita menos color porque la misma
+    // fracción cambia más luz.
     assert.ok(Math.abs(nightDim - 0.29) < 1e-6, `bombeo de noche: ${nightDim}`);
-    assert.ok(dayDim > 0.15 && dayDim < 0.29, `bombeo de día: ${dayDim}`);
+    assert.ok(dayDim > 0.12 && dayDim < 0.29, `bombeo de día: ${dayDim}`);
     assert.ok(maxDimFor(0.2) < maxDimFor(0.1));
     assert.equal(maxDimFor(0.01), 1, 'un cielo oscuro no puede dar un destello');
 });

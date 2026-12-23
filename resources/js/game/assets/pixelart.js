@@ -15,7 +15,7 @@
 // aquí en paleta "retro-pixel neón" para brillar sobre el shader oscuro
 // (decisión del rediseño visual, Jul 2026). NO se copian los PNGs del legacy.
 
-import { Texture } from 'pixi.js';
+import { Rectangle, Texture } from 'pixi.js';
 import { PIXEL_SCALE } from '../config.js';
 import { PALETTE } from './palette.js';
 import { SPRITES } from './sprites.js';
@@ -67,19 +67,44 @@ function rasterize(rows, overrides) {
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(w, h);
+    writeRows(image, rows, 0, 0, 0, 0, w, h, overrides);
+    ctx.putImageData(image, 0, 0);
+    return canvas;
+}
 
+/** '#rrggbb' → [r, g, b], una vez por color. */
+const RGB = new Map();
+function rgbOf(hex) {
+    let c = RGB.get(hex);
+    if (c === undefined) {
+        c = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+        RGB.set(hex, c);
+    }
+    return c;
+}
+
+/**
+ * Escribe un trozo (sx, sy, w, h) de un dibujo en (dx, dy) de una imagen. Píxel a píxel:
+ * con `fillRect` por celda, un animal grande con todas sus posturas tardaba segundos.
+ */
+function writeRows(image, rows, sx, sy, dx, dy, w, h, overrides) {
+    const { data, width } = image;
     for (let y = 0; y < h; y++) {
-        const row = rows[y];
-        for (let x = 0; x < row.length; x++) {
-            const ch = row[x];
-            if (ch === '.' || ch === ' ') continue;
+        const row = rows[sy + y];
+        let i = ((dy + y) * width + dx) * 4;
+        for (let x = 0; x < w; x++, i += 4) {
+            const ch = row[sx + x];
+            if (ch === undefined || ch === '.' || ch === ' ') continue;
             const color = (overrides && overrides[ch]) || PALETTE[ch];
             if (!color) continue; // carácter desconocido = transparente
-            ctx.fillStyle = color;
-            ctx.fillRect(x, y, 1, 1);
+            const c = rgbOf(color);
+            data[i] = c[0];
+            data[i + 1] = c[1];
+            data[i + 2] = c[2];
+            data[i + 3] = 255;
         }
     }
-    return canvas;
 }
 
 /**
@@ -126,6 +151,114 @@ export function artTexture(key, rows) {
     if (tex) return tex;
     tex = Texture.from(rasterize(rows, null));
     tex.source.scaleMode = 'nearest';
+    cache.set(cacheKey, tex);
+    return tex;
+}
+
+/** Ancho de una hoja de `artSheet`, en píxeles del arte. */
+const SHEET_WIDTH = 1024;
+const sheets = new Map();
+
+/**
+ * Muchos dibujos en UNA textura (T12): las posturas de quien anda por un paisaje.
+ *
+ * Cambiar un sprite a otra textura obliga a Pixi a rehacer la lista de dibujo de la
+ * escena; a otro trozo de la misma, no. Cada dibujo se guarda recortado a lo que pinta
+ * (`trim`): quien lo coloca lo ve con su tamaño entero, y el aire no cuesta.
+ *
+ * @param {string} key  Única entre todo el arte.
+ * @param {Record<string, ReadonlyArray<string>>} drawings
+ * @returns {Record<string, Texture>}
+ */
+export function artSheet(key, drawings) {
+    let out = sheets.get(key);
+    if (out) return out;
+    // En estantes, de alto a bajo.
+    const boxes = Object.entries(drawings).map(([name, rows]) => ({ name, rows, box: inkBox(rows) })).sort((a, b) => b.box.height - a.box.height);
+    let [x, y, shelf] = [0, 0, 0];
+    for (const b of boxes) {
+        if (x + b.box.width > SHEET_WIDTH) {
+            x = 0;
+            y += shelf + 1;
+            shelf = 0;
+        }
+        b.at = [x, y];
+        x += b.box.width + 1;
+        shelf = Math.max(shelf, b.box.height);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = SHEET_WIDTH;
+    canvas.height = y + shelf;
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(canvas.width, canvas.height);
+    for (const { rows, box, at } of boxes) writeRows(image, rows, box.x, box.y, at[0], at[1], box.width, box.height, null);
+    ctx.putImageData(image, 0, 0);
+    const { source } = Texture.from(canvas);
+    source.scaleMode = 'nearest';
+    out = Object.fromEntries(boxes.map(({ name, rows, box, at }) => [name, new Texture({
+        source,
+        frame: new Rectangle(at[0], at[1], box.width, box.height),
+        orig: new Rectangle(0, 0, rows[0].length, rows.length),
+        trim: box,
+    })]));
+    sheets.set(key, out);
+    return out;
+}
+
+/** El rectángulo que pinta un dibujo (una celda vacía si no pinta nada). */
+function inkBox(rows) {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -1, -1];
+    rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+            if (row[x] === '.') continue;
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            y0 = Math.min(y0, y);
+            y1 = Math.max(y1, y);
+        }
+    });
+    return x1 < 0 ? new Rectangle(0, 0, 1, 1) : new Rectangle(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+}
+
+/**
+ * El mismo dibujo con un contorno de una celda por fuera (T12, assets/look.js). La
+ * textura se presenta con el tamaño del dibujo SIN contorno (`trim` negativo): quien
+ * la coloca, la ancla o la gira no nota la diferencia.
+ *
+ * @param {string} key
+ * @param {ReadonlyArray<string>} rows
+ * @param {string} ink      Color del contorno.
+ * @param {string} [skinId]
+ * @returns {Texture}
+ */
+export function outlinedTexture(key, rows, ink, skinId = 'classic') {
+    const skin = DINO_SKINS[normalizeSkinId(skinId)];
+    const variant = skin.overrides ? normalizeSkinId(skinId) : 'classic';
+    const cacheKey = `${key}@${variant}+${ink}`;
+    let tex = cache.get(cacheKey);
+    if (tex) return tex;
+
+    const art = rasterize(rows, skin.overrides);
+    const canvas = document.createElement('canvas');
+    canvas.width = art.width + 2;
+    canvas.height = art.height + 2;
+    const ctx = canvas.getContext('2d');
+    // El dibujo desplazado a los cuatro lados y teñido entero: la mancha del contorno.
+    for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) ctx.drawImage(art, dx, dy);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(art, 1, 1);
+
+    const source = Texture.from(canvas).source;
+    source.scaleMode = 'nearest';
+    tex = new Texture({
+        source,
+        frame: new Rectangle(0, 0, canvas.width, canvas.height),
+        orig: new Rectangle(0, 0, art.width, art.height),
+        trim: new Rectangle(-1, -1, canvas.width, canvas.height),
+    });
     cache.set(cacheKey, tex);
     return tex;
 }

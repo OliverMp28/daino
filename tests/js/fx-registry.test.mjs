@@ -157,7 +157,7 @@ test('el espectro tiene sitio en cada ambiente: barras tras una silueta o el mar
             const hostIdx = sc.layers.findIndex((l) => l.id === b.params.host);
             assert.ok(hostIdx >= 0, `${sc.id}: la anfitriona "${b.params.host}" no existe`);
             assert.ok(sc.layers.indexOf(b) < hostIdx, `${sc.id}: las barras van DETRÁS de su anfitriona`);
-            assert.ok(['ridge', 'skyline'].includes(sc.layers[hostIdx].type), `${sc.id}: la anfitriona tiene silueta`);
+            assert.ok(['ridge', 'skyline', 'glacier', 'valley'].includes(sc.layers[hostIdx].type), `${sc.id}: la anfitriona tiene silueta`);
         }
         const ids = sceneElements(sc).map((e) => e.id);
         if (bars.length > 0) assert.ok(ids.includes('spectrumBars'), sc.id);

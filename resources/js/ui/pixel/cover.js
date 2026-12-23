@@ -19,6 +19,10 @@ import { hexToRgb } from '../../game/scenes/color.js';
 import { createSkyState, seaColorAt, skyColorAt, skyStateAt } from '../../game/scenes/skyModel.js';
 import { hash01, ridgeHeights } from '../../game/entities/scenery/ridgeShape.js';
 import { WINDOW_STEPS, buildingWindows, skylineBuildings } from '../../game/entities/scenery/skylineShape.js';
+import { paintAirshipCover, paintCityCover, paintCityFolkCover, paintFireworksCover, paintTitanCover } from './coverCity.js';
+import { paintCoveCover, paintFleetCover, paintSeaLifeCover } from './coverCove.js';
+import { paintGlacierCover, paintHerdCover } from './coverGlacier.js';
+import { paintDinosaurCover, paintRockCover, paintValleyCover } from './coverValley.js';
 
 /** Medidas de la portada, en celdas. */
 export const COVER = Object.freeze({
@@ -450,4 +454,17 @@ export const COVER_PAINTERS = Object.freeze({
     lighthouse: paintLighthouse,
     storyShip: paintStoryShip,
     storyCliff: paintStoryCliff,
+    glacier: (ctx, layer) => paintGlacierCover(ctx, layer, put),
+    herd: (ctx, layer) => paintHerdCover(ctx, layer, put),
+    valley: (ctx, layer) => paintValleyCover(ctx, layer, put),
+    dinosaurs: (ctx, layer) => paintDinosaurCover(ctx, layer, put),
+    rock: (ctx, layer) => paintRockCover(ctx, layer, put),
+    city: (ctx, layer) => paintCityCover(ctx, layer, put),
+    cityFolk: (ctx, layer) => paintCityFolkCover(ctx, layer, put),
+    airship: (ctx, layer) => paintAirshipCover(ctx, layer, put),
+    fireworks: (ctx, layer) => paintFireworksCover(ctx, layer, put),
+    titan: (ctx, layer) => paintTitanCover(ctx, layer, put),
+    cove: (ctx, layer) => paintCoveCover(ctx, layer, put),
+    fleet: (ctx, layer) => paintFleetCover(ctx, layer, put),
+    seaLife: (ctx, layer) => paintSeaLifeCover(ctx, layer, put),
 });

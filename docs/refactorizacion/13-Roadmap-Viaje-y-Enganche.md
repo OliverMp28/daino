@@ -64,18 +64,24 @@ Los puntos (T09) y T11.2 salen en el mismo despliegue: los dos dejan las marcas 
 
 ### T12 — Viaje por épocas
 
-| Época | Escenas |
-|---|---|
-| Era glacial | Nieve |
-| Prehistoria | Cordillera, Lluvia, Tormenta |
-| Mares piratas | Costa, One Day |
-| Ciudad | Ciudad |
+**La historia que las une.** *La noche que cayó la Gran Roca, Daino echó a correr. Cada canción lo lleva a otra era; él busca la suya.* El orden no es el de los libros: empieza en el hielo que trajo la Roca y acaba en casa, que es lo más difícil. Se cuenta sin parar el juego: una frase por era en el catálogo y, detrás de cada nivel, algo que pasa **con la hora del cielo**, es decir, con la canción. Ninguna escena necesita saber qué canción suena.
 
-- [ ] **T12.1 Base.** Época y vestuario en `scenes/registry.js`; `Obstacle` recibe el dibujo; catálogo de oficiales agrupado por época con lo completado; los guardianes (`hitboxes.test.mjs`, `scenes/readability.js`) revisan todos los vestuarios.
-- [ ] **T12.2 Era glacial.** Fondo: pinos nevados, icebergs, arco de hielo, siluetas de mamuts lejos. Obstáculos: estalagmitas, bloque de hielo, bloque colgado de una cadena con carámbanos, búho nival.
-- [ ] **T12.3 Fondos con más vida.** Orcas y ballenas a lo lejos en Costa y One Day; lluvia que se inclina con el viento; repaso de Tormenta y Ciudad.
-- [ ] **T12.4** Mares piratas (barriles, anclas, cofres).
-- [ ] **T12.5** Prehistoria (volcán, siluetas de dinosaurios, huevos; el propulsor con aspecto de la época).
+| Era | Escenas | Lo que se salta y se esquiva | Lo que pasa detrás |
+|---|---|---|---|
+| Era glacial | Era glacial (antes "Nieve") | Estalagmitas, bloque de hielo, bloque colgado de una cadena, búho nival | Una manada de mamuts cruza el mar helado; una cría se queda atrás con la noche, llama, y al alba se reencuentran |
+| Mares piratas | Costa, Lluvia, One Day | Barriles, cofre abierto, jaula colgada con quien no salió, loro | Un galeón se va con el sol, las orcas saltan; con el clímax sale del agua el errante y navega toda la noche; la ballena salta bajo la luna; al alba, el galeón vuelve |
+| Ciudad | Ciudad | Máquina de refrescos y recreativa, contenedor con gato, semáforo, dron | En la vitrina del museo hay un esqueleto como Daino. A medianoche (el clímax), fuegos artificiales y la vitrina vacía: corre con él por el viaducto hasta el alba |
+| Prehistoria | **Prehistoria** (nueva, `valley`), Tormenta, Cordillera | Crías en su huevo, peñasco, panal colgado de una liana; mochila de bambú | La noche que cayó la Roca: crece en el cielo desde media tarde y cae con el clímax, el volcán estalla y todos corren; al alba lo esperan los suyos. En la Tormenta, una de las montañas no es una montaña |
+
+La Cordillera se queda como estaba, con sus cactus: es la imagen del juego, la del menú y la de los niveles sin escenario propio. La Lluvia pasa a los Mares piratas (en el plan iba en Prehistoria) porque es la Costa bajo la lluvia.
+
+- [x] **T12.1 Base.** La era (`era`) y el vestuario (`wardrobe`) son propiedades de la escena (`scenes/registry.js`, `scenes/eras.js`): nada en la base de datos ni en el chart. `assets/look.js` da el aspecto al Dino y a los obstáculos; los vestuarios (`assets/wardrobes/`) son solo dibujo, con el mismo kind y la misma caja. **Con vestuario, todo lo que se juega va perfilado**: así caben detrás un día claro, la nieve o la selva, y el guardián mide el color contra la mancha de detrás además del contorno. Catálogo de oficiales agrupado por era, con "N de M superados" y sin candados.
+  - **Un paisaje es un objeto de datos** (`entities/scenery/landKit.js`): piezas dibujadas con código, planos con su distancia y su aire, y colores por elevación del sol. Lo pintan `Landscape.js` (por paleta: una textura de tintas y una tabla de colores, `paletteArt.js`) y `Wanderers.js` (quien anda por él, con su sitio y su postura por la hora). Una era nueva es un módulo de dibujo, uno de luz y su mapa.
+- [x] **T12.2 Era glacial** (`glacierPlan.js`): picos, orilla helada, icebergs, arco, costa con pinos y una cueva con lumbre. La estrenan Time y Last Christmas.
+- [x] **T12.3 Fondos con más vida.** Ballena, orcas y gaviotas en Costa y Lluvia; en One Day, solo un soplo por la tarde y un salto en mitad de los diez años (es una despedida). La lluvia se tumba a rachas, más cuanto más llueve. **Ciudad** (`cityPlan.js`): avenida con museo, cine, parque, un dinosaurio de neón que corre al compás y una valla que enseña lo que suena; viaducto con tren, dirigible y fuegos de medianoche en el golpe. **Tormenta** (`titanPlan.js`): el que duerme.
+- [x] **T12.4 Mares piratas** (`piratePlan.js`): peña de la calavera con sus antorchas, naufragio, fuerte, embarcadero, bancos de arena. HOPE la estrena. Mar turquesa de día.
+- [x] **T12.5 Prehistoria** (`valleyPlan.js`, escena nueva `valley`, paleta `amber`): laguna, selva, volcán que humea y estalla, cuellilargos, tricornios y la Gran Roca. Ciclo de cielo propio, `rockfall`: la noche cae con el clímax aunque quede poca canción. El reparto automático la da a canciones salvajes (`castingVersion` 2): hoy, Running With the Wolves.
+- [ ] **T12.6 Con gente.** ¿Se entiende la historia sin contarla? ¿Distrae al jugar? ¿Cuál enseñarían?
 
 ### T13 — El mamut
 
@@ -90,14 +96,38 @@ Los puntos (T09) y T11.2 salen en el mismo despliegue: los dos dejan las marcas 
 
 | Idea | Decisión |
 |---|---|
-| Obstáculos y fondo según la época | T12 |
+| Obstáculos y fondo según la época | T12, hecho |
 | Que se vea el propulsor antes de aburrirse | T11.1 y T11.2 |
 | Montar un mamut | T13 |
 | Monedas para ropa | T14, como fósiles |
-| Orcas, ballenas, lluvia con viento | T12.3 |
-| Propulsor con aspecto prehistórico | T12.5, solo el dibujo |
+| Orcas, ballenas, lluvia con viento | T12.3, hecho |
+| Propulsor con aspecto prehistórico | T12.5, hecho (dos troncos de bambú) |
 | Nivel submarino; entrada al fondo del mar en One Day | Siguiente modo candidato tras el mamut |
-| Monstruo que persigue | Con el fondo del mar, primero como parte del fondo |
+| Monstruo que persigue | De momento, como parte del fondo: el que duerme en la Tormenta (T12.3). Que persiga de verdad, con el fondo del mar |
 | Enemigos que se pisan, llaves a otra dimensión | Más adelante, siempre opcional |
 | La Velada del Año | No: es un evento y una marca reales |
 | Pagar por ventajas, niveles eternos | No |
+
+## 5. Lista de despliegue
+
+> **Decisión del user (23 dic 2026): no se despliega hasta terminar T11-T14.** Todo se prueba en local. Cada trabajo apunta aquí lo que añade; el día del despliegue se sigue de arriba abajo y se vacía.
+>
+> Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
+
+**Variables de entorno nuevas:** ninguna.
+
+**Solo, al arrancar el contenedor** (migraciones):
+- `018_points_reset.sql`: vacía marcas y ranking (los puntos cambian de escala). Copia en la tabla `progress_before_points`.
+- `019_level_runs.sql`: tabla del contador anónimo de partidas.
+
+**A mano, en la Terminal de `daino-php` de Coolify, después de desplegar:**
+1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan).
+2. `php scripts/moderator.php add <usuario>` — el permiso de moderar para la cuenta del user, si aún no lo tiene allí.
+
+**Opcional (T12):** los niveles de jugadores conservan el escenario que les tocó. Para que el automático pueda darles la Prehistoria hay que volver a repartir en el analizador (`python -m daino_analyzer cast`); solo cambia el fondo, no el chart ni las marcas.
+
+**A tener en cuenta:**
+- Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
+- T13 (el mamut) cambia el formato de chart y el charter: reinicia otra vez las marcas de los oficiales que cambien. Desplegando todo junto, el ranking se reinicia una sola vez.
+
+**Después de desplegar, mirar:** la ficha de la sesión al entrar (sale con la página), una partida entera con cuenta, "Moderar > Partidas" y, a la semana, hasta dónde llega la gente (T11.4).

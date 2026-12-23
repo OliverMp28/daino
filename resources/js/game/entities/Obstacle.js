@@ -25,8 +25,9 @@
 //                  (setArmed) y al activarse se hincha y se apaga (onTriggered).
 
 import { Container, Sprite } from 'pixi.js';
-import { OBSTACLE_KIND, OBSTACLE_ANIM_PERIOD_S } from '../config.js';
-import { getTexture, PIXEL_SCALE } from '../assets/pixelart.js';
+import { GATE, OBSTACLE_KIND, OBSTACLE_ANIM_PERIOD_S } from '../config.js';
+import { BASE_LOOK } from '../assets/look.js';
+import { PIXEL_SCALE } from '../assets/pixelart.js';
 import { obstacleHitbox, obstacleTopY } from '../systems/physics.js';
 
 /** Duración del fundido de entrada cuando un obstáculo aparece ya dentro de pantalla. */
@@ -41,8 +42,9 @@ const ARMED_SCALE = 1.18;
 export class Obstacle extends Container {
     /**
      * @param {string} kind  Clave de OBSTACLE_KIND.
+     * @param {import('../assets/look.js').Look} [look]  El aspecto de la escena (T12): solo el dibujo.
      */
-    constructor(kind) {
+    constructor(kind, look = BASE_LOOK) {
         super();
 
         const def = OBSTACLE_KIND[kind];
@@ -55,6 +57,7 @@ export class Obstacle extends Container {
 
         this.kind = kind;
         this.def = def;
+        this._look = look;
         this._frames = def.sprites;
         this._animPeriod = def.animPeriodS ?? OBSTACLE_ANIM_PERIOD_S;
         this._frameIdx = 0;
@@ -67,7 +70,7 @@ export class Obstacle extends Container {
         // cambia: el hitbox lo calcula physics.js con `def`, no con el sprite.
         this._ySign = def.surface === 'ceiling' ? -1 : 1;
         // Los activadores no se apoyan en nada: crecen desde su centro.
-        this._sprite = new Sprite(getTexture(this._frames[0]));
+        this._sprite = new Sprite(this._look.texture(this._frames[0]));
         if (def.trigger !== undefined) {
             this._sprite.anchor.set(0.5, 0.5);
             this._sprite.position.set(def.w / 2, def.h / 2);
@@ -77,6 +80,16 @@ export class Obstacle extends Container {
         }
         this._sprite.scale.set(PIXEL_SCALE, PIXEL_SCALE * this._ySign);
         this.addChild(this._sprite);
+        // Lo que flota en un paso puede colgar de algo (la cadena del bloque de hielo): un
+        // dibujo que sube desde su centro hasta salirse de la vista. No se choca con él.
+        const hanger = def.gate === true && def.mode === 'run' ? look.hanger() : null;
+        if (hanger !== null) {
+            const s = new Sprite(hanger);
+            s.anchor.set(0.5, 1);
+            s.scale.set(PIXEL_SCALE);
+            s.position.set((GATE.leftPadCells + GATE.floater.wCells / 2) * PIXEL_SCALE, PIXEL_SCALE);
+            this.addChildAt(s, 0);
+        }
         this._beat = 0;
         /** Segundos desde que se activó (∞ = sin activar). Solo los activadores. */
         this._popT = Infinity;
@@ -113,7 +126,7 @@ export class Obstacle extends Container {
         const sprite = this.def.armedSprite;
         if (sprite === undefined || on === this._armed || this._popT < Infinity) return;
         this._armed = on;
-        this._sprite.texture = getTexture(on ? sprite : this._frames[this._frameIdx]);
+        this._sprite.texture = this._look.texture(on ? sprite : this._frames[this._frameIdx]);
         const k = on ? ARMED_SCALE : 1;
         this._sprite.scale.set(PIXEL_SCALE * k, PIXEL_SCALE * k * this._ySign);
     }
@@ -125,7 +138,7 @@ export class Obstacle extends Container {
     activate(fadeIn) {
         this._frameIdx = 0;
         this._flapT = 0;
-        this._sprite.texture = getTexture(this._frames[0]);
+        this._sprite.texture = this._look.texture(this._frames[0]);
         this._fadeT = fadeIn ? 0 : FADE_IN_S;
         this.alpha = fadeIn ? 0 : 1;
         this._popT = Infinity;
@@ -172,7 +185,7 @@ export class Obstacle extends Container {
             if (this._flapT >= this._animPeriod) {
                 this._flapT -= this._animPeriod;
                 this._frameIdx = (this._frameIdx + 1) % this._frames.length;
-                this._sprite.texture = getTexture(this._frames[this._frameIdx]);
+                this._sprite.texture = this._look.texture(this._frames[this._frameIdx]);
             }
         }
     }
