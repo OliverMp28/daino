@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { NOCTURNE_RULES, SKY_CYCLES, SKY_HOURS, SKY_RULES, planSky } from '../../resources/js/game/scenes/skyClock.js';
+import { SKY_CYCLES, SKY_HOURS, SKY_RULES, planSky } from '../../resources/js/game/scenes/skyClock.js';
 import { playEndSec } from '../../resources/js/game/systems/runEnd.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -37,11 +37,11 @@ test('todo nivel cuenta el ciclo entero mientras se juega: de día claro al sol 
     // cielo corría hasta el alba con el nivel ya superado.
     for (const file of readdirSync(BAKED).filter((f) => f.endsWith('.json'))) {
         const slug = file.replace('.json', '');
-        for (const cycle of [SKY_CYCLES.journey, SKY_CYCLES.rockfall, SKY_CYCLES.nocturne]) {
+        for (const cycle of [SKY_CYCLES.journey, SKY_CYCLES.rockfall]) {
             const plan = planSky(official(slug), cycle);
             near(plan.hourAt(plan.durationSec), SKY_HOURS.sunrise, 1e-9);
             assert.ok(plan.events.nightfall !== null && plan.events.dawnStart > plan.events.nightfall, slug);
-            if (cycle.kind === 'journey') assert.equal(plan.phaseAt(1), 'day', slug);
+            assert.equal(plan.phaseAt(1), 'day', slug);
             assert.ok(topRate(plan) <= (cycle.rules.nightRateMax > 0.7 ? 0.93 : 0.81), `${slug}: ${topRate(plan).toFixed(2)} h/s`);
         }
     }
@@ -105,7 +105,7 @@ test('invariantes en 500 estructuras: hora monótona y continua, el ciclo entero
     for (let seed = 1; seed <= 500; seed++) {
         const input = syntheticSong(seed * 7919);
         const D = input.durationSec;
-        for (const cycle of [SKY_CYCLES.journey, SKY_CYCLES.rockfall, SKY_CYCLES.nocturne]) {
+        for (const cycle of [SKY_CYCLES.journey, SKY_CYCLES.rockfall]) {
             const plan = planSky(input, cycle);
             let prev = -Infinity;
             for (let t = -1; t <= D + 1; t += 0.25) {
@@ -156,7 +156,7 @@ test('sin estructura: la noche hacia el 60 %, con su atardecer de 36 s delante',
 
 test('al superar el nivel el cielo no corre: sigue al paso que llevaba y se para', () => {
     for (const file of readdirSync(BAKED).filter((f) => f.endsWith('.json'))) {
-        for (const cycle of [SKY_CYCLES.journey, SKY_CYCLES.rockfall, SKY_CYCLES.nocturne]) {
+        for (const cycle of [SKY_CYCLES.journey, SKY_CYCLES.rockfall]) {
             const plan = planSky(official(file.replace('.json', '')), cycle);
             const D = plan.durationSec;
             const end = plan.hourAt(D);
@@ -166,17 +166,6 @@ test('al superar el nivel el cielo no corre: sigue al paso que llevaba y se para
             near((2 * (ep.to - ep.from)) / ep.durationS, pace, 1e-6);
             assert.ok(ep.to - ep.from <= SKY_RULES.settleHours + 1e-9, `${file}: avanza ${ep.to - ep.from} h`);
         }
-    }
-});
-
-test('la noche de la ciudad (nocturne): hora azul, noche cerrada pronto, medianoche en el clímax y alba al final', () => {
-    // [slug, noche cerrada, medianoche (= inicio del clímax)]
-    for (const [slug, nightfall, midnight] of [['whats-up-danger', 20.747, 157.171], ['dawn-of-faith', 22.433, 120.689], ['time', 14.235, 105.664], ['running-with-the-wolves', 12.046, 146.649], ['sugar-red', 16.36, 29.5]]) {
-        const plan = planSky(official(slug), SKY_CYCLES.nocturne);
-        assert.equal(plan.hourAt(0), NOCTURNE_RULES.startHour, slug);
-        near(plan.events.nightfall, nightfall);
-        near(plan.hourAt(midnight), NOCTURNE_RULES.climaxHour, 0.05);
-        assert.equal(plan.events.eveningStart, null, 'no hay tarde: la canción es la noche');
     }
 });
 

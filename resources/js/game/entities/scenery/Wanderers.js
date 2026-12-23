@@ -13,6 +13,7 @@ import { rgbToNumber } from '../../scenes/color.js';
 import { storyHour } from '../../scenes/stories/index.js';
 import { LAND_CELL } from './landKit.js';
 import { breather } from './prepare.js';
+import { facingOf } from './facing.js';
 
 /**
  * @typedef {object} Cast
@@ -27,8 +28,11 @@ import { breather } from './prepare.js';
  *   fotogramas tienen (se dibujan como `postura0`, `postura1`…).
  * @property {Record<string, ReadonlyArray<string>>} poses  Las posturas de cada uno.
  * @property {(state: object) => Record<string, number[]>} colors   Color de cada parte a la hora.
- * @property {ReadonlyArray<{ who: string, phase: number, at: (hour: number, W: number, out: { x: number, pose: string, up: number | null, hop: number }) => void }>} actors
- *   De atrás adelante. `at` pone dónde está (su borde izquierdo, en unidades) y su postura:
+ * @property {Record<string, 1 | -1>} [faces]  Hacia dónde mira el dibujo de cada uno: 1, a la
+ *   derecha (lo normal); -1, a la izquierda.
+ * @property {ReadonlyArray<{ who: string, phase: number, at: (hour: number, W: number, out: { x: number, pose: string, up: number | null, hop: number }, t?: number) => void }>} actors
+ *   De atrás adelante. `at` pone dónde está (su borde izquierdo, en unidades) y su postura
+ *   (`t`, los segundos que lleva la escena: para lo que va a su paso y no al del cielo, un tren):
  *   'walk' anda por sus cuatro fotogramas y 'run', igual, el doble de deprisa; cualquier
  *   otra es una postura quieta. `up`, su altura sobre el suelo si no pisa (los que vuelan);
  *   `hop`, cuánto se levanta de donde pisa.
@@ -67,24 +71,27 @@ export function wanderersLayer(cast) {
             const pose = cast.poses[actor.who][0];
             const sprites = texturesOf(actor.who, pose).map((t) => {
                 const s = new Sprite(t);
-                s.anchor.set(0, 1);
+                s.anchor.set(0.5, 1);
                 s.scale.set(LAND_CELL);
                 container.addChild(s);
                 return s;
             });
-            return { actor, sprites, pose, w: texturesOf(actor.who, pose)[0].orig.width * LAND_CELL, t: actor.phase * cast.stepS[actor.who] * 4 };
+            return { actor, sprites, pose, w: texturesOf(actor.who, pose)[0].orig.width * LAND_CELL, t: actor.phase * cast.stepS[actor.who] * 4, x: null, speed: 0, facing: cast.faces?.[actor.who] ?? 1 };
         });
         const spot = { x: 0, pose: 'stand', up: null, hop: 0 };
         let W = view.width;
         let groundY = view.groundY;
         let hour = null;
+        /** Segundos que lleva la escena. */
+        let clock = 0;
 
         function update(dt) {
             if (hour === null) return;
+            if (view.still !== true) clock += dt;
             for (const p of people) {
                 spot.up = null;
                 spot.hop = 0;
-                p.actor.at(hour, W, spot);
+                p.actor.at(hour, W, spot, clock);
                 let pose = spot.pose;
                 const walks = pose === 'walk' || pose === 'run';
                 const frames = walks ? 4 : cast.cycles?.[pose] ?? 0;
@@ -98,6 +105,17 @@ export function wanderersLayer(cast) {
                     const tex = texturesOf(p.actor.who, pose);
                     p.sprites.forEach((s, i) => { s.texture = tex[i]; });
                 }
+                if (dt > 0) {
+                    // De un sitio a otro sin pasar por en medio no es andar.
+                    const moved = p.x === null || Math.abs(spot.x - p.x) > W * 0.2 ? 0 : (spot.x - p.x) / dt;
+                    p.speed += (moved - p.speed) * Math.min(1, dt * 6);
+                    p.x = spot.x;
+                    const facing = walks ? facingOf(p.facing, p.speed) : p.facing;
+                    if (facing !== p.facing) {
+                        p.facing = facing;
+                        for (const s of p.sprites) s.scale.x = LAND_CELL * facing * (cast.faces?.[p.actor.who] ?? 1);
+                    }
+                }
                 const { w } = p;
                 const seen = spot.x > -w && spot.x < W;
                 for (const s of p.sprites) if (s.visible !== seen) s.visible = seen;
@@ -105,7 +123,7 @@ export function wanderersLayer(cast) {
                 const up = spot.up ?? ((cast.footing && view.find(cast.footing)?.heightAt?.(spot.x + w / 2)) ?? cast.lift + 14) - cast.sink * LAND_CELL + spot.hop;
                 const x = Math.round(spot.x / LAND_CELL) * LAND_CELL;
                 const y = groundY - Math.round(up / LAND_CELL) * LAND_CELL;
-                for (const s of p.sprites) s.position.set(x, y);
+                for (const s of p.sprites) s.position.set(x + w / 2, y);
             }
         }
 

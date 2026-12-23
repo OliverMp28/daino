@@ -49,7 +49,7 @@ test('la tormenta estalla con el clímax y escampa con el alba (oficiales como r
     }
 });
 
-test('la nieve y la lluvia siguen el mismo arco; la ciudad enciende sus ventanas al caer la noche', () => {
+test('la nieve y la lluvia siguen el mismo arco; la ciudad enciende sus ventanas al atardecer', () => {
     const out = {};
     arcAt(SCENES.snow, 15, out);
     const afternoon = out.snow;
@@ -57,8 +57,10 @@ test('la nieve y la lluvia siguen el mismo arco; la ciudad enciende sus ventanas
     assert.ok(out.snow > afternoon + 0.4, 'la nevada arrecia de noche');
     arcAt(SCENES.rain, 21, out);
     assert.ok(out.rain > 0.6 && out.lightning === 0, 'la Lluvia no tiene relámpagos');
-    arcAt(SCENES.city, 18.5, out);
+    arcAt(SCENES.city, 17, out);
     assert.equal(out.windows, 0, 'de día, apagada');
+    arcAt(SCENES.city, 18.5, out);
+    assert.ok(out.windows > 0.2 && out.windows < 0.6, 'al atardecer, a medias');
     arcAt(SCENES.city, 24, out);
     assert.ok(out.windows >= 0.85, 'a medianoche, casi entera');
     arcAt(SCENES.city, 30.6, out);

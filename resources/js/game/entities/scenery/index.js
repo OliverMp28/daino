@@ -58,7 +58,7 @@ export const LAZY_LAYER_TYPES = Object.freeze({
     seaLife: () => import('./SeaFolk.js').then((m) => m.createSeaLifeLayer),
     city: () => import('./City.js').then((m) => m.createCityLayer),
     cityFolk: () => import('./CityFolk.js').then((m) => m.createCityFolkLayer),
-    airship: () => import('./CityFolk.js').then((m) => m.createAirshipLayer),
+    balloon: () => import('./CityFolk.js').then((m) => m.createBalloonLayer),
     titan: () => import('./Titan.js').then((m) => m.createTitanLayer),
     fireworks: () => import('./Fireworks.js').then((m) => m.createFireworksLayer),
 });

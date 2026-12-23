@@ -697,12 +697,95 @@ const J_MORNING = {
 };
 const J_LATE_MORNING = { ...J_AFTERNOON, elev: 24, top: '#3f86d0', horizon: '#547fbc', haze: '#fff0c8', hazeAmt: 0.1 };
 
+// ---------------------------------------------------------------------------
+// La paleta "urban" de la Ciudad (T12.8): un día de verano con la calima clara, un ocaso
+// de melocotón y lila, una noche azul marino con el resplandor cálido de las calles y un
+// alba de color crema. `far` y `near` son fachadas al sol, no montes: van claros de día.
+
+const U_NOON = {
+    ...J_NOON,
+    top: '#3f8cd8', mid: '#366cc8', horizon: '#467abf', haze: '#f2f6f4', hazeAmt: 0.09,
+    sunGlow: '#fff4d8',
+    cloudBody: '#fbfaf6', cloudRimBottom: '#c4ccd8',
+    far: '#8ea4cc', near: '#aab0c4', rim: '#fff2d8',
+};
+const U_AFTERNOON = { ...U_NOON, elev: 30, top: '#3c86d2', mid: '#3666c0', horizon: '#4c78b6', haze: '#fbf2e0', hazeAmt: 0.1, sunSize: 0.052, sunGlowAmt: 0.2 };
+const U_LATE_AFTERNOON = {
+    ...J_LATE_AFTERNOON,
+    top: '#447ecc', mid: '#4a66b4', horizon: '#6f73a6', haze: '#ffdcac', hazeAmt: 0.13,
+    cloudBody: '#f6ebe2', cloudRimBottom: '#ffd2a4',
+    far: '#8a90ba', near: '#a69eb2', rim: '#ffe0b4',
+};
+const U_GOLDEN = {
+    ...J_GOLDEN,
+    top: '#4662b4', mid: '#62589e', horizon: '#965c86', haze: '#ffb676', hazeAmt: 0.3,
+    far: '#7a6a9a', near: '#8c7086', rim: '#ffc484',
+};
+const U_SUNSET = {
+    ...J_SUNSET,
+    top: '#38408e', mid: '#5e4288', horizon: '#904a74', haze: '#ffa062', hazeAmt: 0.32,
+    cloudBody: '#74487e',
+    far: '#5a4678', near: '#5e4664', rim: '#ffa868',
+};
+const U_SUN_DOWN = {
+    ...J_SUN_DOWN,
+    top: '#283276', mid: '#4a367a', horizon: '#783e68', haze: '#ff8a5c', hazeAmt: 0.24,
+    cloudBody: '#54386c',
+    far: '#433a68', near: '#443752', rim: '#ff9258',
+};
+const U_BLUE_HOUR = {
+    ...J_BLUE_HOUR,
+    top: '#16245c', mid: '#2c2e6a', horizon: '#4e3860', haze: '#f09468', hazeAmt: 0.15,
+    cloudBody: '#33305e', cloudRimBottom: '#e89070',
+    far: '#2f3260', near: '#2e2e4c', rim: '#e88c64',
+};
+const U_NIGHT = {
+    ...J_NIGHT,
+    top: '#0a1332', mid: '#131f48', horizon: '#2b2f58', haze: '#c08a5c', hazeAmt: 0.16,
+    cloudBody: '#20284c', cloudRimTop: '#a4b2e4', cloudRimBottom: '#b08868', cloudRimBottomAmt: 0.28,
+    far: '#202a52', near: '#1d2442', rim: '#a4a8d8',
+};
+const U_DUSK = {
+    ...J_DUSK,
+    top: '#0f1c4a', mid: '#1e2a5c', horizon: '#3c325c', haze: '#d08c64', hazeAmt: 0.16,
+    cloudBody: '#282c56', cloudRimBottom: '#c08468',
+    far: '#262e5a', near: '#232746', rim: '#b894b0',
+};
+const U_FIRST_LIGHT = {
+    ...J_FIRST_LIGHT,
+    top: '#0f1e48', mid: '#1e3064', horizon: '#3a3c68', haze: '#c08c80', hazeAmt: 0.16,
+    cloudBody: '#2e3660', cloudRimBottom: '#b48c94',
+    far: '#29345e', near: '#272e4e', rim: '#a4a0cc',
+};
+const U_BLUE_DAWN = {
+    ...J_BLUE_DAWN,
+    top: '#1e3874', mid: '#38478a', horizon: '#665482', haze: '#ffb89c', hazeAmt: 0.16,
+    far: '#46507e', near: '#4a4a6c',
+};
+const U_PINK_DAWN = {
+    ...J_PINK_DAWN,
+    top: '#30589c', mid: '#4f569e', horizon: '#7e6090', haze: '#ffccaa', hazeAmt: 0.17,
+    far: '#666c9c', near: '#706888',
+};
+const U_SUNRISE = {
+    ...J_SUNRISE,
+    top: '#4078c0', mid: '#5064ae', horizon: '#7a74a8', haze: '#ffdcb8', hazeAmt: 0.17,
+    far: '#7e88b4', near: '#948ea6',
+};
+const U_MORNING = {
+    ...J_MORNING,
+    top: '#4488ce', mid: '#3e68b8', horizon: '#5c7ab0', haze: '#fdf0dc', hazeAmt: 0.09,
+    far: '#8c9ec8', near: '#a6aabe',
+};
+const U_LATE_MORNING = { ...U_AFTERNOON, elev: 24, top: '#3e88d4', horizon: '#4e7ab8', hazeAmt: 0.09 };
+
 /**
  * Paletas por nombre (el `palette` de una escena).
  *   synthwave  La de siempre: día azul intenso, ocaso synthwave y noche de neón.
  *   golden     La de One Day (T02.6): teal y oro, sol sin rendijas.
  *   glacial    La de la Era glacial (T12.2): día celeste, ocaso rosa, noche de luna.
  *   amber      La de la Prehistoria (T12.5): día dorado, ocaso naranja, noche con brasas.
+ *   urban      La de la Ciudad (T12.8): día de verano, ocaso de melocotón, noche azul marino.
  */
 export const SKY_PALETTES = Object.freeze({
     synthwave: compilePalette({
@@ -720,6 +803,10 @@ export const SKY_PALETTES = Object.freeze({
     amber: compilePalette({
         evening: [J_NIGHT, J_DUSK, J_BLUE_HOUR, J_SUN_DOWN, J_SUNSET, J_GOLDEN, J_LATE_AFTERNOON, J_AFTERNOON, J_NOON],
         morning: [J_NIGHT, J_FIRST_LIGHT, J_BLUE_DAWN, J_PINK_DAWN, J_SUNRISE, J_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
+    }),
+    urban: compilePalette({
+        evening: [U_NIGHT, U_DUSK, U_BLUE_HOUR, U_SUN_DOWN, U_SUNSET, U_GOLDEN, U_LATE_AFTERNOON, U_AFTERNOON, U_NOON],
+        morning: [U_NIGHT, U_FIRST_LIGHT, U_BLUE_DAWN, U_PINK_DAWN, U_SUNRISE, U_MORNING, U_LATE_MORNING, U_AFTERNOON, U_NOON],
     }),
 });
 

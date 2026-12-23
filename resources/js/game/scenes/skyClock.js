@@ -92,35 +92,10 @@ export const SKY_RULES = Object.freeze({
 });
 
 /**
- * La noche de una ciudad (T02.4, ciclo `nocturne`): la canción empieza en la hora
- * azul, cuando la ciudad enciende sus ventanas, y la noche es la canción entera.
- *
- *   startHour         Hora azul del principio (el sol acaba de ponerse).
- *   nightfallTargetS  La noche se cierra en el límite de sección más cercano a
- *   nightfallMinS/MaxS   estos segundos, entre el mínimo y el máximo.
- *   nightfallFraction Canción corta: la noche se cierra a esta fracción.
- *   climaxHour        El clímax empieza a medianoche: la hora más viva de la ciudad.
- *   climaxMinAfterS   …al menos estos segundos después de cerrarse la noche (o esta
- *   climaxMinAfterFraction   parte del nivel, si es menos).
- *   rateMax           Como `nightRateMax`, de medianoche al alba.
- */
-export const NOCTURNE_RULES = Object.freeze({
-    startHour: 19,
-    nightfallTargetS: 20,
-    nightfallMinS: 10,
-    nightfallMaxS: 32,
-    nightfallFraction: 0.35,
-    climaxHour: 24,
-    climaxMinAfterS: 20,
-    climaxMinAfterFraction: 0.2,
-    rateMax: 0.8,
-});
-
-/**
  * Ciclos: cómo corre el cielo en una escena. `journey` es el viaje de la tarde
- * al amanecer anclado a la canción; `nocturne`, una noche entera de la hora azul
- * al alba (T02.4, la ciudad); `fixed` deja el cielo quieto a una hora. Añadir un
- * ciclo es una entrada aquí y su planificador en `planSky`.
+ * al amanecer anclado a la canción; `fixed` deja el cielo quieto a una hora. Añadir un
+ * ciclo es una entrada aquí y su planificador en `planSky`. (La ciudad tuvo el suyo, una
+ * noche entera: jugado, era Blade Runner y no una ciudad. T12.8.)
  *
  * Una historia de autor (T02.6) trae su propio ciclo: `{ kind: 'story', story }`
  * (registry.sceneCycle), con las horas de sus momentos (stories/).
@@ -134,7 +109,6 @@ export const SKY_CYCLES = Object.freeze({
      * registry.js.)
      */
     rockfall: Object.freeze({ kind: 'journey', rules: Object.freeze({ ...SKY_RULES, nightRateMax: 0.92 }), hours: SKY_HOURS }),
-    nocturne: Object.freeze({ kind: 'nocturne', rules: SKY_RULES, hours: SKY_HOURS, night: NOCTURNE_RULES }),
 });
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -169,7 +143,6 @@ export function planSky({ sections = [], fx = [], durationSec }, cycle = SKY_CYC
     const bounds = secs.map((s) => s.t).filter((t) => t > 0.5 && t < D - 0.5);
     const ci = secs.findIndex((s) => s.climax === true);
     const climax = ci >= 0 ? { start: secs[ci].t, end: ci + 1 < secs.length ? secs[ci + 1].t : D } : null;
-    if (cycle.kind === 'nocturne') return planNocturne(D, bounds, climax, R, H, cycle.night);
     const long = D >= R.longS;
 
     // ---------- La noche: con el clímax, si desde ahí se llega al alba ----------
@@ -220,34 +193,6 @@ function placeDawn(D, bounds, deep, climax, rate, R, H) {
     const candidates = bounds.filter((b) => b >= after && D - b >= R.dawnMinS && D - b <= R.dawnMaxS);
     if (candidates.length > 0) return candidates[candidates.length - 1];
     return Math.max(earliest, D - Math.min(R.dawnFallbackS, R.dawnFraction * D));
-}
-
-/**
- * La noche de una ciudad (`nocturne`): hora azul al empezar, la noche cerrada en
- * el primer límite de sección cercano a los 20 s, medianoche en el drop del
- * clímax y el alba con las mismas reglas del viaje.
- *
- * @param {number} D
- * @param {number[]} bounds
- * @param {{ start: number, end: number } | null} climax
- * @param {typeof SKY_RULES} R
- * @param {typeof SKY_HOURS} H
- * @param {typeof NOCTURNE_RULES} N
- */
-function planNocturne(D, bounds, climax, R, H, N) {
-    const near = bounds.filter((b) => b >= N.nightfallMinS && b <= Math.min(N.nightfallMaxS, D * 0.5));
-    const nightfall = nearest(near, N.nightfallTargetS) ?? Math.min(N.nightfallTargetS, D * N.nightfallFraction);
-    const from = nightfall + Math.min(N.climaxMinAfterS, N.climaxMinAfterFraction * D);
-    const lastS = Math.min((H.sunrise - N.climaxHour) / N.rateMax, 0.4 * D);
-    const midnight = placeAt(climax?.start ?? R.noClimaxFraction * D, from, D - lastS, bounds);
-    const dawnStart = placeDawn(D, bounds, { t: midnight, hour: N.climaxHour }, climax, N.rateMax, R, H);
-    return buildPlan(D, [
-        { t: 0, hour: N.startHour },
-        { t: nightfall, hour: H.nightfall },
-        { t: midnight, hour: N.climaxHour },
-        { t: dawnStart, hour: H.firstLight },
-        { t: D, hour: H.sunrise },
-    ], { nightfall, dawnStart }, { R, H });
 }
 
 /**

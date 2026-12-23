@@ -133,7 +133,7 @@ const GROUND = { type: 'ground', id: 'ground', label: 'Suelo' };
 // El espectro en el paisaje (T03.2): barras de luz que nacen de una silueta. La
 // capa va DETRÁS de su anfitriona (`host`), que la recorta.
 const RIDGE_SPECTRUM = { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'mountainsFar' } };
-const CITY_SPECTRUM = { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'cityFar' } };
+const CITY_SPECTRUM = { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'cityFar', tones: 'city' } };
 
 // La Costa (T02.2). Islas: una cordillera baja, a trozos, apoyada en la línea del
 // mar; las lejanas apenas se mueven. El faro, tan lejos que cruza la pantalla en
@@ -366,23 +366,23 @@ export const SCENES = deepFreeze({
             { type: 'ground', id: 'ground', label: 'Hierba', params: { sprite: 'groundGrass' } },
         ],
     },
-    // Ciudad de noche (T02.4): una noche entera (ciclo `nocturne`). La canción
-    // empieza en la hora azul y la ciudad enciende sus ventanas; su medianoche, la
-    // hora más viva, cae con el clímax; de madrugada se va apagando y amanece.
+    // Ciudad (T02.4; con día desde el T12.8). Hasta entonces era una noche entera de neón:
+    // el user la vio "muy Blade Runner". Ahora cuenta la canción como las demás: calles al
+    // sol, la ciudad se enciende al atardecer y con el clímax caen la noche y los fuegos.
     city: {
         id: 'city',
-        label: 'Ciudad de noche',
+        label: 'Ciudad',
         era: 'city',
         kind: 'ambient',
         selectable: true,
-        blurb: 'La noche entera en la ciudad, con su museo. Al llegar la medianoche hay fuegos artificiales y alguien baja de su pedestal.',
-        palette: 'synthwave',
-        cycle: 'nocturne',
-        menuHour: 21.5,
+        blurb: 'Calles al sol con su museo, su tren y un globo gigante. Al caer la noche se encienden las ventanas y hay fuegos artificiales.',
+        palette: 'urban',
+        cycle: 'journey',
+        menuHour: 17.4,
         horizonRise: 0,
         wardrobe: 'city',
         arc: {
-            windows: [[18.6, 0], [19.6, 0.5], [24, 0.9], [27, 0.55], [29, 0.3], [30.6, 0.06]],
+            windows: [[17.6, 0], [18.8, 0.45], [19.6, 0.8], [24, 0.9], [27, 0.55], [29, 0.3], [30.4, 0]],
         },
         ...SKY,
         layers: [
@@ -391,24 +391,24 @@ export const SCENES = deepFreeze({
             // suelo, y el guardián lo sabe). Los cercanos dejan huecos.
             // Detrás de ellos, el espectro: luz que sube de entre los tejados.
             { type: 'fireworks', id: 'fireworks', label: 'Fuegos artificiales' },
-            { type: 'airship', id: 'airship', label: 'Dirigible' },
+            { type: 'balloon', id: 'balloon', label: 'Globo gigante' },
             CITY_SPECTRUM,
             { type: 'skyline', id: 'cityFar', label: 'Edificios lejanos', color: 'far',
                 parts: [
                     { id: 'cityWindows', label: 'Ventanas' },
                     { id: 'cityBeacons', label: 'Luces de las antenas' },
                 ],
-                params: { seed: 5, minW: 5, maxW: 12, minH: 24, maxH: 50, gapMax: 0, antennaChance: 0.5, stepChance: 0.25, parallax: 0.05, windowAlpha: 0.72 } },
-            // Por el viaducto pasan el tren y, desde medianoche, el esqueleto del museo.
+                params: { seed: 5, minW: 5, maxW: 12, minH: 24, maxH: 50, gapMax: 0, antennaChance: 0.5, stepChance: 0.25, parallax: 0.05, windowAlpha: 0.72, hues: 0.35 } },
+            // Por el viaducto pasa el tren.
             { type: 'city', id: 'cityRail', label: 'Viaducto', params: { lane: 'rail' } },
-            { type: 'cityFolk', id: 'cityFolk', label: 'Tren y esqueleto' },
+            { type: 'cityFolk', id: 'cityFolk', label: 'Tren' },
             { type: 'skyline', id: 'cityNear', label: 'Edificios cercanos', color: 'near',
                 parts: [{ id: 'cityWindows', label: 'Ventanas' }],
-                params: { seed: 41, minW: 6, maxW: 14, minH: 9, maxH: 22, gapMax: 2, antennaChance: 0, stepChance: 0.3, parallax: 0.1, windowAlpha: 1 } },
+                params: { seed: 41, minW: 6, maxW: 14, minH: 9, maxH: 22, gapMax: 2, antennaChance: 0, stepChance: 0.3, parallax: 0.1, windowAlpha: 1, hues: 1 } },
             { type: 'city', id: 'cityAvenue', label: 'Avenida',
                 parts: [
                     { id: 'cityMuseum', label: 'Vitrina del museo' },
-                    { id: 'cityNeon', label: 'Dinosaurio de neón' },
+                    { id: 'cityNeon', label: 'Letrero del dinosaurio' },
                     { id: 'cityEqualizer', label: 'Valla de la música' },
                 ],
                 params: { lane: 'avenue' } },

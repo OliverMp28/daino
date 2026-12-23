@@ -1,7 +1,5 @@
-// Las horas de la medianoche de la Ciudad (T12.3). Aparte de su mapa (cityPlan.js) porque
-// la portada de un nivel las necesita y el arte solo se descarga al jugar allí.
+// Las horas de la noche de la Ciudad (T12.3). Aparte de su mapa (cityPlan.js) porque la
+// portada de un nivel las necesita y el arte solo se descarga al jugar allí.
 
-/** Cuándo está vacía la vitrina del museo. */
-export const NIGHT_OUT = Object.freeze({ from: 24, to: 30.1 });
-/** Los fuegos de medianoche: cuántos, por la hora. */
-export const FIREWORKS = Object.freeze([[23.98, 0], [24.02, 1], [24.9, 0.75], [25.6, 0.25], [26, 0]]);
+/** Los fuegos artificiales: cuántos, por la hora. Empiezan al caer la noche, que es el clímax. */
+export const FIREWORKS = Object.freeze([[19.46, 0], [19.54, 1], [21.4, 0.75], [23.6, 0.25], [25, 0]]);

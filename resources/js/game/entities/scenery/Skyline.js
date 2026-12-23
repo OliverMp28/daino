@@ -1,14 +1,15 @@
-// Capa `skyline` del escenario (T02.4): una fila de edificios de la Ciudad de noche.
+// Capa `skyline` del escenario (T02.4): una fila de edificios de la Ciudad.
 //
 // Los edificios (skylineShape.js) se rasterizan una vez por tamaño de vista en
 // texturas de una celda por píxel y se dibujan como tiras que se repiten
 // (TilingSprite), en parallax como la cordillera:
 //   - los edificios, en grises y teñidos con la hora (el color de lo lejano o de lo
 //     cercano, como las montañas: el guardián ya los conoce). El blanco es la cara a la
-//     que da la luz; la otra, los cristales y las cornisas van más oscuros (`TONES`);
+//     que da la luz; la otra, los cristales y las cornisas van más oscuros (`TONES`), y cada
+//     fachada tiene su pintura (`params.hues`, cuánta);
 //   - las ventanas, en WINDOW_STEPS capas según el umbral de cada una: el arco de
-//     la ciudad (`state.arc.windows`) las va encendiendo al caer la noche, las
-//     tiene casi todas a medianoche (el clímax) y las apaga de madrugada. Luz
+//     la ciudad (`state.arc.windows`) las va encendiendo al atardecer, las tiene casi
+//     todas de noche (el clímax) y las apaga de madrugada. Luz
 //     propia: no se tiñen;
 //   - las luces rojas de las antenas, que parpadean de noche.
 //
@@ -21,8 +22,8 @@
 
 import { Container, Texture, TilingSprite } from 'pixi.js';
 import { PIXEL_SCALE } from '../../assets/pixelart.js';
-import { rgbToNumber } from '../../scenes/color.js';
-import { WINDOW_STEPS, buildingWindows, skylineBuildings, skylineCells } from './skylineShape.js';
+import { hexToRgb, rgbToHex, rgbToNumber } from '../../scenes/color.js';
+import { WINDOW_STEPS, buildingWindows, facadeTint, skylineBuildings, skylineCells } from './skylineShape.js';
 
 const BEACON_COLOR = '#ff4a5e';
 /** Parpadeo de las luces de las antenas (Hz) y cuánto se quedan encendidas. */
@@ -34,22 +35,26 @@ const WINDOW_FX_DEPTH = 0.65;
 /** Los grises de un edificio, que la hora tiñe: ninguno más claro que el color que mide el guardián. */
 const TONES = Object.freeze({ face: '#ffffff', side: '#d2d2dc', glass: '#c0c4d8', sideGlass: '#a6aac4', ledge: '#b4b4c6', prop: '#dcdce6', propSide: '#b0b0c0' });
 
+/** Los grises, con la pintura de una fachada. */
+const painted = (tint) => Object.fromEntries(Object.entries(TONES).map(([k, hex]) => [k, rgbToHex(hexToRgb(hex).map((v, i) => v * tint[i]))]));
+
 /** Un edificio con su remate: la cara de la luz (a la derecha), la de la sombra, los cristales y la cornisa. */
-function paintBuilding(ctx, b, top, panes) {
+function paintBuilding(ctx, b, top, panes, tint) {
+    const T = painted(tint);
     const box = (color, x, y, w, h) => {
         ctx.fillStyle = color;
         ctx.fillRect(x, y, w, h);
     };
     const side = b.w >= 6 ? Math.max(2, Math.round(b.w * 0.28)) : 0;
-    box(TONES.face, b.x, top, b.w, b.h);
-    box(TONES.side, b.x, top, side, b.h);
-    for (const w of panes) box(w.x < b.x + side ? TONES.sideGlass : TONES.glass, w.x, top + b.h - 1 - w.y, 1, 1);
-    if (b.w >= 5) box(TONES.ledge, b.x, top + 1, b.w, 1);
+    box(T.face, b.x, top, b.w, b.h);
+    box(T.side, b.x, top, side, b.h);
+    for (const w of panes) box(w.x < b.x + side ? T.sideGlass : T.glass, w.x, top + b.h - 1 - w.y, 1, 1);
+    if (b.w >= 5) box(T.ledge, b.x, top + 1, b.w, 1);
     const mid = b.x + Math.floor(b.w / 2);
     if (b.roof === 'step') {
-        box(TONES.face, b.x + 1, top - 2, b.w - 2, 2);
-        box(TONES.side, b.x + 1, top - 2, Math.max(1, side - 1), 2);
-    } else if (b.roof === 'antenna') box(TONES.face, mid, top - b.antennaH, 1, b.antennaH);
+        box(T.face, b.x + 1, top - 2, b.w - 2, 2);
+        box(T.side, b.x + 1, top - 2, Math.max(1, side - 1), 2);
+    } else if (b.roof === 'antenna') box(T.face, mid, top - b.antennaH, 1, b.antennaH);
     else if (b.roof === 'shed') {
         box(TONES.prop, b.x + b.w - 5, top - 2, 3, 2);
         box(TONES.propSide, b.x + b.w - 5, top - 2, 1, 2);
@@ -76,7 +81,7 @@ function paint(w, h, draw) {
 }
 
 /**
- * @param {{ id: string, color: 'far' | 'near', params: { seed: number, minW: number, maxW: number, minH: number, maxH: number, gapMax: number, antennaChance: number, stepChance: number, parallax: number, windowAlpha: number } }} def
+ * @param {{ id: string, color: 'far' | 'near', params: { seed: number, minW: number, maxW: number, minH: number, maxH: number, gapMax: number, antennaChance: number, stepChance: number, parallax: number, windowAlpha: number, hues?: number } }} def
  * @param {{ width: number, height: number, groundY: number }} view
  */
 export function createSkylineLayer(def, view) {
@@ -130,7 +135,7 @@ export function createSkylineLayer(def, view) {
         const top = (b) => rows - b.h;
 
         const panes = buildings.map((b, i) => buildingWindows(b, i, p.seed));
-        const bodyTex = paint(cells, rows, (ctx) => buildings.forEach((b, i) => paintBuilding(ctx, b, top(b), panes[i])));
+        const bodyTex = paint(cells, rows, (ctx) => buildings.forEach((b, i) => paintBuilding(ctx, b, top(b), panes[i], facadeTint(i, p.seed, p.hues))));
         // Las ventanas encendidas, una capa por escalón.
         const lights = panes.flat();
         const windowTex = [];

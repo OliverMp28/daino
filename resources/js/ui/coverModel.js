@@ -17,13 +17,11 @@ import { playSceneId, resolveScene } from '../game/scenes/registry.js';
 
 /**
  * Hora del cielo de la portada por dificultad (1-5), según el ciclo de la escena.
- * `nocturne` (la Ciudad) es de noche de principio a fin: de la hora azul a la
- * medianoche con todas sus ventanas. `rockfall` (la Prehistoria) enseña cada vez más
+ * `rockfall` (la Prehistoria) enseña cada vez más
  * cerca la Gran Roca, y en Extremo ya ha caído.
  */
 export const COVER_HOURS = Object.freeze({
     journey: Object.freeze([13, 17.9, 18.3, 19, 23.5]),
-    nocturne: Object.freeze([19.3, 20.2, 21.5, 23, 24.5]),
     rockfall: Object.freeze([13, 17.2, 17.9, 18.7, 23.5]),
 });
 

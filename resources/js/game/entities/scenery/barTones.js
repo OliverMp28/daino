@@ -1,14 +1,16 @@
 // De qué color son las barras del espectro en una escena de época (T12.7).
 //
 // Donde nadie lo dice, las barras llevan los colores de los efectos de la canción, del
-// añil al magenta (fx/tones.js). En la ciudad ese neón es suyo; detrás del hielo o de la
-// selva era una mancha morada que no venía a cuento. En una época la escena manda: las
+// añil al magenta (fx/tones.js). Detrás del hielo o de la selva era una mancha morada que
+// no venía a cuento, y en la ciudad, neón. En una época la escena manda: las
 // barras son la LUZ DE ESE SITIO, y cambian con la hora como todo lo demás:
 //
 //   ice      de día, columnas de escarcha, algo más claras que el cielo; al atardecer, la
 //            nieve que arde; de noche, una aurora: verde, cian y violeta;
 //   valley   de día, el aire claro sobre los montes; al atardecer, los últimos rayos, del melocotón
-//            de los graves al violeta de los agudos; de noche, brasas.
+//            de los graves al violeta de los agudos; de noche, brasas;
+//   city     de día, el aire claro sobre los tejados; al atardecer, el sol en la calima; de
+//            noche, el resplandor de la ciudad: del rosa apagado al azul.
 //
 // Cabe porque en estas escenas lo que se juega va perfilado (assets/look.js). El guardián
 // mide estos mismos colores (scenes/backdrops.js). `low`, los graves; `high`, los agudos.
@@ -40,6 +42,17 @@ export const BAR_TONES = Object.freeze({
         dawn: keys([
             [-18, '#a8482e', '#8a3450', '#543684'], [-10, '#b25c40', '#8c4866', '#564a94'], [-1.5, '#eca874', '#cc8488', '#8674b0'],
             [4, '#ecb88c', '#ca9ea4', '#8c9ccc'], [14, '#80a8de', '#7eb4e6', '#94c8ea'], [30, '#5c9ae0', '#6cb0e4', '#88c6e8'],
+        ]),
+    }),
+    city: createLandLight({
+        materials,
+        evening: keys([
+            [-18, '#6a4a78', '#4a5090', '#3c62a0'], [-4, '#a06078', '#6e5e98', '#4c6cac'], [3.5, '#dc8a74', '#b87490', '#7e74ac'],
+            [9, '#e8a88c', '#c8929c', '#8e8cba'], [16, '#b8b0c0', '#98b0d4', '#8cb4e0'], [30, '#6aa6e4', '#78b4ea', '#90c6ee'],
+        ]),
+        dawn: keys([
+            [-18, '#6a4a78', '#4a5090', '#3c62a0'], [-10, '#80587e', '#5a5c98', '#4c6eaa'], [-1.5, '#d8968e', '#a886a6', '#7e8cbe'],
+            [4, '#dcb0a0', '#b0a4bc', '#8eaad2'], [14, '#92b2de', '#88b8e6', '#9acaee'], [30, '#6aa6e4', '#78b4ea', '#90c6ee'],
         ]),
     }),
 });

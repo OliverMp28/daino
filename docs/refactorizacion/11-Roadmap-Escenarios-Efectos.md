@@ -410,6 +410,8 @@ El user abrió el T02 con preguntas antes de construir nada: ¿es solo para One 
 
 #### ✅ T02.4 — Ciudad de noche (Sep 2026)
 
+> **Sustituido en parte por T12.8** (doc 13, dic 2026): la escena se llama "Ciudad", tiene día como las demás (ciclo `journey`, paleta `urban`) y el ciclo `nocturne` ya no existe. Siguen el skyline, sus ventanas y el guardián.
+
 - **Ciclo `nocturne`** (`skyClock.js`, `NOCTURNE_RULES`): la ciudad vive la noche entera.
   - Empieza a las 19:00 (hora azul) y anochece hacia el segundo 20 (entre 10 y 32 s, y nunca pasado el 35 % de la canción).
   - La medianoche cae con el clímax (al menos 20 s después del anochecer).

@@ -18,8 +18,8 @@ import { SPRITES } from '../../game/assets/sprites.js';
 import { hexToRgb } from '../../game/scenes/color.js';
 import { createSkyState, seaColorAt, skyColorAt, skyStateAt } from '../../game/scenes/skyModel.js';
 import { hash01, ridgeHeights } from '../../game/entities/scenery/ridgeShape.js';
-import { WINDOW_STEPS, buildingWindows, skylineBuildings } from '../../game/entities/scenery/skylineShape.js';
-import { paintAirshipCover, paintCityCover, paintCityFolkCover, paintFireworksCover, paintTitanCover } from './coverCity.js';
+import { WINDOW_STEPS, buildingWindows, facadeTint, skylineBuildings } from '../../game/entities/scenery/skylineShape.js';
+import { paintBalloonCover, paintCityCover, paintFireworksCover, paintTitanCover, paintTrainCover } from './coverCity.js';
 import { paintCoveCover, paintFleetCover, paintSeaLifeCover } from './coverCove.js';
 import { paintGlacierCover, paintHerdCover } from './coverGlacier.js';
 import { paintDinosaurCover, paintRockCover, paintValleyCover } from './coverValley.js';
@@ -280,12 +280,14 @@ function paintSkyline(ctx, layer) {
     const tall = s * COVER.landScale;
     const buildings = skylineBuildings(CITY_PERIOD, p);
     const m = ctx.state.mountains;
-    const color = layer.color === 'near' ? m.near : m.far;
+    const base = layer.color === 'near' ? m.near : m.far;
     const lit = ctx.state.arc.windows * WINDOW_STEPS;
     const period = CITY_PERIOD * s;
     const shift = ctx.pan * (layer.color === 'near' ? 1.7 : 1);
+    const walls = buildings.map((b, index) => facadeTint(index, p.seed, p.hues).map((v, i) => v * base[i]));
     for (let off = -Math.ceil(shift / period) * period; off - shift < ctx.cols; off += period) {
         buildings.forEach((b, index) => {
+            const color = walls[index];
             const x0 = Math.floor(b.x * s + off - shift);
             const x1 = Math.max(x0 + 1, Math.floor((b.x + b.w) * s + off - shift));
             if (x1 < 0 || x0 >= ctx.cols) return;
@@ -460,8 +462,8 @@ export const COVER_PAINTERS = Object.freeze({
     dinosaurs: (ctx, layer) => paintDinosaurCover(ctx, layer, put),
     rock: (ctx, layer) => paintRockCover(ctx, layer, put),
     city: (ctx, layer) => paintCityCover(ctx, layer, put),
-    cityFolk: (ctx, layer) => paintCityFolkCover(ctx, layer, put),
-    airship: (ctx, layer) => paintAirshipCover(ctx, layer, put),
+    cityFolk: (ctx, layer) => paintTrainCover(ctx, layer, put),
+    balloon: (ctx, layer) => paintBalloonCover(ctx, layer, put),
     fireworks: (ctx, layer) => paintFireworksCover(ctx, layer, put),
     titan: (ctx, layer) => paintTitanCover(ctx, layer, put),
     cove: (ctx, layer) => paintCoveCover(ctx, layer, put),

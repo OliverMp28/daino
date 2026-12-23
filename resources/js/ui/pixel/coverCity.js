@@ -1,8 +1,8 @@
 // La Ciudad y la Tormenta en la portada de un nivel (T12.3): el museo con su esqueleto,
-// el letrero de neón, el dirigible, los fuegos de medianoche y el que duerme (coverLand.js).
+// el letrero del dinosaurio, el globo, los fuegos y el que duerme (coverLand.js).
 
 import { CITY_LIGHT, cityFolkColors } from '../../game/entities/scenery/cityLight.js';
-import { FIREWORKS, NIGHT_OUT } from '../../game/entities/scenery/cityHours.js';
+import { FIREWORKS } from '../../game/entities/scenery/cityHours.js';
 import { hash } from '../../game/entities/scenery/artKit.js';
 import { titanColors } from '../../game/entities/scenery/titanLight.js';
 import { trackAt } from '../../game/scenes/stories/index.js';
@@ -29,7 +29,10 @@ const BONES = ['.......ooo', '.......oo.', 'o.....oo..', '.oo.ooo...', '...oooo.
 const NEON = ['.......CCCC', '.......C.CC', '.......CCCC', 'C.....CC...', 'CC...CCCC..', 'CCCCCCC.C..', '.CCCCCC....', '..CCCC.....', '...C.C.....', '...C.CC....'];
 const HOUSE = ['bbbbbbbbbbbbbbb', 'bGKbGGbKGbGGbKb', 'bbbbbbbbbbbbbbb', 'bKGbGKbGGbKGbGb', 'bbbbbbbbbbbbbbb', 'RSRSRSRSbbbbbbb', 'GGGGGGGGbbgggbb', 'GGGGGGGGbbgggbb'];
 const TREE = ['..PPP..', '.PPPPP.', 'PPPPPPP', '.PPPPP.', '...b...', '...b...', '...b...'];
-const TINY = Object.freeze({ blimp: ['..HHHHHHHH..', '.hhAAhhhhhhh', 'hhhAAAAhhhhh', '.hhAAhhhhhhh', '..hhhhhhhh..', '.....hh.....'] });
+/** Un vagón, de abajo arriba. */
+const TRAIN_CAR = ['TTTTTTTTTTTTTT', 'RRRRRRRRRRRRRR', 'TGGTGGTGGTGGTT', '.TTTTTTTTTTTT.'];
+/** El globo: uno como Daino, hinchado, con su bufanda y sus cuerdas. */
+const BALLOON = ['......LLLLLL..', '.....LHHHHHHL.', '.....LHHEHHHHL', '.....LHHHHHHHL', '.LL..LHHHHLLL.', 'LHHL.RRRRRL...', 'LHHHLHHHHHL...', 'LHHHHHHHHHHL..', '.LHHHHHHHHHL..', '.LhHHHHHHHL...', '..LhhhhhhhL...', '..LhhLLhhL....', '...LL..LL.....', '...e....e.....', '..e......e....', '..e......e....', '.e........e...'];
 
 const INKS = { S: 'stone', s: 'wall', z: 'wall', R: 'cloth', r: 'cloth', G: 'glow', g: 'glow', K: 'dark', b: 'brick', P: 'leaf', C: 'sign', N: 'neon', M: 'steel' };
 
@@ -59,28 +62,29 @@ function paintAvenue(dot) {
     stampOn(dot, NEON, 88, 9);
 }
 
-/** La avenida; y, si no ha llegado la medianoche, el esqueleto en su vitrina. */
+/** La avenida, con el esqueleto en su vitrina. */
 export function paintCityCover(ctx, layer, put) {
     avenue(ctx, layer, put);
-    if (layer.params.lane !== 'avenue' || !(ctx.state.hour < NIGHT_OUT.from)) return;
+    if (layer.params.lane !== 'avenue') return;
     const off = Math.round(ctx.pan * 1.7) % PERIOD;
     const { bone } = cityFolkColors(ctx.state);
     for (let x = ctx.viewX - PERIOD - off; x < ctx.cols; x += PERIOD) stampOn((dx, up) => put(ctx, x + dx, ctx.groundRow - 1 - up, bone), BONES, 51, 2);
 }
 
-/** Desde medianoche, el esqueleto corre por el viaducto. */
-export function paintCityFolkCover(ctx, layer, put) {
-    const { hour } = ctx.state;
-    if (hour < NIGHT_OUT.from || hour > NIGHT_OUT.to) return;
-    const { bone } = cityFolkColors(ctx.state);
-    stampOn((dx, up) => put(ctx, dx, ctx.groundRow - 1 - up, bone), BONES, ctx.viewX + 52, 16);
+/** Dos vagones por el viaducto. */
+export function paintTrainCover(ctx, layer, put) {
+    const c = cityFolkColors(ctx.state);
+    const inks = { T: c.train, R: c.scarf, G: c.pane };
+    const x0 = ctx.viewX + 8 + ((ctx.pan * 5) % 31);
+    for (const off of [0, 15]) stampOn((dx, up) => put(ctx, dx, ctx.groundRow - 1 - up, inks[TRAIN_CAR[up - 16][dx - x0 - off]]), [...TRAIN_CAR].reverse(), x0 + off, 16);
 }
 
-export function paintAirshipCover(ctx, layer, put) {
+export function paintBalloonCover(ctx, layer, put) {
     const c = cityFolkColors(ctx.state);
-    const x0 = ctx.viewX + 34 + (ctx.pan % 23);
-    TINY.blimp.forEach((row, y) => [...row].forEach((ch, x) => {
-        if (ch !== '.') put(ctx, x0 + x, 12 + y, ch === 'A' ? c.ad : ch === 'H' ? c.hull : c.hull.map((v) => v * 0.7));
+    const inks = { H: c.skin, h: c.skinShade, R: c.scarf, E: c.line, L: c.line, e: c.line };
+    const x0 = ctx.viewX + 56 + (ctx.pan % 19);
+    BALLOON.forEach((row, y) => [...row].forEach((ch, x) => {
+        if (ch !== '.') put(ctx, x0 + x, ctx.groundRow - 47 + y, inks[ch], ch === 'e' ? 0.6 : 1);
     }));
 }
 

@@ -1,4 +1,4 @@
-// Capa `fireworks` del escenario (T12.3): los fuegos de medianoche sobre la Ciudad, que
+// Capa `fireworks` del escenario (T12.3): los fuegos sobre la Ciudad al caer la noche, que
 // en su canción es el clímax.
 //
 // Cada cohete sube y se abre EN EL GOLPE siguiente a tener uno libre; sin música que

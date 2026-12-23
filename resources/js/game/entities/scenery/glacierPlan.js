@@ -101,13 +101,13 @@ export const ICE_LAND = Object.freeze({
  *   de día         la manada cruza el horizonte, en la dirección de Daino;
  *   al atardecer   arrecia la nevada y la cría se va quedando atrás;
  *   de noche       la manada ha seguido; la cría anda sola bajo la luna y llama;
- *   al alba        la manada ha vuelto a por ella, y siguen juntos.
+ *   al alba        la manada da la vuelta a por ella, y siguen juntos.
  *
  * Pistas `[hora, valor]` en horas continuas (las 5:00 son 29). `x`, en fracción del
  * ancho de la vista; `call` ≥ 0.5, con la trompa en alto; `stop` ≥ 0.5, parada.
  */
 const HERD_TRACKS = Object.freeze({
-    herdX: Object.freeze([[12.5, 0.5], [17.3, 0.6], [18.6, 0.74], [19.8, 1.02], [20.4, 1.25], [27.2, 1.25], [28.6, 0.96], [29.4, 0.84], [31, 0.8], [33, 0.86]]),
+    herdX: Object.freeze([[12.5, 0.5], [17.3, 0.6], [18.6, 0.74], [19.8, 1.02], [20.4, 1.25], [27.1, 1.25], [28.5, 0.85], [30.2, 0.84], [33, 0.9]]),
     herdStop: Object.freeze([[12, 0], [28.5, 0], [28.51, 1], [30.2, 1], [30.21, 0], [36, 0]]),
     /** Cuánto va la cría con la manada (1, pegada a la primera) o por su cuenta (0, en `calfX`). */
     calfWith: Object.freeze([[12, 1], [17.3, 1], [18.8, 0], [29.2, 0], [30.2, 1], [36, 1]]),

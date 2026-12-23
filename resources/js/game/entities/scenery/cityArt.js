@@ -71,8 +71,7 @@ function lamp(s, x, h) {
 }
 
 /**
- * El museo. Su vitrina guarda el esqueleto de un dinosaurio como Daino… hasta
- * medianoche.
+ * El museo. Su vitrina guarda el esqueleto de un dinosaurio como Daino.
  *
  * @returns  La pieza, con `hall`: el suelo de la vitrina `[x, up]`, en medio.
  */
@@ -123,7 +122,7 @@ function banner(s, x0, u0) {
 
 /**
  * La casa del letrero: ladrillo, un bar abierto y, en el tejado, el andamio donde corre
- * el dinosaurio de neón.
+ * el dinosaurio del letrero.
  *
  * @returns  La pieza, con `sign`: el pie del letrero `[x, up]`, su esquina izquierda.
  */
@@ -156,7 +155,7 @@ export function billboard(seed) {
     return piece(s, { screen: [15, 49, 72, 26] });
 }
 
-/** El cine: marquesina con bombillas y un rótulo vertical de neón. */
+/** El cine: marquesina con bombillas y un rótulo vertical encendido. */
 export function cinema(seed) {
     const [w, h] = [96, 78];
     const s = sheet(w, h);

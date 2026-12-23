@@ -145,6 +145,8 @@ export const VALLEY_CAST = Object.freeze({
     rows: dinosaurRows,
     poses: DINOSAUR_POSES,
     stepS: Object.freeze({ giant: 0.34, young: 0.24, horned: 0.24, flyer: 0.16, kin: 0.1 }),
+    /** Los suyos vienen a su encuentro: están dibujados mirando a la izquierda. */
+    faces: Object.freeze({ kin: -1 }),
     colors: dinosaurColors,
     body: 'lit',
     reach: 130,

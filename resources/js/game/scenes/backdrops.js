@@ -15,7 +15,7 @@
 
 import { PIXEL_SCALE, WORLD_VIEW } from '../config.js';
 import { BAR_TONES } from '../entities/scenery/barTones.js';
-import { AIRSHIP_CAST, CITY_CAST, CITY_LAND } from '../entities/scenery/cityPlan.js';
+import { BALLOON_CAST, CITY_CAST, CITY_LAND } from '../entities/scenery/cityPlan.js';
 import { ICE_HERD, ICE_LAND } from '../entities/scenery/glacierPlan.js';
 import { INK_TONES, LAND_CELL } from '../entities/scenery/landKit.js';
 import { landMist } from '../entities/scenery/landLight.js';
@@ -263,7 +263,7 @@ export const LAYER_BACKDROPS = Object.freeze({
     seaLife: (def) => castBackdrop(def.params.cast === 'oneDay' ? ONE_DAY_SEA_LIFE : COAST_SEA_LIFE)(),
     city: landBackdrop(CITY_LAND),
     cityFolk: castBackdrop(CITY_CAST),
-    airship: castBackdrop(AIRSHIP_CAST),
+    balloon: castBackdrop(BALLOON_CAST),
     /** Chispas que caen por encima de los tejados, como las estrellas. */
     fireworks: () => null,
     titan: castBackdrop(TITAN_CAST),

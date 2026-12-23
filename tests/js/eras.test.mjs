@@ -16,8 +16,9 @@ import { supportsText } from '../../resources/js/ui/pixel/font.js';
 import { ICE_HERD, ICE_LAND } from '../../resources/js/game/entities/scenery/glacierPlan.js';
 import { ERUPTION, ROCK, VALLEY_CAST, VALLEY_LAND } from '../../resources/js/game/entities/scenery/valleyPlan.js';
 import { COAST_SEA_LIFE, FLEET_CAST, ONE_DAY_SEA_LIFE, PIRATE_LAND } from '../../resources/js/game/entities/scenery/piratePlan.js';
-import { FIREWORKS, NIGHT_OUT } from '../../resources/js/game/entities/scenery/cityHours.js';
-import { AIRSHIP_CAST, CITY_CAST, CITY_LAND } from '../../resources/js/game/entities/scenery/cityPlan.js';
+import { FIREWORKS } from '../../resources/js/game/entities/scenery/cityHours.js';
+import { BALLOON_CAST, CITY_CAST, CITY_LAND } from '../../resources/js/game/entities/scenery/cityPlan.js';
+import { facingOf } from '../../resources/js/game/entities/scenery/facing.js';
 import { TITAN_CAST } from '../../resources/js/game/entities/scenery/titanPlan.js';
 import { LAND_CELL, withReflection } from '../../resources/js/game/entities/scenery/landKit.js';
 import { WORLD_VIEW } from '../../resources/js/game/config.js';
@@ -25,7 +26,7 @@ import { WORLD_VIEW } from '../../resources/js/game/config.js';
 const scenes = Object.values(SCENES);
 /** Los paisajes de época y quienes andan por ellos. */
 const LANDS = [ICE_LAND, VALLEY_LAND, PIRATE_LAND, CITY_LAND];
-const CASTS = [ICE_HERD, VALLEY_CAST, FLEET_CAST, COAST_SEA_LIFE, ONE_DAY_SEA_LIFE, CITY_CAST, AIRSHIP_CAST, TITAN_CAST];
+const CASTS = [ICE_HERD, VALLEY_CAST, FLEET_CAST, COAST_SEA_LIFE, ONE_DAY_SEA_LIFE, CITY_CAST, BALLOON_CAST, TITAN_CAST];
 
 test('toda escena tiene una era del viaje, y toda era tiene escena', () => {
     for (const s of scenes) assert.ok(eraOf(s), `${s.id}: era "${s.era}" desconocida`);
@@ -195,28 +196,39 @@ test('la Gran Roca cae con la noche cerrada: crece, no retrocede y destella una 
     assert.ok(at(ERUPTION, 20) > 0.9 && at(ERUPTION, 14) < 0.12 && at(ERUPTION, 30.6) < 0.1);
 });
 
-test('la medianoche de la Ciudad: el esqueleto está en su vitrina o corriendo, nunca en los dos sitios ni en ninguno', () => {
+test('la Ciudad: el tren pasa a su hora, el globo se va con el viento y los fuegos son con la noche', () => {
+    const at = (cast, t, W) => { const o = { x: 0, pose: 'stand', up: null, hop: 0 }; cast.actors[0].at(20, W, o, t); return o; };
     for (const W of [WORLD_VIEW.minWidth, WORLD_VIEW.maxWidth]) {
-        const bones = (h) => castAt(CITY_CAST, h, W)[1];
-        const seen = (a) => a.x > -a.w && a.x < W;
-        for (let h = 18.6; h <= 31; h += 0.05) if (h < NIGHT_OUT.from || h > NIGHT_OUT.to + 0.4) assert.ok(!seen(bones(h)), `a las ${h.toFixed(2)} hay dos esqueletos`);
-        for (let h = 24.3; h <= 29.9; h += 0.1) assert.ok(bones(h).x > 0 && bones(h).x < W - bones(h).w, `a las ${h.toFixed(1)} no se le ve`);
-        assert.equal(bones(29.8).pose, 'roar', 'se despide');
-        assert.ok(bones(NIGHT_OUT.to + 0.39).x < 0, 'y se va por donde vino antes de aparecer en la vitrina');
+        // El tren: se le ve en los primeros segundos, no siempre, y va deprisa pero no a tirones.
+        const seen = Array.from({ length: 600 }, (_, i) => at(CITY_CAST, i * 0.1, W).x > -560);
+        assert.ok(seen.slice(0, 80).some(Boolean), 'no pasa en los ocho primeros segundos');
+        const share = seen.filter(Boolean).length / seen.length;
+        assert.ok(share > 0.15 && share < 0.35, `el tren está el ${Math.round(share * 100)} % del tiempo`);
+        // El globo: a la vista al empezar, siempre a la izquierda y despacio.
+        assert.ok(at(BALLOON_CAST, 0, W).x > W * 0.4 && at(BALLOON_CAST, 0, W).x < W * 0.7);
+        const step = at(BALLOON_CAST, 11, W).x - at(BALLOON_CAST, 10, W).x;
+        assert.ok(step < 0 && step > -20, `el globo se mueve ${step} u por segundo`);
     }
-    // El tren no lo atraviesa: cuando se cruzan, va por el techo.
-    const W = WORLD_VIEW.maxWidth;
-    let over = 0;
-    for (let h = 24.3; h < 29.9; h += 0.002) {
-        const [train, bones] = castAt(CITY_CAST, h, W);
-        if (bones.x + 80 < train.x || bones.x > train.x + train.w) continue;
-        over++;
-        assert.ok(bones.hop >= 42, `a las ${h.toFixed(3)} el tren lo atraviesa (a ${Math.round(bones.hop)})`);
+    assert.ok(FIREWORKS[0][0] <= SKY_HOURS.nightfall && FIREWORKS[0][0] > SKY_HOURS.nightfall - 0.1, 'los fuegos, con la noche: con el clímax');
+    assert.ok(FIREWORKS.at(-1)[1] === 0 && FIREWORKS.at(-1)[0] < 27);
+});
+
+test('nadie anda de espaldas: quien va hacia la izquierda mira a la izquierda', () => {
+    assert.equal(facingOf(1, -120), -1, 'se vuelve');
+    assert.equal(facingOf(-1, -40), -1, 'y sigue vuelto mientras frena');
+    assert.equal(facingOf(-1, 0), 1, 'parado, mira hacia donde se corre');
+    // El paisaje se va hacia la izquierda: quien anda a la derecha despacio retrocede un poco en la pantalla.
+    assert.equal(facingOf(1, -40), 1);
+    // La manada, al alba, vuelve a por la cría: entra por la derecha, así que da la vuelta. A
+    // 0.8 horas por segundo, que es como corre el cielo de noche.
+    let turned = 0;
+    let facing = 1;
+    for (let h = 27.1; h < 28.4; h += 0.8 / 60) {
+        const x = (hour) => castAt(ICE_HERD, hour, WORLD_VIEW.maxWidth)[2].x;
+        facing = facingOf(facing, (x(h + 0.8 / 60) - x(h)) * 60);
+        if (facing === -1) turned++;
     }
-    assert.ok(over > 0, 'y se cruzan alguna vez');
-    // Los fuegos empiezan con él, y se acaban.
-    const last = FIREWORKS.at(-1);
-    assert.ok(FIREWORKS[0][0] >= NIGHT_OUT.from - 0.05 && last[1] === 0 && last[0] < 27);
+    assert.ok(turned > 60, 'la manada vuelve de cara');
 });
 
 test('el que duerme: un monte de día, se levanta con la tormenta y al alba vuelve a ser un monte', () => {

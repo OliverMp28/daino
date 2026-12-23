@@ -1,16 +1,14 @@
 // Capa `city` del escenario (T12.3): un plano de la Ciudad (Landscape.js con CITY_LAND):
-// el viaducto o la avenida. Lo que está vivo en ella: el esqueleto de la vitrina, que a
-// medianoche no está ('cityMuseum'); el dinosaurio de neón, que corre al compás
+// el viaducto o la avenida. Lo que está vivo en ella: la vitrina del museo, con su
+// esqueleto ('cityMuseum'); el dinosaurio del letrero, que corre al compás
 // ('cityNeon'), y la valla, que enseña lo que suena ('cityEqualizer'). Se carga bajo
 // demanda con la escena.
 
 import { Container, Sprite } from 'pixi.js';
 import { artTexture } from '../../assets/pixelart.js';
 import { SPRITES } from '../../assets/sprites.js';
-import { storyHour } from '../../scenes/stories/index.js';
 import { rgbToNumber } from '../../scenes/color.js';
 import { bonesRows } from './cityFolkArt.js';
-import { NIGHT_OUT } from './cityHours.js';
 import { cityFolkColors } from './cityLight.js';
 import { CITY_LAND } from './cityPlan.js';
 import { glowRows } from './fireArt.js';
@@ -40,7 +38,7 @@ function createExhibit({ hall: [x, up] }) {
     const node = new Container({ label: 'cityMuseum' });
     const light = glow(30, 0xffd9a0, 0.2);
     light.y = -20 * C;
-    const rows = bonesRows('stand').map((r) => [...r].map((c) => BONE_TONES[c] ?? '.').join(''));
+    const rows = bonesRows().map((r) => [...r].map((c) => BONE_TONES[c] ?? '.').join(''));
     const bones = new Sprite(artTexture('scene:city:exhibit', rows));
     bones.anchor.set(0.5, 1);
     bones.scale.set(C);
@@ -50,9 +48,6 @@ function createExhibit({ hall: [x, up] }) {
         dx: x * C,
         dy: -(up + 2) * C,
         light(state) {
-            const hour = storyHour(state.hour);
-            const home = hour < NIGHT_OUT.from || hour > NIGHT_OUT.to + 0.4;
-            if (bones.visible !== home) bones.visible = home;
             bones.tint = rgbToNumber(cityFolkColors(state).bone);
         },
         tick() {},
@@ -61,7 +56,7 @@ function createExhibit({ hall: [x, up] }) {
 
 // ---------- El letrero ----------
 
-/** El tubo de neón: el contorno de un dibujo, al doble de tamaño para que sea fino. */
+/** El tubo del letrero: el contorno de un dibujo, al doble de tamaño para que sea fino. */
 function neonRows(rows) {
     const [h, w] = [rows.length * 2, Math.max(...rows.map((r) => r.length)) * 2];
     const on = (x, y) => (rows[y >> 1]?.[x >> 1] ?? '.') !== '.';
@@ -74,7 +69,7 @@ function neonRows(rows) {
 }
 
 /** Corre a este paso; se enciende con el sol a esta altura, con un parpadeo de tubo viejo. */
-const NEON = Object.freeze({ stepS: 0.24, on: [1, -2.5], flickerElev: -3.5, body: 0x7dffcf, ground: 0xff5aa6 });
+const NEON = Object.freeze({ stepS: 0.24, on: [1, -2.5], flickerElev: -3.5, body: 0x9df2b8, ground: 0xffb45c });
 
 function createNeonDino({ sign: [x, up] }) {
     const node = new Container({ label: 'cityNeon' });
@@ -134,7 +129,7 @@ function createNeonDino({ sign: [x, up] }) {
 
 // ---------- La valla ----------
 
-const EQ = Object.freeze({ bars: 9, steps: 7, colors: Object.freeze([0x5ce8ff, 0x6fb4ff, 0x9a8cff, 0xc87aff, 0xf06ad8, 0xff6aa8, 0xff8a8a]) });
+const EQ = Object.freeze({ bars: 9, steps: 7, colors: Object.freeze([0x5cd6a0, 0x7fdc84, 0xb4e06c, 0xe8dc60, 0xffc454, 0xff9c50, 0xff7452]) });
 
 function createEqualizer({ screen: [x, up, w, h] }) {
     const node = new Container({ label: 'cityEqualizer' });

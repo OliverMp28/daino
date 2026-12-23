@@ -6,10 +6,25 @@
 import { hash01 } from './ridgeShape.js';
 
 /**
- * Colores de las ventanas encendidas: casi todas cálidas, alguna de neón (la
- * ciudad es synthwave). No se tiñen con la hora: es luz propia.
+ * Colores de las ventanas encendidas: cálidas, y alguna con la luz blanca o la de una
+ * pantalla. No se tiñen con la hora: es luz propia.
  */
-export const WINDOW_COLORS = Object.freeze(['#ffd98a', '#ffe7b0', '#8fe6ff', '#ff9ad0']);
+export const WINDOW_COLORS = Object.freeze(['#ffd98a', '#ffe7b0', '#ffc070', '#c4def0']);
+
+/**
+ * De qué está pintada cada fachada: crema, blanca, terracota, salvia, azul y ladrillo. Es
+ * lo que deja pasar del color de la hora, así que ninguna es más clara que él.
+ */
+const FACADES = Object.freeze([[1, 0.94, 0.82], [1, 1, 1], [1, 0.76, 0.64], [0.84, 0.95, 0.82], [0.8, 0.9, 1], [0.92, 0.68, 0.6], [1, 0.9, 0.72]]);
+
+/**
+ * La fachada de un edificio (`strength`: 0, todas iguales; 1, con todo su color).
+ * @returns {number[]} Por cuánto se multiplica cada canal.
+ */
+export function facadeTint(index, seed, strength = 0) {
+    const f = FACADES[Math.floor(hash01(index * 7 + 3, seed + 47) * FACADES.length)];
+    return f.map((v) => 1 - (1 - v) * strength);
+}
 
 /** Parte de las ventanas de cada color (el resto, el primero). */
 const WINDOW_MIX = Object.freeze([0, 0.72, 0.9, 0.96]);

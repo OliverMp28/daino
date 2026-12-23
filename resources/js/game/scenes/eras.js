@@ -11,7 +11,7 @@
 // Se cuenta sin parar el juego: el catálogo agrupa los oficiales por era con una frase,
 // al empezar un nivel se lee dónde se está, y lo demás pasa detrás (en la Era glacial,
 // una cría de mamut que se queda atrás: entities/scenery/glacierPlan.js; en los Mares
-// piratas, un barco que no debería estar ahí; en la Ciudad, el esqueleto del museo; y en
+// piratas, un barco que no debería estar ahí; en la Ciudad, un globo que se le parece; y en
 // la Prehistoria, la noche que empezó todo).
 //
 // Puro.
@@ -23,7 +23,7 @@ export const JOURNEY_LINE = 'La noche que cayó la Gran Roca, Daino echó a corr
 export const ERAS = Object.freeze([
     Object.freeze({ id: 'ice', label: 'Era glacial', line: 'La Roca trajo el hielo. Una manada cruza el mar helado y una cría se ha quedado atrás.' }),
     Object.freeze({ id: 'pirate', label: 'Mares piratas', line: 'Barcos que se van con el sol y un faro encendido por si vuelven. De noche navega otro.' }),
-    Object.freeze({ id: 'city', label: 'Ciudad', line: 'Aquí los suyos son huesos en un museo. Menos a medianoche.' }),
+    Object.freeze({ id: 'city', label: 'Ciudad', line: 'Aquí ya no queda ninguno: un esqueleto en el museo, un letrero que corre y un globo que se le parece.' }),
     Object.freeze({ id: 'prehistory', label: 'Prehistoria', line: 'Su casa, la noche en que cayó la Roca. Esta vez, a correr hasta el alba.' }),
 ]);
 
