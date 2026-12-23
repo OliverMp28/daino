@@ -38,6 +38,10 @@ export const BODY_EVENT = Object.freeze({
  * @property {string} mode         Id del modo de movimiento vigente.
  * @property {1 | -1} gravityDir   1 hacia el suelo; −1 hacia el techo.
  * @property {number} flyHeld      Botones mantenidos en el vuelo (Ola 6b).
+ * @property {number} mountT       Segundos desde que se subió al mamut (T13); −1 a pie.
+ * @property {number} chargeT      Segundos de la embestida en curso; −1 si no hay.
+ * @property {number} pressT       Segundos desde la última pulsación que contó, montado.
+ * @property {number} restT        Lo que queda para poder embestir otra vez tras una en falso.
  */
 
 /** Estado de un cuerpo de pie en el suelo, corriendo. */
@@ -61,5 +65,17 @@ export function bodyState(groundY) {
         mode: 'run',
         gravityDir: 1,
         flyHeld: 0,
+        mountT: -1,
+        chargeT: -1,
+        pressT: Infinity,
+        restT: 0,
     };
+}
+
+/** A pie: lo que hace cualquier modo que no va montado al empezar. */
+export function dismount(body) {
+    body.mountT = -1;
+    body.chargeT = -1;
+    body.pressT = Infinity;
+    body.restT = 0;
 }

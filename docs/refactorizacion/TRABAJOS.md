@@ -28,7 +28,7 @@
 | **T10** | La sesión se ve desde el primer momento, sin el "Iniciar sesión" que luego cambia a la ficha | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | T10.1 ✅ | Completo (sin desplegar) |
 | **T11** | Enganche: que cualquiera vea un nivel entero (modo práctica), que en el primer minuto pasen cosas distintas y saber hasta dónde llega la gente | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T11.1 ✅ modo práctica · T11.2 ✅ variedad en el primer minuto · T11.3 ✅ contador anónimo · T11.4 ⬜ probarlo con gente | Hecho sin desplegar; falta el playtest |
 | **T12** | Viaje por épocas: cada escena pertenece a una época, con su fondo y su vestuario de obstáculos; todo abierto. La primera, la Era glacial | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T12.1 ✅ base · T12.2 ✅ Era glacial · T12.3 ✅ fondos con más vida · T12.4 ✅ Mares piratas · T12.5 ✅ Prehistoria · T12.7 ✅ repaso tras jugarlo (ciclo entero, arte, cañón, pájaros, barras) · T12.8 ✅ la Ciudad de día y nadie de espaldas · T12.6 ⬜ probarlo con gente | Hecho sin desplegar; falta el playtest |
-| **T13** | El mamut: un modo en el que el Dino va montado, corre más y rompe bloques de hielo pulsando en cada golpe | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T13.1 ⬜ | Pendiente (planificado) |
+| **T13** | El mamut: un modo en el que el Dino va montado, corre más y rompe un muro en cada golpe de la canción | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T13.1 ✅ la embestida · T13.2 ⬜ probarlo con gente | Hecho sin desplegar; falta el playtest |
 | **T14** | Fósiles y vestuario: coleccionables en sitios con riesgo que solo sirven para vestir al Dino | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T14.1 ⬜ fósiles · T14.2 ⬜ ropa | Pendiente (planificado) |
 
 ## Pendientes sueltos (sin número)

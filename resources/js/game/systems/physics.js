@@ -13,7 +13,7 @@
 // "Cuerpo" = cualquier objeto con los campos de `modes/body.js` (la entidad
 // Dino o el jugador virtual del simulador).
 
-import { GRAVITY, JUMP_VELOCITY } from '../config.js';
+import { CHARGE_MODE, GRAVITY, JUMP_VELOCITY } from '../config.js';
 import { MOVEMENT_MODES, movementMode } from './modes/index.js';
 import { DINO_CENTER_X, FIGURE } from './geometry.js';
 
@@ -74,6 +74,21 @@ export function applyInput(body, input) {
  */
 export function applyTrigger(body, def) {
     return movementMode(body.mode).trigger?.(body, def) ?? null;
+}
+
+/**
+ * ¿Rompe el cuerpo un obstáculo que se rompe (kind con `smash`, T13) cuya caja empieza
+ * en `x`? La partida y el simulador lo preguntan igual, tras integrar el paso y antes
+ * de mirar choques. Un obstáculo roto ya no se choca.
+ *
+ * @param {object} body
+ * @param {{ smash?: { faceX: number } }} def  Entrada de OBSTACLE_KIND.
+ * @param {number} x
+ * @returns {string | null}  'smash' o null.
+ */
+export function strikeObstacle(body, def, x) {
+    if (def.smash === undefined) return null;
+    return movementMode(body.mode).strike?.(body, def, x + def.smash.faceX - (DINO_CENTER_X + CHARGE_MODE.frontPx)) ?? null;
 }
 
 /**

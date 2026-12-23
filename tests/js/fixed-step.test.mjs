@@ -109,6 +109,7 @@ function playLikeTheGame(chart, frameMs) {
             while (modeIdx < modes.length && modes[modeIdx].t <= t) enterMode(body, modes[modeIdx++].mode);
             integrateBody(body, PHYSICS_STEP_S, GROUND);
             settlePosture(body, (b, figure) => spawner.collisionAt(b, t, GROUND, figure) !== null);
+            spawner.strikeAt(body, t);
             if (spawner.collisionAt(bodyHitbox(body, box), t, GROUND, bodyFigure(body)) !== null || hits(box, t)) { hitAt = t; return true; }
             return false;
         });
@@ -128,9 +129,9 @@ test('un nivel completo se supera actuando en el beat, a 144, 60 y 30 fps', () =
     }
 });
 
-test('un nivel con antigravedad y vuelo (Olas 6a-6b) se supera con portales y túnel en su paso de física, a 144, 60, 30 y 1 fps y con tirones', () => {
+test('un nivel con antigravedad, vuelo y embestida (Olas 6a-6b, T13) se supera con portales y túnel en su paso de física, a 144, 60, 30 y 1 fps y con tirones', () => {
     const { chart, report } = buildChart(makeSyntheticSong({ bpm: 124, sections: CONTRAST_SONG_SECTIONS }), { seed: 8, difficulty: 5 });
-    assert.deepEqual(report.modes.map((m) => m.mode), ['flip', 'fly'], 'el chart invierte la gravedad y vuela');
+    assert.deepEqual(report.modes.map((m) => m.mode), ['flip', 'fly', 'charge'], 'el chart invierte la gravedad, vuela y embiste');
     assert.ok(report.holds >= 4, `${report.holds} notas mantenidas`);
     for (const fps of [144, 60, 30]) {
         const r = playLikeTheGame(chart, () => 1000 / fps);
@@ -238,6 +239,7 @@ function runWithTimestampedInputs(chart, frameMs) {
             inputs.drainUntil(t, (a) => applyInput(body, a));
             integrateBody(body, PHYSICS_STEP_S, GROUND);
             settlePosture(body, (b, figure) => spawner.collisionAt(b, t, GROUND, figure) !== null);
+            spawner.strikeAt(body, t);
             if (spawner.collisionAt(bodyHitbox(body, box), t, GROUND, bodyFigure(body)) !== null || hits(box, t)) { hit = true; return true; }
             return false;
         });

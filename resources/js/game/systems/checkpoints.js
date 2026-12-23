@@ -7,16 +7,19 @@
 //
 // Dónde: donde la canción respira. El principio de cada tramo, la entrada y la
 // salida de cada modo, y entre medias un primer tiempo de compás cada pocos
-// segundos. Nunca dentro de un modo: en antigravedad, por qué lado se corre depende
-// de todo lo que se ha pulsado antes, y en el vuelo la altura también.
+// segundos. Nunca dentro de un modo en el que importe lo de antes: en antigravedad, por
+// qué lado se corre depende de todo lo que se ha pulsado, y en el vuelo la altura
+// también. A lomos del mamut (T13) se va siempre igual (`steady`): ahí sí, y hacen falta,
+// porque puede entrar encadenado con otro modo y sumar un minuto.
 //
 // Cómo se empieza: un compás antes (se oye el pulso y se ve venir lo primero), en el
-// suelo y sin nada encima. Lo que quedaba antes del punto de control no se coloca;
+// suelo (o ya montado) y sin nada encima. Lo que quedaba antes del punto de control no se coloca;
 // del punto en adelante el nivel es exactamente el mismo.
 //
 // Puro: sin Pixi, sin audio, sin DOM.
 
 import { createModeTimeline } from './modeTimeline.js';
+import { movementMode } from './modes/index.js';
 import { OBSTACLE_KIND } from '../config.js';
 
 export const CHECKPOINT_RULES = Object.freeze({
@@ -65,16 +68,14 @@ export function checkpointsOf(chart, rules = CHECKPOINT_RULES) {
     const out = [];
     const segments = createModeTimeline(chart.events).segments;
     segments.forEach((seg, i) => {
-        if (seg.mode !== 'run') {
-            // La entrada de un modo: se empieza corriendo, un compás antes del portal.
-            const before = segments[i - 1];
-            if (before?.mode === 'run') {
-                out.push({ at: seg.t0, t: Math.max(before.t0, seg.t0 - lead), from: seg.t0 });
-            }
-            return;
-        }
-        // La salida de un modo: ya corriendo, con el compás limpio después del portal.
-        if (seg.t0 > 0) out.push({ at: seg.t0, t: seg.t0, from: seg.t0 + lead });
+        const before = segments[i - 1];
+        // La entrada de un modo: se empieza corriendo, un compás antes del portal.
+        const fromRun = seg.mode !== 'run' && before?.mode === 'run';
+        if (fromRun) out.push({ at: seg.t0, t: Math.max(before.t0, seg.t0 - lead), from: seg.t0 });
+        if (movementMode(seg.mode).steady !== true) return;
+        // La salida de un modo (a correr, o al mamut): ya en el siguiente, con el compás
+        // limpio después del portal.
+        if (seg.t0 > 0 && !fromRun) out.push({ at: seg.t0, t: seg.t0, from: seg.t0 + lead });
         const inRun = (at) => at - lead >= seg.t0 && at <= seg.t1 - rules.minGapS;
         const marks = [seg.t0];
         for (const at of sections) if (inRun(at) && at - marks[marks.length - 1] >= rules.minGapS) marks.push(at);

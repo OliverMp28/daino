@@ -17,7 +17,7 @@ const MATCH_WINDOW_S = 0.2;
  * @param {Array<{ t: number, action: string }>} targets  Acciones del chart, ordenadas por instante.
  */
 export function createTimingLog(targets) {
-    const list = targets.filter((x) => x.action === 'jump' || x.action === 'flip');
+    const list = targets.filter((x) => x.action === 'jump' || x.action === 'flip' || x.action === 'charge');
     const used = new Uint8Array(list.length);
     let cursor = 0;
     let n = 0;

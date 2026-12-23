@@ -1,6 +1,6 @@
 // Los mamuts de la Era glacial (T12.2, doc 13): la manada que cruza el fondo y la
-// cría que se queda atrás. Siempre amigos, nunca obstáculo (el T13 deja montar uno:
-// por eso están dibujados al tamaño que tendrán debajo del Dino).
+// cría que se queda atrás; y el que lleva al Dino en la embestida (T13,
+// entities/Mount.js), al mismo tamaño. Siempre amigos, nunca obstáculo.
 //
 // Dibujados con formas (elipses, una trompa y unos colmillos que siguen una curva)
 // para que el paso, la trompa en alto y la cría salgan del mismo sitio. Miran a la
@@ -19,6 +19,18 @@ export const MAMMOTH_INKS = Object.freeze({
 /** Fotogramas del paso, y la trompa en alto para llamar. */
 export const MAMMOTH_POSES = Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'stand', 'call']);
 
+/**
+ * Los de quien lleva al Dino (T13), solo el adulto: al galope, embistiendo (la cabeza
+ * baja y los colmillos por delante) y despidiéndose (al paso, con la trompa en alto).
+ */
+export const MOUNT_POSES = Object.freeze(['run', 'ram', 'bye'].flatMap((p) => [0, 1, 2, 3].map((k) => `${p}${k}`)));
+
+/** Turno de cada pata: al paso, cada una por su lado; al galope, las de atrás y luego las de delante. */
+const GAIT = Object.freeze({
+    walk: Object.freeze({ far: [1, 3], near: [0, 2], swing: 1 }),
+    run: Object.freeze({ far: [1, 3], near: [0, 2], swing: 2.1 }),
+});
+
 const SHAPES = Object.freeze({
     adult: Object.freeze({
         w: 45, h: 33,
@@ -32,6 +44,14 @@ const SHAPES = Object.freeze({
         legs: { near: [7, 22.5], far: [11.5, 26], w: 5, h: 11, swing: 2.4 },
         tail: [[2, 18], [0.8, 14], [0.8, 9]],
         skirt: 6.5,
+        /** Embistiendo: la cabeza abajo y adelante, la trompa recogida y los colmillos por delante. */
+        ram: Object.freeze({
+            head: [[30, 17, 6.4, 7], [29, 23, 4.4, 3.4]],
+            ear: [25.6, 18, 2.4, 3.4],
+            eye: [33.4, 18],
+            trunk: { down: [[34.5, 15], [36.6, 10], [34.6, 6.6], [32.4, 7.6]], w0: 4.6, w1: 2 },
+            tusk: [[33.6, 11.6], [37.6, 8.4], [41.4, 9.4], [43.6, 12.6]],
+        }),
     }),
     calf: Object.freeze({
         w: 27, h: 21,
@@ -49,13 +69,16 @@ const SHAPES = Object.freeze({
 
 /**
  * @param {'adult' | 'calf'} who
- * @param {typeof MAMMOTH_POSES[number]} pose
+ * @param {typeof MAMMOTH_POSES[number] | typeof MOUNT_POSES[number]} pose
  * @returns {ReadonlyArray<string>}
  */
 export function mammothRows(who, pose) {
-    const M = SHAPES[who];
-    const { s, ellipse, leg: limb, stroke } = beastSheet(M.w, M.h, pose);
-    const leg = (x0, phase, ink) => limb(x0, phase, M.legs, ink);
+    const act = pose.replace(/\d$/, '');
+    const M = act === 'ram' ? { ...SHAPES[who], ...SHAPES[who].ram } : SHAPES[who];
+    const gait = act === 'run' || act === 'ram' ? GAIT.run : GAIT.walk;
+    const { s, ellipse, leg: limb, stroke } = beastSheet(M.w, M.h, act === pose ? pose : `walk${pose.slice(-1)}`);
+    const legs = { ...M.legs, swing: M.legs.swing * gait.swing };
+    const leg = (x0, phase, ink) => limb(x0, phase, legs, ink);
     const strand = (x, u) => hash2(x, Math.floor((u + hash(x, 7) * 5) / 4), 11);
     // La luz cae de arriba: el lomo claro y la panza en sombra, a mechones.
     const fur = (x, u, dx, du) => {
@@ -64,13 +87,13 @@ export function mammothRows(who, pose) {
     };
     // De atrás adelante: las patas del otro lado, la cola, el cuerpo, las patas de
     // este, el faldón de pelo, la cabeza, la trompa y los colmillos.
-    leg(M.legs.far[0], 1, 'k');
-    leg(M.legs.far[1], 3, 'k');
+    leg(M.legs.far[0], gait.far[0], 'k');
+    leg(M.legs.far[1], gait.far[1], 'k');
     stroke(M.tail, 1.2, 1.2, 'k');
     for (const e of M.body) ellipse(e, fur);
     const near = (c, u, w) => (u < 1 ? 'k' : c > w - 2 ? 'F' : 'f');
-    leg(M.legs.near[0], 0, near);
-    leg(M.legs.near[1], 2, near);
+    leg(M.legs.near[0], gait.near[0], near);
+    leg(M.legs.near[1], gait.near[1], near);
     for (let x = 3; x < M.head[0][0] - 1; x++) {
         // El faldón cuelga desigual, a mechones.
         const u0 = Math.round(M.skirt + 2.6 * hash(x >> 1, 21));
@@ -79,7 +102,7 @@ export function mammothRows(who, pose) {
     for (const e of M.head) ellipse(e, fur);
     ellipse(M.ear, (x, u, dx) => (dx < -0.2 ? 'k' : 'f'));
     const T = M.trunk;
-    stroke(pose === 'call' ? T.up : T.down, T.w0, T.w1, (a) => (a > 0.12 ? 'F' : 'f'));
+    stroke(act === 'call' || act === 'bye' ? T.up : T.down, T.w0, T.w1, (a) => (a > 0.12 ? 'F' : 'f'));
     if (M.tusk) stroke(M.tusk, M.tuskW + 0.6, M.tuskW - 0.5, 'W');
     s.put(Math.round(M.eye[0]), Math.round(M.eye[1]), 'E');
     return s.rows();

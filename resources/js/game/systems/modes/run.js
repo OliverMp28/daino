@@ -32,7 +32,10 @@ import {
 } from '../../config.js';
 import { FIGURE, standingHitbox } from '../geometry.js';
 import { trackMarginsS } from '../trackMargins.js';
-import { BODY_EVENT, bodyState } from './body.js';
+import { BODY_EVENT, bodyState, dismount } from './body.js';
+
+/** Impulso hacia arriba al bajarse del mamut. */
+const DISMOUNT_HOP_PXS = 250;
 
 /** Caja de pie para preguntar si cabe levantarse (`settle`): no se asigna una por paso. */
 const STAND_PROBE = { x: 0, y: 0, w: 0, h: 0 };
@@ -63,6 +66,7 @@ function launch(body, velocity) {
 /** @type {import('./index.js').MovementMode} */
 export const RUN_MODE = Object.freeze({
     id: 'run',
+    steady: true,
     label: 'Correr',
     color: MODE_COLORS.run,
     hint: Object.freeze({ keys: 'Espacio: saltar · ↓: agacharse', touch: 'Toca a la izquierda para saltar y a la derecha para agacharte' }),
@@ -75,6 +79,13 @@ export const RUN_MODE = Object.freeze({
     enter(body) {
         body.jumpBufferT = 0;
         body.flyHeld = 0;
+        if (body.mountT >= 0) {
+            // Se baja del mamut de un brinco (T13): en el suelo en ~0.38 s.
+            dismount(body);
+            body.grounded = false;
+            body.coyoteT = 0;
+            body.vy = -DISMOUNT_HOP_PXS;
+        }
         if (body.gravityDir < 0) {
             // Se sale cabeza abajo: vuelve la gravedad de siempre y el Dino cae
             // al suelo con impulso y fast-fall (~0.2 s desde el techo), no con la

@@ -22,7 +22,7 @@
 //     entra cuesta O(1) amortizado por frame.
 //   - `getActive()` devuelve siempre el mismo array, sin copias.
 
-import { DINO_CENTER_X, FIGURE, aabbHit, obstacleHit, obstacleTopY, triggerZone } from './physics.js';
+import { DINO_CENTER_X, FIGURE, aabbHit, obstacleHit, obstacleTopY, strikeObstacle, triggerZone } from './physics.js';
 import { toSimObstacles, toSimTriggers } from './playability.js';
 import { asSpeedProfile } from './speedProfile.js';
 
@@ -31,6 +31,11 @@ const SPAWN_MARGIN_PX = 80;
 
 /** Se recicla cuando su borde derecho sale este margen por la izquierda. */
 const CULL_MARGIN_PX = 100;
+
+/**
+ * …y el de uno roto (T13): sus trozos siguen volando cuando su sitio ya ha quedado atrás.
+ */
+const BROKEN_MARGIN_PX = 800;
 
 /**
  * @typedef {Object} SpawnerObstacle
@@ -71,7 +76,7 @@ export function createSpawner(cfg) {
     const queue = [...toSimObstacles(events), ...toSimTriggers(events)]
         .map((o) => {
             const crossD = profile.distanceAt(o.cross);
-            return { ...o, crossD, appearKey: crossD - o.def.w / 2, trigger: o.def.trigger !== undefined, used: false };
+            return { ...o, crossD, appearKey: crossD - o.def.w / 2, trigger: o.def.trigger !== undefined, used: false, broken: false };
         })
         .sort((a, b) => a.appearKey - b.appearKey);
 
@@ -143,7 +148,7 @@ export function createSpawner(cfg) {
             for (let i = active.length - 1; i >= 0; i--) {
                 const data = activeData[i];
                 const x = leftX(data, songTime, nowD);
-                if (x + data.def.w < -CULL_MARGIN_PX) {
+                if (x + data.def.w < -(data.broken ? BROKEN_MARGIN_PX : CULL_MARGIN_PX)) {
                     if (data === armedData) armedData = null;
                     release(active[i], data.kind);
                     active.splice(i, 1);
@@ -202,7 +207,7 @@ export function createSpawner(cfg) {
                 const data = activeData[i];
                 const x = leftX(data, songTime, nowD);
                 // Descarte horizontal barato antes de construir el hitbox.
-                if (data.trigger || x > box.x + box.w || x + data.def.w < box.x) continue;
+                if (data.trigger || data.broken || x > box.x + box.w || x + data.def.w < box.x) continue;
                 if (obstacleHit(figure, box, data.def, x, obstacleTopY(data.def, groundY), scratchBox)) return data.kind;
             }
             return null;
@@ -226,6 +231,29 @@ export function createSpawner(cfg) {
                 const x = leftX(data, songTime, nowD);
                 triggerZone(data.def, x, obstacleTopY(data.def, groundY), scratchBox);
                 if (aabbHit(box, scratchBox)) return data;
+            }
+            return null;
+        },
+
+        /**
+         * El muro que el cuerpo rompe en `songTime` (T13), o null. Lo deja roto (ya no se
+         * choca) y su visual estalla (`Obstacle.onSmashed`). Uno por paso de física, como
+         * mucho: cada embestida rompe uno.
+         *
+         * @param {object} body
+         * @param {number} songTime
+         * @returns {{ kind: string, def: object, x: number } | null}
+         */
+        strikeAt(body, songTime) {
+            const nowD = profile.constant ? 0 : profile.distanceAt(songTime);
+            for (let i = 0; i < activeData.length; i++) {
+                const data = activeData[i];
+                if (data.def.smash === undefined || data.broken) continue;
+                const x = leftX(data, songTime, nowD);
+                if (strikeObstacle(body, data.def, x) === null) continue;
+                data.broken = true;
+                active[i].onSmashed?.(profile.speedAt(songTime));
+                return { kind: data.kind, def: data.def, x };
             }
             return null;
         },

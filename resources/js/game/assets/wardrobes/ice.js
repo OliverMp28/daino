@@ -4,6 +4,7 @@
 //
 //   saguaro    → agujas de hielo          hilera → las mismas, pegadas
 //   cactus ancho → bloque de hielo         medusa → bloque colgado de una cadena
+//   muro       → hielo del glaciar, con lo que se quedó dentro
 //   pterodáctilo → búho nival, con el rosa del peligro: lo rosa en el aire se
 //                  esquiva agachándose, en todas las épocas.
 //
@@ -13,6 +14,7 @@
 // Se carga bajo demanda con la escena (engine.loadScene). Datos puros, sin Pixi.
 
 import { GATE } from '../../config.js';
+import { wallSheet } from '../wallArt.js';
 import { hangerOf, sheet, stampOn, wardrobe } from './kit.js';
 
 // Agujas de hielo: la alta en medio y una inclinada a cada lado, separadas por su cara
@@ -191,6 +193,35 @@ const owlDown = Object.freeze([
     '............PP.PP.......',
 ]);
 
+/**
+ * El hielo del glaciar que rompe el mamut: macizo, con sus vetas, la nieve encima y algo
+ * que se quedó dentro hace mucho (un pez; en los más altos, también una concha).
+ */
+function glacierWall(h, hard) {
+    const s = wallSheet(h);
+    // El duro es hielo viejo: azul hondo.
+    const [deep, shade, body, light] = hard ? 'yyyi' : 'yiIX';
+    s.fill((x, y) => {
+        const shine = x > 3 && x < 15 && [3, 4, 8].includes((x + y) % 23);
+        if (x === 0) return deep;
+        if (x < 3 || y > h - 5) return shade;
+        return x > 15 || shine ? light : body;
+    });
+    // Las capas en que se fue formando.
+    for (let y0 = 13; y0 < h - 6; y0 += 12) for (let x = 1; x < 16; x++) s.put(x, y0 + [0, 0, 1, 1, 1, 0, 0, -1, -1, 0, 0, 1, 1, 0, 0, 0][x], 'i');
+    if (!hard) {
+        const FISH = ['...yyyy...y', '.yyyyyyy.yy', 'yXKyyyyyyy.', '.yyyyyyy.yy', '...yyyy...y'];
+        const SHELL = ['..yyyy..', '.yyiiyy.', 'yyiyyiyy', 'yiyyiyiy', 'yiyiyyiy', 'yyiiiiyy', '.yyyyyy.', '..yy....'];
+        s.stamp(FISH, 4, h - 13);
+        if (h > 40) s.stamp(SHELL, 5, 17);
+    }
+    snowCap(s, [3, 4, 5, 5, 4, 3, 3, 4, 6, 6, 5, 4, 3, 4, 5, 4, 3, 2]);
+    [3, 2, 2, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 2, 2, 3, 3].forEach((d, x) => {
+        for (let k = 0; k < d; k++) s.put(x, h - 1 - k, k === 0 ? 'w' : 'S');
+    });
+    return s.rows();
+}
+
 const HANG = 'No saltes bajo el bloque que cuelga: salta en el hueco';
 
 export const ICE_WARDROBE = wardrobe({
@@ -198,9 +229,10 @@ export const ICE_WARDROBE = wardrobe({
     standing: [spire, spireLow],
     wide: block,
     floater: [hangingBlock(0), hangingBlock(1)],
+    wall: glacierWall,
     sprites: { pteroA: owlUp, pteroM: owlMid, pteroB: owlDown },
     hanger: hangerOf(CHAIN_LINK),
-    bodies: { cactusSmall: 'I', cactusWide: 'I', cactusRow: 'I', gate: 'I', pteroA: 'P' },
+    bodies: { cactusSmall: 'I', cactusWide: 'I', cactusRow: 'I', gate: 'I', pteroA: 'P', wall: 'I', wallLow: 'I', wallTall: 'I' },
     hints: {
         gate: Object.freeze({ label: 'Bloque colgante', keys: HANG, touch: HANG, color: 0x8eecfb }),
         PTERO: Object.freeze({ label: 'Búho nival', keys: 'Pulsa ↓ para pasar por debajo', touch: 'Toca la mitad derecha para agacharte', color: 0xff5d7e }),

@@ -259,8 +259,96 @@ export const JUMP_RING = Object.freeze({
 /** Lo que se ve al activar un orbe (solo visual): chispas en su naranja. */
 export const JUMP_RING_FX = Object.freeze({ color: 0xffa04d, sparks: 14 });
 
+/**
+ * Embestida (T13): el Dino va montado en un mamut y cada pulsación rompe el muro que
+ * tiene delante. Es el modo que se toca como la canción: el muro revienta EN el golpe
+ * (al correr, el obstáculo pasa un tercio de segundo después de pulsar) y dos golpes
+ * seguidos caben a un cuarto de segundo (dos saltos necesitan siete décimas).
+ *
+ *   frontPx     La frente del mamut, por delante del centro del Dino: donde se choca.
+ *   saddlePx    La altura del lomo: los pies del Dino, sobre el suelo.
+ *   activeS     Lo que dura una embestida si no rompe nada.
+ *   recoverS    …y lo que tarda entonces en poder embestir otra vez. Romper un muro no
+ *               cansa: se puede volver a embestir en el acto. Por eso aporrear no vale.
+ *   doubleTapS  Una pulsación a menos de esto de la anterior es el mismo dedo que rebota:
+ *               no cuenta (dos golpes de la canción nunca están tan juntos).
+ *   leadS       Cuándo llega un muro a la frente, tras el golpe: lo que se perdona al
+ *               que pulsa tarde.
+ *   reachPx     Desde cuánto antes lo rompen los colmillos, con la estocada: quien
+ *               pulsa en el golpe lo ve reventar en el golpe.
+ */
+export const CHARGE_MODE = Object.freeze({
+    frontPx: 64,
+    saddlePx: 84,
+    activeS: 0.36,
+    recoverS: 0.26,
+    doubleTapS: 0.1,
+    leadS: 0.17,
+    reachPx: 72,
+});
+
+/**
+ * Los muros de la embestida, en celdas del arte. Los tres tamaños se rompen igual: el
+ * tamaño dice lo fuerte que suena ese golpe (levels/charter.js). Los DUROS son sus
+ * acentos: solo ceden a una embestida recién lanzada, así que castigan lo mismo pulsar
+ * pronto que tarde; `hardMs` es lo que perdona cada uno por cada lado.
+ *
+ *   thickCells   Lo que ocupan. Su caja es más ancha y simétrica alrededor del centro,
+ *                que es lo que cruza al Dino: así la cara del muro llega a la frente
+ *                del mamut en el mismo instante a cualquier velocidad.
+ */
+export const WALL = Object.freeze({
+    thickCells: 18,
+    heights: Object.freeze({ low: 28, mid: 38, tall: 48 }),
+    hardMs: Object.freeze([130, 110, 95, 80, 70, 60, 55, 50, 45]),
+    hardReachPx: 14,
+});
+
+/**
+ * Lo que se ve al romper un muro (solo visual): sus propios trozos salen volando,
+ * llevados por el empuje del mamut, y caen al suelo.
+ *   forward       Cuánto los arrastra, en fracción de la velocidad del mundo (1: van con él).
+ *   upPxS/gravity/lifeS/fadeS   Cómo vuelan y cuándo se apagan.
+ *   kickPx/kickS  El golpe de cámara, con el muro más alto.
+ */
+export const SMASH_FX = Object.freeze({
+    piece: Object.freeze({ wCells: 6, hCells: 6 }),
+    forward: Object.freeze([0.55, 1.65]),
+    upPxS: Object.freeze([-60, 640]),
+    gravity: 1900,
+    lifeS: 0.8,
+    fadeS: 0.25,
+    dust: 7,
+    dustColor: 0xf2f5ff,
+    kickPx: 6,
+    kickS: 0.14,
+});
+
+/**
+ * El mamut que lleva al Dino (solo visual; entities/Mount.js, systems/mountPath.js).
+ *   xPx        Dónde queda su dibujo mientras lo lleva: con la frente en el plano con el
+ *              que choca (`CHARGE_MODE.frontPx`).
+ *   offPx      Fuera de la vista, por la izquierda.
+ *   arriveS    Lo que tarda en alcanzar al Dino antes del portal, y en quedarse atrás.
+ *   leaveS
+ *   lungePx    Lo que se adelanta al embestir, y lo que recula cansado.
+ *   recoilPx
+ *   stridePx   Mundo que recorre en cada fotograma del galope.
+ *   bobPx      Cuánto sube en cada zancada.
+ */
+export const MOUNT = Object.freeze({
+    xPx: 81,
+    offPx: -230,
+    arriveS: 1.25,
+    leaveS: 1.5,
+    lungePx: 32,
+    recoilPx: 12,
+    stridePx: 74,
+    bobPx: 6,
+});
+
 /** Color de cada modo: su portal, su franja en el mapa de la canción y su aviso. */
-export const MODE_COLORS = Object.freeze({ run: 0x7fe6ff, flip: 0xc08bff, fly: 0xffd166 });
+export const MODE_COLORS = Object.freeze({ run: 0x7fe6ff, flip: 0xc08bff, fly: 0xffd166, charge: 0x7dffb2 });
 
 /**
  * Lo que rodea a un cambio de modo en la partida (solo visual).
@@ -437,6 +525,7 @@ const CRYSTAL_HIT_PARTS = Object.freeze([[6, 32, 6, 28], [16, 6, 16, 54], [36, 2
  *                    'duck'    agacharse, para los sonidos brillantes y los
  *                              contratiempos;
  *                    'flip'    invertir la gravedad (el charter alterna suelo y techo);
+ *                    'charge'  embestir; 'size', el mismo muro más bajo o más alto;
  *                    'accent'  variante de acento de otro kind (ver `accentOf`):
  *                              nunca se elige por papel, solo como acento.
  *   weight         Peso relativo entre kinds del MISMO papel (variedad
@@ -470,6 +559,10 @@ const CRYSTAL_HIT_PARTS = Object.freeze([[6, 32, 6, 28], [16, 6, 16, 54], [36, 2
  *   zone           Holgura del activador alrededor de su caja ({ padX, padY }).
  *   armedSprite    Dibujo del activador cuando el Dino está a su alcance y
  *                  pulsar lo activaría: enseña "ahora" (Obstacle.setArmed).
+ *   smash          (T13) Se rompe en vez de esquivarse: { faceX, reachPx, freshS }.
+ *                  `faceX`, dónde está su cara dentro de la caja; `reachPx`, desde qué
+ *                  distancia de la frente cede; `freshS`, lo reciente que tiene que ser
+ *                  la embestida. Quien lo rompe es el modo (`MovementMode.strike`).
  *   hint           Cómo se explica las primeras partidas en que aparece
  *                  ({ label, keys, touch, color }; `id` si varios kinds son la
  *                  misma mecánica y se cuentan juntos).
@@ -506,6 +599,7 @@ export const OBSTACLE_KIND = Object.freeze({
     CRYSTAL_CEIL: { w: 52, h: 64, altitude: 0, sprites: ['crystal'], mode: 'flip', surface: 'ceiling', action: 'flip', role: 'flip', weight: 1, hitParts: CRYSTAL_HIT_PARTS },
     ...sharpCrystals(),
     ...pinches(),
+    ...walls(),
 });
 
 /**
@@ -602,6 +696,34 @@ function pinches() {
                 hint: { id: 'pinch', label: 'Pinza', keys: 'Invierte justo entre los dos cristales', touch: 'Invierte justo entre los dos cristales', color: 0xff5d7e },
             };
         }
+    }
+    return out;
+}
+
+/**
+ * Muros de la embestida (ver `WALL`). La cara cruza la frente del mamut `actionLeadS`
+ * después del golpe: pulsar más tarde que eso es estamparse.
+ */
+function walls() {
+    const S = PIXEL_SCALE;
+    const thick = WALL.thickCells * S;
+    const w = 2 * (CHARGE_MODE.frontPx + thick);
+    const faceX = w - thick;
+    const wall = (cells, sprite, leadS, smash, extra) => ({
+        w, h: cells * S, altitude: 0, sprites: [sprite], mode: 'charge', surface: 'floor', action: 'charge', weight: 1,
+        actionLeadS: leadS, smash: { faceX, ...smash }, hitParts: [[faceX, 0, thick, cells * S]], ...extra,
+    });
+    const plain = { reachPx: CHARGE_MODE.reachPx, freshS: CHARGE_MODE.activeS };
+    const out = {
+        WALL: wall(WALL.heights.mid, 'wall', CHARGE_MODE.leadS, plain, { role: 'charge' }),
+        WALL_LOW: wall(WALL.heights.low, 'wallLow', CHARGE_MODE.leadS, plain, { role: 'size' }),
+        WALL_TALL: wall(WALL.heights.tall, 'wallTall', CHARGE_MODE.leadS, plain, { role: 'size' }),
+    };
+    for (const ms of WALL.hardMs) {
+        out[`WALL_HARD_${ms}`] = wall(WALL.heights.tall, 'wallHard', ms / 1000, { reachPx: WALL.hardReachPx, freshS: (2 * ms) / 1000 }, {
+            role: 'accent', accentOf: 'WALL', precision: true,
+            hint: { id: 'wallHard', label: 'Muro duro', keys: 'Embiste justo cuando llega: antes de tiempo no cede', touch: 'Embiste justo cuando llega: antes de tiempo no cede', color: 0xff5d7e },
+        });
     }
     return out;
 }

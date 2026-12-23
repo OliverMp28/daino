@@ -117,7 +117,7 @@ test('ChartValidator acepta el formato 4 (Ola 6b) con vuelo y notas mantenidas, 
 test('ChartValidator acepta el formato 5 (Ola 6c) con anillos de salto y efectos nuevos', function (): void {
     $s = sha('a');
     $raw = chartV2For($s);
-    $raw['formatVersion'] = 5;
+    $raw['formatVersion'] = 5; // un nivel publicado antes del T13 se sigue aceptando
     $raw['events'][] = ['t' => 50.0, 'type' => 'obstacle', 'kind' => 'CACTUS_SMALL'];
     $raw['events'][] = ['t' => 50.3, 'type' => 'obstacle', 'kind' => 'CACTUS_SMALL'];
     $raw['events'][] = ['t' => 50.3, 'type' => 'obstacle', 'kind' => 'RING_JUMP'];
@@ -131,8 +131,17 @@ test('ChartValidator acepta el formato 5 (Ola 6c) con anillos de salto y efectos
     assertSame(['t' => 52.0, 'type' => 'fx', 'fx' => 'build', 'until' => 54.0], $tail[3]);
     assertSame(['t' => 55.0, 'type' => 'fx', 'fx' => 'key', 'semitones' => 2], $tail[4]);
 
+    // Formato 6 (T13): la embestida y sus muros, que pueden llegar hasta el final de la canción.
+    $ride = $raw;
+    $ride['formatVersion'] = 6;
+    $ride['events'][] = ['t' => 56.0, 'type' => 'mode', 'mode' => 'charge'];
+    $ride['events'][] = ['t' => 57.0, 'type' => 'obstacle', 'kind' => 'WALL_HARD_80'];
+    $decoded = json_decode(ChartValidator::validateChart($ride, $s)['json'], true);
+    assertSame(6, $decoded['formatVersion']);
+    assertSame(['charge', 'WALL_HARD_80'], array_map(fn (array $e): string => $e['mode'] ?? $e['kind'], array_slice($decoded['events'], -2)));
+
     $future = $raw;
-    $future['formatVersion'] = 6;
+    $future['formatVersion'] = ChartValidator::CHART_FORMAT_VERSION + 1;
     assertThrows(ValidationException::class, fn () => ChartValidator::validateChart($future, $s));
 });
 

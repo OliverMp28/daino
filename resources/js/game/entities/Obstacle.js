@@ -23,11 +23,13 @@
 //   RING_JUMP    — orbe de doble salto (Ola 6c): un activador, no se choca. Se
 //                  ilumina mientras está al alcance del Dino en el aire
 //                  (setArmed) y al activarse se hincha y se apaga (onTriggered).
+//   WALL*        — muros de la embestida (T13): se rompen. El muro desaparece y salen
+//                  volando sus propios trozos (onSmashed).
 
 import { Container, Sprite } from 'pixi.js';
-import { GATE, OBSTACLE_KIND, OBSTACLE_ANIM_PERIOD_S } from '../config.js';
+import { GATE, OBSTACLE_KIND, OBSTACLE_ANIM_PERIOD_S, SMASH_FX } from '../config.js';
 import { BASE_LOOK } from '../assets/look.js';
-import { PIXEL_SCALE } from '../assets/pixelart.js';
+import { PIXEL_SCALE, texturePieces } from '../assets/pixelart.js';
 import { obstacleHitbox, obstacleTopY } from '../systems/physics.js';
 
 /** Duración del fundido de entrada cuando un obstáculo aparece ya dentro de pantalla. */
@@ -39,12 +41,15 @@ const TRIGGER_POP = Object.freeze({ durationS: 0.22, scale: 0.45, restAlpha: 0.2
 /** Activador al alcance del Dino: cuánto crece. */
 const ARMED_SCALE = 1.18;
 
+const between = ([a, b]) => a + (b - a) * Math.random();
+
 export class Obstacle extends Container {
     /**
      * @param {string} kind  Clave de OBSTACLE_KIND.
      * @param {import('../assets/look.js').Look} [look]  El aspecto de la escena (T12): solo el dibujo.
+     * @param {{ still?: boolean }} [opts]  `still`: movimiento reducido (un muro roto desaparece, sin trozos).
      */
-    constructor(kind, look = BASE_LOOK) {
+    constructor(kind, look = BASE_LOOK, { still = false } = {}) {
         super();
 
         const def = OBSTACLE_KIND[kind];
@@ -90,6 +95,10 @@ export class Obstacle extends Container {
             s.position.set((GATE.leftPadCells + GATE.floater.wCells / 2) * PIXEL_SCALE, PIXEL_SCALE);
             this.addChildAt(s, 0);
         }
+        /** Trozos del muro, en su sitio y apagados hasta que se rompe (con `alpha`: no rehacen la lista de dibujo). */
+        this._pieces = def.smash !== undefined && !still ? this._cut(def) : [];
+        /** Segundos desde que se rompió (∞ = entero). */
+        this._smashT = Infinity;
         this._beat = 0;
         /** Segundos desde que se activó (∞ = sin activar). Solo los activadores. */
         this._popT = Infinity;
@@ -108,7 +117,65 @@ export class Obstacle extends Container {
         // Un paso de medusa no late: estirarlo desde el suelo movería la medusa y su hueco.
         if (this.def.gate === true || Math.abs(pulse - this._beat) < 0.01 || this._popT < Infinity || this._armed) return;
         this._beat = pulse;
+        if (this.def.smash !== undefined) {
+            // Su dibujo no está en el centro de su caja: estirado a lo ancho, se movería la cara.
+            this._sprite.scale.y = PIXEL_SCALE * (1 + 0.05 * pulse);
+            return;
+        }
         this._sprite.scale.set(PIXEL_SCALE * (1 - 0.04 * pulse), PIXEL_SCALE * (1 + 0.09 * pulse) * this._ySign);
+    }
+
+    /** El dibujo del muro, cortado en trozos sueltos. */
+    _cut(def) {
+        const [x, y, w, h] = def.hitParts[0].map((v) => v / PIXEL_SCALE);
+        const { wCells, hCells } = SMASH_FX.piece;
+        return texturePieces(this._sprite.texture, { x, y, w, h }, wCells, hCells).map((p) => {
+            const s = new Sprite(p.texture);
+            s.anchor.set(0.5);
+            s.scale.set(PIXEL_SCALE);
+            s.alpha = 0;
+            this.addChild(s);
+            return { s, x0: (p.x + p.w / 2) * PIXEL_SCALE, y0: (p.y + p.h / 2) * PIXEL_SCALE, half: (p.h / 2) * PIXEL_SCALE, vx: 0, vy: 0, turnS: 1 };
+        });
+    }
+
+    /**
+     * El mamut lo ha roto (spawner.strikeAt): sus trozos salen con el empuje.
+     * @param {number} worldSpeed  px/s: el muro se va hacia atrás a esa velocidad, y sus trozos, menos.
+     */
+    onSmashed(worldSpeed) {
+        this._smashT = 0;
+        this._sprite.alpha = 0;
+        for (const p of this._pieces) {
+            // Los de arriba saltan más; los del pie salen rasos.
+            const up = 0.35 + 0.65 * (1 - p.y0 / this.def.h);
+            p.vx = worldSpeed * between(SMASH_FX.forward);
+            p.vy = -between(SMASH_FX.upPxS) * up;
+            p.turnS = 0.05 + 0.12 * Math.random();
+            p.s.position.set(p.x0, p.y0);
+            p.s.rotation = 0;
+            p.s.alpha = 1;
+        }
+    }
+
+    _tickPieces(dt) {
+        this._smashT += dt;
+        const fade = Math.min(1, (SMASH_FX.lifeS - this._smashT) / SMASH_FX.fadeS);
+        for (const p of this._pieces) {
+            const s = p.s;
+            s.alpha = Math.max(0, fade);
+            const floor = this.def.h - p.half;
+            if (s.y >= floor && p.vy > 0) {
+                // En el suelo se queda donde cae, y el mundo se lo lleva.
+                s.y = floor;
+                continue;
+            }
+            p.vy += SMASH_FX.gravity * dt;
+            s.x += p.vx * dt;
+            s.y = Math.min(floor, s.y + p.vy * dt);
+            // A cuartos de vuelta: siguen siendo píxeles.
+            s.rotation = (Math.PI / 2) * Math.floor(this._smashT / p.turnS);
+        }
     }
 
     /** El Dino activó este orbe: se hincha y se apaga, y ya no vale (spawner.markTriggerUsed). */
@@ -143,6 +210,9 @@ export class Obstacle extends Container {
         this.alpha = fadeIn ? 0 : 1;
         this._popT = Infinity;
         this._armed = false;
+        this._smashT = Infinity;
+        this._sprite.alpha = 1;
+        for (const p of this._pieces) p.s.alpha = 0;
         this._sprite.scale.set(PIXEL_SCALE, PIXEL_SCALE * this._ySign);
         this.visible = true;
     }
@@ -168,6 +238,7 @@ export class Obstacle extends Container {
      * @param {number} dt
      */
     animate(dt) {
+        if (this._smashT < SMASH_FX.lifeS) this._tickPieces(dt);
         if (this._popT < Infinity) {
             this._popT += dt;
             const k = Math.min(1, this._popT / TRIGGER_POP.durationS);

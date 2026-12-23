@@ -20,7 +20,7 @@
 
 import { DINO_SIZE, FLY_MODE, MODE_COLORS } from '../../config.js';
 import { ceilingYOf, standingHitbox } from '../geometry.js';
-import { BODY_EVENT } from './body.js';
+import { BODY_EVENT, dismount } from './body.js';
 
 /** @type {import('./index.js').MovementMode} */
 export const FLY_MODE_DEF = Object.freeze({
@@ -29,10 +29,12 @@ export const FLY_MODE_DEF = Object.freeze({
     color: MODE_COLORS.fly,
     hint: Object.freeze({ keys: 'Mantén Espacio para encender el propulsor; suelta para caer', touch: 'Mantén el dedo para encender el propulsor; suelta para caer' }),
     actions: Object.freeze(['hold']),
+    corridor: true,
     /** Tras cruzar el portal: el Dino puede venir del final de un salto (boca del túnel). */
     settleS: FLY_MODE.entryOpenS,
 
     enter(body) {
+        dismount(body);
         // Se empieza sin nada mantenido: lo que se pulsó corriendo (un salto, un
         // agachado) no debe hacer subir al Dino nada más cruzar el portal.
         body.flyHeld = 0;

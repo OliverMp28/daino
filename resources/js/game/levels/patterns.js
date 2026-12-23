@@ -40,7 +40,8 @@
 // vuelve a saltar. Suena como un salto (grave, no brillante), sigue a un salto a
 // 0.15-0.66 s y el Dino tarda en aterrizar lo de un salto (PAIR_GAP.ringJump).
 
-import { MODE_RULES } from './modePlan.js';
+import { modeOfAction, soleAction } from '../systems/modes/index.js';
+import { MODE_CASTING, MODE_RULES } from './modePlan.js';
 
 /** Separación de las primeras acciones de un modo la primera vez que aparece. */
 const MODE_INTRO_GAP_S = MODE_RULES.introGapS;
@@ -76,6 +77,8 @@ export const PAIR_GAP = Object.freeze({
     jumpRing: Object.freeze({ min: (_speed, _tol) => 0.15, max: (_speed, _tol) => 0.66 }),
     ringJump: (_speed, tol) => 0.67 + 2 * tol,
     ringDuck: (speed, tol) => 0.2 + 110 / speed + tol,
+    // Romper un muro no cansa: solo hay que poder soltar y volver a pulsar (T13).
+    chargeCharge: (_speed, tol) => 0.12 + 2 * tol,
 });
 
 /**
@@ -89,28 +92,35 @@ export const RING_RULES = Object.freeze({
 });
 
 /**
- * Inversiones seguidas sin combinaciones desbloqueadas: por la física cabrían a
- * un cuarto de segundo, pero leer suelo-techo-suelo a esa velocidad es cosa de
- * los tramos donde la dificultad permite combinaciones. Antes, como mucho, una
- * por beat a 125 BPM.
+ * Modos con una sola acción: el hueco entre dos seguidas.
+ *   gap      El que miden la física y el simulador (PAIR_GAP).
+ *   calmS    El mínimo sin combinaciones desbloqueadas. Por la física cabrían a un
+ *            cuarto de segundo, pero leer suelo-techo-suelo a esa velocidad es cosa
+ *            de los tramos donde la dificultad las permite: una inversión por beat a
+ *            125 BPM; un muro, que se lee sin pensar por dónde, algo más seguido.
+ *   minGapK  Cuánto pesa ahí el hueco mínimo de la dificultad (`minGapS`), pensado para
+ *            saltos: embestir no deja en el aire a nadie.
  */
-const FLIP_CALM_GAP_S = 0.48;
+const SOLE_GAPS = Object.freeze({
+    flip: Object.freeze({ gap: PAIR_GAP.flipFlip, calmS: 0.48, minGapK: 1 }),
+    charge: Object.freeze({ gap: PAIR_GAP.chargeCharge, calmS: 0.4, minGapK: 0.55 }),
+});
 
 /**
- * @param {'jump'|'duck'|'flip'|'ring'} a  Acción anterior.
- * @param {'jump'|'duck'|'flip'|'ring'} b  Acción siguiente.
+ * @param {'jump'|'duck'|'flip'|'charge'|'ring'} a  Acción anterior.
+ * @param {'jump'|'duck'|'flip'|'charge'|'ring'} b  Acción siguiente.
  * @param {number} speed     Velocidad del mundo cuando llega la siguiente.
  * @param {{ toleranceS: number, minGapS: number }} profile
  * @param {boolean} combos   ¿Se permiten combinaciones rápidas (salto↔agachado, inversiones seguidas)?
  */
 export function pairGap(a, b, speed, profile, combos) {
     const tol = profile.toleranceS;
-    if (a === 'flip' || b === 'flip') {
-        // Una de correr y otra de antigravedad solo son vecinas a través de un
-        // portal, y alrededor del portal ya no hay acciones (modePlan.js).
+    if (SOLE_GAPS[a] !== undefined || SOLE_GAPS[b] !== undefined) {
+        // Dos acciones de modos distintos solo son vecinas a través de un portal, y
+        // alrededor del portal ya no hay acciones (modePlan.js).
         if (a !== b) return profile.minGapS;
-        const flips = PAIR_GAP.flipFlip(speed, tol);
-        return Math.max(combos ? flips : Math.max(flips, FLIP_CALM_GAP_S), profile.minGapS);
+        const sole = SOLE_GAPS[a];
+        return Math.max(sole.gap(speed, tol), combos ? 0 : sole.calmS, profile.minGapS * sole.minGapK);
     }
     // Un anillo solo sigue a un salto (y nunca a otro anillo); tras él, el Dino
     // aterriza desde más alto. El máximo de la ventana lo comprueba `fits`.
@@ -213,7 +223,7 @@ export function createPhraseMemory({ minSimilarity = 0.8, maxAgeBars = 48 } = {}
 /**
  * @typedef {Object} ChartAction
  * @property {number} t
- * @property {'jump'|'duck'|'flip'|'ring'} type
+ * @property {'jump'|'duck'|'flip'|'charge'|'ring'} type
  * @property {import('./musicModel.js').GridSlot} slot
  * @property {number} score        Importancia musical (decide qué se sacrifica al reparar).
  * @property {boolean} forced      Drop o primeras acciones: se conservan antes que nada.
@@ -300,8 +310,8 @@ export function chooseBarActions(ctx) {
         if (chosen.some((c) => c.slot === cand.slot)) continue;
         const preferred = preferredType(cand, ctx, chosen);
         if (tryAdd(cand, preferred, null)) continue;
-        // En antigravedad solo hay una acción.
-        if (preferred === 'flip') continue;
+        // Fuera de correr solo hay una acción.
+        if (modeOfAction(preferred) !== 'run') continue;
         // No cabe como lo pide el sonido: probar las otras acciones permitidas (un
         // agachado encaja a menos distancia de un salto que otro salto; un anillo,
         // a un contratiempo de él).
@@ -442,7 +452,9 @@ function barCandidates(ctx) {
                 // En el clímax de las dificultades altas se juega la subdivisión
                 // que suena: un contratiempo con golpe aunque no sea una síncopa.
                 const climax = ctx.profile.climaxOffbeat ?? null;
-                const subdivision = climax !== null && arcBar.level === 4 && slot.strength >= climax.strength;
+                const subdivision = (climax !== null && arcBar.level === 4 && slot.strength >= climax.strength)
+                    // Y a lomos del mamut (T13), en cualquiera: ahí se toca lo que suena.
+                    || slot.strength >= (MODE_CASTING[mode]?.offbeatFrom ?? Infinity);
                 if (!syncopation && !subdivision) continue;
             } else {
                 // Semicorchea: solo un golpe que manda sobre el pulso y el
@@ -496,7 +508,7 @@ function reservedDownbeat(ctx) {
     const slot = next.slots[0];
     if (slot === undefined || slot.t < ctx.tMin || slot.t > ctx.tMax || !ctx.modes.allows(slot.t)) return null;
     if (slot.strength === 0 && ctx.energyMean(slot.t - 0.3, slot.t + 0.3) < 0.06) return null;
-    const type = ctx.modes.modeAt(slot.t) === 'flip' ? 'flip' : 'jump';
+    const type = soleAction(ctx.modes.modeAt(slot.t)) ?? 'jump';
     // Con el mismo groove que puntúa a los candidatos: sin él, cualquier golpe del
     // final del compás que suene en el groove rompía la reserva y el riff perdía su 1.
     const groove = ctx.groove !== undefined ? GROOVE_WEIGHT * ctx.groove(next.beats, 0) : 0;
@@ -505,7 +517,8 @@ function reservedDownbeat(ctx) {
 
 function preferredType(cand, ctx, chosen) {
     const { slot } = cand;
-    if (ctx.modes.modeAt(slot.t) === 'flip') return 'flip';
+    const sole = soleAction(ctx.modes.modeAt(slot.t));
+    if (sole !== null) return sole;
     // Un golpe que sonaría a salto pegado a otro salto: anillo, si la dificultad los tiene.
     const jump = canRing(cand, ctx, chosen) ? 'ring' : 'jump';
     if (cand.forced || slot.metric >= 1) return jump;
@@ -580,8 +593,9 @@ function isBright(slot, ctx) {
 
 /** Tipo de una acción copiada de la memoria, si sigue permitido aquí. */
 function allowedType(type, cand, ctx) {
-    if (ctx.modes.modeAt(cand.slot.t) === 'flip') return 'flip';
-    if (type === 'flip') return preferredType(cand, ctx, []);
+    const sole = soleAction(ctx.modes.modeAt(cand.slot.t));
+    if (sole !== null) return sole;
+    if (modeOfAction(type) !== 'run') return preferredType(cand, ctx, []);
     return type === 'duck' && !canDuck(cand, ctx, []) ? 'jump' : type;
 }
 
@@ -612,7 +626,7 @@ function fits(action, chosen, ctx) {
     if (next === null && ctx.reserved !== null && action.score <= ctx.reserved.score + 0.1) next = ctx.reserved;
     const combos = ctx.unlocked('combo', action.t);
     // Tutorial del principio (saltos) o estreno de un modo (sus primeras acciones).
-    const introGap = ctx.introActions > 0 ? INTRO_GAP_S : (action.type === 'flip' && ctx.modeIntroLeft > 0 ? MODE_INTRO_GAP_S : 0);
+    const introGap = ctx.introActions > 0 ? INTRO_GAP_S : (modeOfAction(action.type) !== 'run' && ctx.modeIntroLeft > 0 ? MODE_INTRO_GAP_S : 0);
 
     if (prev !== null) {
         const need = Math.max(introGap, pairGap(prev.type, action.type, speedAt(action.t), profile, combos));

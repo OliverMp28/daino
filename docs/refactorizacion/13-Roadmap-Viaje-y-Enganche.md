@@ -95,11 +95,30 @@ La Cordillera se queda como estaba, con sus cactus: es la imagen del juego, la d
 
 ### T13 — El mamut
 
-- [ ] **T13.1** Modo `charge`: el mamut llega desde atrás, el Dino se monta, el mundo acelera y cada golpe de la canción rompe un bloque de hielo; al acabar el tramo frena y se sigue corriendo. La embestida dura un instante y necesita recuperarse: ni mantener ni aporrear sirve. Relajado también lo tiene. Formato de chart 6, charter 17.
+El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si es mejor hacer eso y aparte otro más"). Lo que se miró antes de hacerlo:
+
+| Idea | Qué aporta | Decisión |
+|---|---|---|
+| Montar un mamut y embestir al ritmo | Es lo único que cambia el verbo: no se esquiva, se rompe. Y sin saltos de por medio caben los golpes que al correr hay que callar | **Hecho (T13.1)** |
+| Montar un mamut solo para correr más | Se ve bien, pero se juega igual | Se queda como parte de lo anterior: el mundo galopa |
+| Una montura distinta en cada era (triceratops, orca, moto) | Más dibujo para la misma jugada, y se pierde al amigo | No: es **el mismo mamut en todas**, y cambia lo que rompe |
+| El mamut en el último tramo, sin bajarse | Un final de verdad para las canciones cortas | Hecho |
+| Caer del propulsor o del techo al lomo, justo en el estribillo final | El momento más grande de una canción (el puente y, sin respirar, el último estribillo) | Hecho |
+| Estampida: que se sume la manada si se encadenan muros | Mucho dibujo para algo que quien juega no mira | No por ahora |
+| Fósiles dentro de los muros | Un sitio natural para esconderlos: se ven a través del hielo y salen al romperlo | Para el T14.1 |
+| Nivel submarino | Otra física entera (flotar y hundirse) | El siguiente modo candidato |
+
+- [x] **T13.1 La embestida** (23 dic 2026; formato de chart 6, charter 17). Modo `charge`: el mamut alcanza al Dino en el portal, este se sube de un brinco, el mundo galopa y cada pulsación rompe un muro. Al acabar el tramo se baja y el mamut se queda atrás con la trompa en alto.
+  - **Tres cambios sobre el plan**, medidos antes de dibujar nada: el muro revienta **en el golpe** (menos de 0,15 s tras pulsar; al correr, el obstáculo pasa a los 0,36 s); dos golpes caben a **un cuarto de segundo** (dos saltos necesitan siete décimas); y romper no cansa, fallar sí. Aporrear no llega ni a la mitad del tramo a ningún ritmo.
+  - **Dónde aparece lo decide la canción**, como los otros modos: pide ritmo y grandeza. Lo tienen todas las dificultades (es el primer modo de Relajado) y puede ser el clímax en todas. En los oficiales: Last Christmas y Sugar Red (acaban montados), HOPE, Mi Fiesta, Running With the Wolves, What's Up Danger y Time (cae del techo al lomo). Dawn of Faith no: su clímax sigue siendo de la antigravedad, donde se jugó. One Day tampoco: es una despedida y se cuenta andando.
+  - **Muros por era**: hielo con lo que se quedó dentro, cajas de la bodega, ladrillo de obra con un Daino pintado y arenisca con musgo; piedra en la Cordillera. Más alto cuanto más fuerte suena el golpe. Los **duros** (oscuros, con grietas rosas) solo ceden en el momento justo.
+  - **La dificultad no se mueve**: lo que supera el jugador de referencia queda como estaba (Wolves 0,73 → 0,69; Mi Fiesta 0,30 → 0,28; What's Up Danger 0,15 → 0,14).
+  - **Práctica**: dentro del mamut también hay puntos de control. En Time, encadenado con la antigravedad, chocar al final devolvía un minuto atrás.
+- [ ] **T13.2 Con gente.** ¿Se entiende a la primera qué hay que hacer? ¿Se siente que se toca la canción? ¿Cansa en HOPE (36 s seguidos)? ¿Se distinguen los muros duros?
 
 ### T14 — Fósiles y vestuario
 
-- [ ] **T14.1** Pocos fósiles por nivel, en sitios con riesgo; cada uno cuenta una vez y no salen en práctica.
+- [ ] **T14.1** Pocos fósiles por nivel, en sitios con riesgo; cada uno cuenta una vez y no salen en práctica. Idea del T13: que algunos vayan dentro de los muros que rompe el mamut (`assets/wallArt.js`), a la vista antes de romperlos.
 - [ ] **T14.2** Ropa para el Dino (gorro, poncho) con la técnica de capas de la mochila (`dinoOverlay`).
 
 ## 4. Dónde quedó cada idea
@@ -108,11 +127,11 @@ La Cordillera se queda como estaba, con sus cactus: es la imagen del juego, la d
 |---|---|
 | Obstáculos y fondo según la época | T12, hecho |
 | Que se vea el propulsor antes de aburrirse | T11.1 y T11.2 |
-| Montar un mamut | T13 |
+| Montar un mamut | T13.1, hecho |
 | Monedas para ropa | T14, como fósiles |
 | Orcas, ballenas, lluvia con viento | T12.3, hecho |
 | Propulsor con aspecto prehistórico | T12.5, hecho (dos troncos de bambú) |
-| Nivel submarino; entrada al fondo del mar en One Day | Siguiente modo candidato tras el mamut |
+| Nivel submarino; entrada al fondo del mar en One Day | Siguiente modo candidato |
 | Monstruo que persigue | De momento, como parte del fondo: el que duerme en la Tormenta (T12.3). Que persiga de verdad, con el fondo del mar |
 | Enemigos que se pisan, llaves a otra dimensión | Más adelante, siempre opcional |
 | La Velada del Año | No: es un evento y una marca reales |
@@ -139,6 +158,6 @@ La Cordillera se queda como estaba, con sus cactus: es la imagen del juego, la d
 **A tener en cuenta:**
 - Last Christmas está en la lista de oficiales desde septiembre, pero su MP3 no se ha subido a producción: el sembrador la salta y lo avisa. No aparecerá allí mientras no se copie el MP3 a `storage/official/`; si no se quiere nunca, quitarla de `database/seeds/official/manifest.json`.
 - Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
-- T13 (el mamut) cambia el formato de chart y el charter: reinicia otra vez las marcas de los oficiales que cambien. Desplegando todo junto, el ranking se reinicia una sola vez.
+- T13 (el mamut) cambia el formato de chart (6) y el charter (17): no hay nada más que hacer, el `--rechart` de arriba ya los trae. Desplegando todo junto, el ranking se reinicia una sola vez. Los niveles publicados por jugadores siguen como están, sin mamut; una canción nueva o vuelta a subir puede tenerlo.
 
 **Después de desplegar, mirar:** la ficha de la sesión al entrar (sale con la página), una partida entera con cuenta, "Moderar > Partidas" y, a la semana, hasta dónde llega la gente (T11.4).

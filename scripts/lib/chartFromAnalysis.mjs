@@ -53,8 +53,8 @@ export function storyQuiet(chart, sceneId) {
  * @param {object} analysis
  * @param {string} sha256
  * @param {{ difficulty?: 'auto' | number | string | null, variants?: boolean, scene?: string | null }} [opts]
- *        `scene`: el escenario de un oficial; si es una historia con respiros, el
- *        chart los respeta.
+ *        `scene`: el escenario de un oficial; si es una historia con respiros o sin
+ *        modos, el chart los respeta.
  */
 export function chartFromAnalysis(analysis, sha256, opts = {}) {
     if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) {
@@ -63,9 +63,10 @@ export function chartFromAnalysis(analysis, sha256, opts = {}) {
     const requested = normalizeRequestedDifficulty(opts.difficulty ?? DIFFICULTY_AUTO);
     const seed = seedFromSha256(sha256);
     const charted = (difficulty) => {
-        let { chart, report } = buildChart(analysis, { sha256, seed, difficulty });
+        const modes = SCENES[opts.scene]?.story?.modes ?? true;
+        let { chart, report } = buildChart(analysis, { sha256, seed, difficulty, modes });
         const quiet = opts.scene ? storyQuiet(chart, opts.scene) : [];
-        if (quiet.length > 0) ({ chart, report } = buildChart(analysis, { sha256, seed, difficulty, quiet }));
+        if (quiet.length > 0) ({ chart, report } = buildChart(analysis, { sha256, seed, difficulty, quiet, modes }));
         const { warnings } = normalizeChart(chart);
         if (warnings.length > 0) throw new Error(`el charter produjo un chart con avisos: ${warnings.join('; ')}`);
         return { chart, report };

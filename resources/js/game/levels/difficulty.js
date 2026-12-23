@@ -58,6 +58,8 @@ export const STAGE = Object.freeze({ START: 0, FIRST_GROOVE: 1, FIRST_DRIVE: 2, 
  * @property {number} speedAmp      Cuánto de la aceleración por marchas e intensidad se aplica.
  * @property {number} baseSpeed     Multiplica la velocidad base que sale del tempo.
  * @property {number} maxSpeedPxS   Techo de velocidad de la dificultad (nunca por encima de SPEED_RULES.maxSpeedPxS).
+ * @property {number} ridePxS       El mismo techo a lomos del mamut (T13, speedPlan.withRides): nunca más que
+ *           el de correr en la dificultad siguiente, para que subir de dificultad siga siendo ir más deprisa.
  * @property {{ strength: number, ratio: number }} offbeat
  *           Un contratiempo con acción necesita un golpe de al menos `strength` y
  *           `ratio` veces el de sus vecinos del pulso (una síncopa de verdad).
@@ -145,6 +147,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         speedAmp: 0.6,
         baseSpeed: 0.9,
         maxSpeedPxS: 660,
+        ridePxS: 760,
         offbeat: Object.freeze({ strength: 0.4, ratio: 0.85 }),
         calmBeatStrength: 0.5,
         climaxOffbeat: null,
@@ -153,8 +156,9 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 5, debuts: Object.freeze(['duck', 'wide']) }),
         ring: null,
         fly: Object.freeze({ chainBars: 0, comfortPx: 42 }),
-        modes: Object.freeze({}),
-        moments: Object.freeze([]),
+        // Relajado: la embestida, que no cambia lo que hace un salto.
+        modes: Object.freeze({ charge: Object.freeze({ climax: true }) }),
+        moments: Object.freeze([36]),
     }),
     2: Object.freeze({
         level: 2,
@@ -166,6 +170,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         speedAmp: 0.9,
         baseSpeed: 0.97,
         maxSpeedPxS: 760,
+        ridePxS: 880,
         offbeat: Object.freeze({ strength: 0.4, ratio: 0.85 }),
         calmBeatStrength: 0.5,
         climaxOffbeat: null,
@@ -174,9 +179,9 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 6, debuts: Object.freeze(['duck', 'wide']) }),
         ring: null,
         fly: Object.freeze({ chainBars: 0, comfortPx: 38 }),
-        // Fácil: una sola mecánica nueva, la de pulsar (el vuelo pide mantener).
-        modes: Object.freeze({ flip: Object.freeze({ climax: false }) }),
-        moments: Object.freeze([75]),
+        // Fácil: lo que se juega pulsando (el vuelo pide mantener).
+        modes: Object.freeze({ flip: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }) }),
+        moments: Object.freeze([36, 120]),
     }),
     3: Object.freeze({
         level: 3,
@@ -188,6 +193,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         speedAmp: 1.1,
         baseSpeed: 1.14,
         maxSpeedPxS: 940,
+        ridePxS: 970,
         offbeat: Object.freeze({ strength: 0.35, ratio: 0.75 }),
         calmBeatStrength: 0.45,
         climaxOffbeat: null,
@@ -197,9 +203,9 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 8, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.1, strength: 0.4 }),
         fly: Object.freeze({ chainBars: 2, comfortPx: 34 }),
-        // Normal: los dos modos, pero el clímax se corre a toda velocidad.
-        modes: Object.freeze({ flip: Object.freeze({ climax: false }), fly: Object.freeze({ climax: false }) }),
-        moments: Object.freeze([75, 150]),
+        // Normal: todos, pero el clímax se corre a toda velocidad (o en mamut).
+        modes: Object.freeze({ flip: Object.freeze({ climax: false }), fly: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }) }),
+        moments: Object.freeze([36, 90, 150]),
     }),
     4: Object.freeze({
         level: 4,
@@ -211,6 +217,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         speedAmp: 1.3,
         baseSpeed: 1.22,
         maxSpeedPxS: 980,
+        ridePxS: 990,
         offbeat: Object.freeze({ strength: 0.3, ratio: 0.65 }),
         calmBeatStrength: 0.35,
         climaxOffbeat: Object.freeze({ strength: 0.25 }),
@@ -220,8 +227,8 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 8, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.16, strength: 0.35 }),
         fly: Object.freeze({ chainBars: 4, comfortPx: 30 }),
-        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }) }),
-        moments: Object.freeze([60, 120]),
+        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }), charge: Object.freeze({ climax: true }) }),
+        moments: Object.freeze([36, 90, 130]),
     }),
     5: Object.freeze({
         level: 5,
@@ -233,6 +240,7 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         speedAmp: 1.5,
         baseSpeed: 1.32,
         maxSpeedPxS: 1000,
+        ridePxS: 1000,
         offbeat: Object.freeze({ strength: 0.25, ratio: 0.55 }),
         calmBeatStrength: 0.3,
         climaxOffbeat: Object.freeze({ strength: 0.2 }),
@@ -242,8 +250,8 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 9, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.22, strength: 0.3 }),
         fly: Object.freeze({ chainBars: 8, comfortPx: 24 }),
-        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }) }),
-        moments: Object.freeze([60, 120]),
+        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }), charge: Object.freeze({ climax: true }) }),
+        moments: Object.freeze([36, 90, 130]),
     }),
 });
 

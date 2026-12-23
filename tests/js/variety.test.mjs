@@ -39,7 +39,10 @@ test('figura: lo que se ve y se hace distinto, no cada kind; una mecánica nueva
     assert.equal(figureOf('CACTUS_ROW_88'), figureOf('CACTUS_ROW_408'), 'una hilera es una figura, mida lo que mida');
     assert.notEqual(figureOf('GATE_72'), figureOf('CACTUS_ROW_88'), 'la medusa se juega de otra manera');
     assert.equal(figureOf('NO_EXISTE'), null);
-    for (const kind of Object.keys(OBSTACLE_KIND)) assert.match(figureOf(kind), /^(run|flip):/);
+    for (const kind of Object.keys(OBSTACLE_KIND)) assert.match(figureOf(kind), /^(run|flip|charge):/);
+    // Tres tamaños de muro son la misma jugada; uno duro, otra.
+    assert.equal(figureOf('WALL_LOW'), figureOf('WALL_TALL'));
+    assert.notEqual(figureOf('WALL'), figureOf('WALL_HARD_80'));
     // Un anillo y el obstáculo que salta son una acción.
     const chart = { events: [{ t: 1, type: 'obstacle', kind: 'CACTUS_SMALL' }, { t: 2, type: 'obstacle', kind: 'CACTUS_ROW_88' }, { t: 2, type: 'obstacle', kind: 'RING_JUMP' }] };
     assert.deepEqual(chartFigures(chart).map((f) => f.figure), ['run:jump', 'run:ring']);
@@ -125,6 +128,6 @@ test('modos: el primero se estrena en la primera mitad si ahí encaja tan bien c
     }
     // Y no se adelanta a un tramo peor: el vuelo de What's Up Danger, en la calma de 2:12.
     const wud = by('whats-up-danger', 5);
-    assert.deepEqual(wud.map((m) => m.mode), ['fly', 'flip']);
-    assert.ok(Math.abs(wud[0].at - 131.9) < 0.6, `vuelo a los ${wud[0].at}`);
+    assert.deepEqual(wud.map((m) => m.mode), ['charge', 'fly', 'flip']);
+    assert.ok(Math.abs(wud[1].at - 131.9) < 0.6, `vuelo a los ${wud[1].at}`);
 });

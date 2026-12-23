@@ -17,6 +17,7 @@ import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { MODE_COLORS, PIXEL_SCALE } from '../config.js';
 import { getTexture, spriteSize } from '../assets/pixelart.js';
 import { ceilingYOf, DINO_CENTER_X } from '../systems/geometry.js';
+import { MOVEMENT_MODES } from '../systems/modes/index.js';
 import { clipTiledStrip } from '../systems/tiling.js';
 
 /** Frames del aro del portal. */
@@ -27,14 +28,19 @@ const MARGIN_PX = 200;
 
 /**
  * Flechas de cada portal, de arriba abajo: qué hace el modo que empieza. Invertir
- * la gravedad (arriba y abajo), subir (arriba, arriba) o volver a correr (abajo).
- * Un modo nuevo sin entrada usa las de la antigravedad.
+ * la gravedad (arriba y abajo), subir (arriba, arriba), ir de frente (adelante,
+ * adelante: tumbadas, una tras otra) o volver a correr (abajo). Un modo nuevo sin
+ * entrada usa las de la antigravedad.
  */
 const PORTAL_MARKS = Object.freeze({
     run: Object.freeze(['chevronDown']),
     flip: Object.freeze(['chevronUp', 'chevronDown']),
     fly: Object.freeze(['chevronUp', 'chevronUp']),
+    charge: Object.freeze(['chevronUp', 'chevronUp']),
 });
+
+/** Los portales cuyas flechas van tumbadas, hacia delante. */
+const FORWARD_MARKS = Object.freeze({ charge: true });
 
 /** Textura del techo del pasillo de cada modo (la línea en su color). */
 const CEILING_TEXTURE = Object.freeze({ flip: 'ceiling', fly: 'ceilingFly' });
@@ -89,10 +95,10 @@ export function createModeGates({ changes, speed }) {
     for (const p of portals) container.addChild(p.box);
 
     const gates = changes.map((c) => ({ ...c, crossD: speed.distanceAt(c.t) }));
-    // Tramos de cada modo distinto de correr: del portal que lo abre al que lo cierra.
+    // Tramos de cada modo con pasillo: del portal que lo abre al que lo cierra.
     const spans = [];
     for (let i = 0; i < gates.length; i++) {
-        if (gates[i].mode === 'run') continue;
+        if (MOVEMENT_MODES[gates[i].mode]?.corridor !== true) continue;
         const end = gates[i + 1] ?? null;
         spans.push({ mode: gates[i].mode, d0: gates[i].crossD, d1: end === null ? Infinity : end.crossD });
     }
@@ -146,13 +152,16 @@ export function createModeGates({ changes, speed }) {
                 p.ring.scale.set(PIXEL_SCALE, PIXEL_SCALE * (1 + 0.03 * pulse));
                 // Flechas centradas en la mitad del aro, separadas 52 unidades.
                 const marks = PORTAL_MARKS[gate.mode] ?? PORTAL_MARKS.flip;
+                const forward = FORWARD_MARKS[gate.mode] === true;
                 const mid = -p.height * 0.5;
                 p.marks.forEach((m, k) => {
                     m.visible = k < marks.length;
                     if (!m.visible) return;
                     m.texture = getTexture(marks[k]);
                     m.tint = color;
-                    m.position.set(0, mid + (k - (marks.length - 1) / 2) * 52);
+                    const step = k - (marks.length - 1) / 2;
+                    m.rotation = forward ? Math.PI / 2 : 0;
+                    m.position.set(forward ? step * 34 : 0, mid + (forward ? 0 : step * 52));
                 });
             }
             for (let i = slot; i < portals.length; i++) portals[i].box.visible = false;

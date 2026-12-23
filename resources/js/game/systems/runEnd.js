@@ -43,7 +43,9 @@ export function playEndSec(chart, durationSec, rules = RUN_END) {
         const def = OBSTACLE_KIND[e.kind];
         if (def === undefined) continue;
         const cross = e.t + actionLeadS(def);
-        clear = Math.max(clear, cross + (def.w / 2 + rules.behindPx) / speed.speedAt(cross));
+        // Un muro roto no tiene que pasar de largo: ya no está (T13).
+        const behind = def.smash !== undefined ? 0 : def.w / 2 + rules.behindPx;
+        clear = Math.max(clear, cross + behind / speed.speedAt(cross));
     }
     const course = createFlightCourse(chart.events);
     if (!course.empty) clear = Math.max(clear, course.lastEnd);

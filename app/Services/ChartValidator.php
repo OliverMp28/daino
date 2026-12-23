@@ -31,8 +31,8 @@ use App\Core\ValidationException;
  */
 final class ChartValidator
 {
-    /** Formato que genera el charter actual (Ola 6c). */
-    public const CHART_FORMAT_VERSION = 5;
+    /** Formato que genera el charter actual (T13). */
+    public const CHART_FORMAT_VERSION = 6;
 
     /**
      * 1 = charter de las Olas 3-4 (velocidad constante). 2 = charter musical
@@ -41,8 +41,9 @@ final class ChartValidator
      * 4 = vuelo (Ola 6b): `margin` opcional en el portal y eventos `hold` con `until`.
      * 5 = activadores (Ola 6c): kinds como el anillo de salto. Estructuralmente es un
      *     obstáculo más (el registro de kinds vive en el frontend); cambia la semántica.
+     * 6 = embestida (T13): el modo `charge` y sus muros. La misma estructura.
      */
-    public const CHART_FORMAT_VERSIONS = [1, 2, 3, 4, 5];
+    public const CHART_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6];
 
     /** Holgura del túnel del vuelo en unidades de mundo (`flightCourse.js::FLY_MARGIN_RANGE`). */
     private const FLY_MARGIN_MIN = 12;

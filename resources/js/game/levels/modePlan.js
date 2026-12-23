@@ -21,7 +21,9 @@
 //   4. Cada modo, como mucho UNA vez por nivel: es un evento, no una rutina. La
 //      dificultad decide cuántos momentos caben según la duración (`moments`) y
 //      qué modos existen (Fácil solo antigravedad, Normal+ también vuelo; en
-//      Difícil y Extremo el clímax puede ser uno). Relajado no cambia de reglas.
+//      Difícil y Extremo el clímax puede ser uno). La embestida (T13) la tienen
+//      todas, Relajado incluido, y siempre puede ser el clímax: es la única que no
+//      pide aprender otra física, solo tocar el ritmo.
 //   5. Entre todas las combinaciones posibles se elige la de mejor encaje total.
 //
 // Cuánto dura (tras el playtest de la 6b): lo que dura su pasaje. Un modo entra
@@ -32,6 +34,15 @@
 // y la antigravedad de Time a las 1:30 con la canción sonando igual ("termina,
 // pero no suena distinto"). Un pasaje de más de 40 s (lo que dura como mucho un
 // clímax) no es un momento: es media canción.
+//
+// Un modo con `finale` puede además quedarse con el tramo con el que TERMINA la
+// canción (sin portal de salida: `open`): en una canción de 40 s el clímax es el final,
+// y acabar a lomos del mamut es un final. Los demás necesitan volver al suelo.
+//
+// Un modo con `chains` puede entrar en el clímax directamente desde otro, por el mismo
+// portal y sin volver a correr: se cae del túnel, o del techo, al lomo del mamut. Es la
+// forma más corriente de una canción (el puente y, sin respirar, el último estribillo):
+// con el hueco de siempre entre dos momentos, el uno le quitaba el sitio al otro.
 //
 // Cómo se entra y se sale: por un portal en la anacrusa del primer compás (el
 // mismo instante que un acelerón, `pickupTime`), nunca encima de una acción. Antes
@@ -59,7 +70,7 @@ export const MODE_RULES = Object.freeze({
     minStartS: 24,
     minStartFraction: 0.2,
     /**
-     * Segundos corriendo como mínimo entre dos momentos. 10 y no 12: en Dawn of
+     * Segundos corriendo como mínimo entre dos momentos (menos los que se encadenan). 10 y no 12: en Dawn of
      * Faith, entre el vuelo del break y la antigravedad del clímax suena la
      * vuelta del bajo (11.1 s), un tramo entero corriendo.
      */
@@ -79,7 +90,8 @@ export const MODE_RULES = Object.freeze({
      * Al repartir, el clímax (donde la dificultad lo permite) cuenta este encaje
      * de más: es el momento más intenso de la canción. Sin esto, en Dawn of
      * Faith la antigravedad se iba al tramo de después del clímax por 0.006 de
-     * encaje, con una entrada que apenas cambia el sonido.
+     * encaje, con una entrada que apenas cambia el sonido. Un modo puede traer el
+     * suyo (`MODE_CASTING.climaxBonus`).
      */
     climaxBonus: 0.1,
     /**
@@ -122,6 +134,15 @@ export const MODE_RULES = Object.freeze({
  *   affinity(c)   Encaje [0,1] con un tramo de carácter `c`.
  *   minDensity    Densidad de golpes mínima respecto a la típica (un modo que se
  *                 juega a golpes no cabe en un pasaje casi sin golpes).
+ *   finale        ¿Puede terminar con la canción? (Ver arriba.)
+ *   chains        ¿Puede entrar en el clímax desde otro modo, sin correr en medio?
+ *   climaxBonus   El suyo en vez de `MODE_RULES.climaxBonus`.
+ *   offbeatFrom   Un contratiempo con un golpe de al menos esto se juega aunque no sea una
+ *                 síncopa (si la dificultad ya tiene contratiempos).
+ *   plainDebut    Sus primeras acciones (`introActions`) no llevan acento.
+ *   moreApm       Acciones por minuto de más que corriendo: sin saltos de por medio, los
+ *                 golpes que al correr hay que callar se tocan. Suma, y no multiplica: a
+ *                 las dificultades bajas es a las que más golpes les callaba el salto.
  */
 export const MODE_CASTING = Object.freeze({
     flip: Object.freeze({
@@ -134,6 +155,22 @@ export const MODE_CASTING = Object.freeze({
         affinity: (c) => 0.45 * MODE_CASTING.fly.event(c) + 0.4 * c.sustain + 0.15 * Math.max(c.passive, 0.6 * c.epic),
         minDensity: 0,
     }),
+    // El mamut pide lo que se golpea, y grande: el ritmo manda sobre el contraste. Un
+    // tramo épico y a golpes ya es su momento aunque la canción venga sonando fuerte.
+    charge: Object.freeze({
+        event: (c) => Math.max(c.contrast, c.rises ? c.arrival * c.epic : 0, c.epic * c.rhythmic),
+        affinity: (c) => 0.3 * MODE_CASTING.charge.event(c) + 0.45 * c.rhythmic + 0.25 * c.epic,
+        minDensity: 0.35,
+        finale: true,
+        chains: true,
+        // Todas las dificultades lo tienen y todas pueden darle el clímax: si otro modo
+        // encaja casi igual, el clímax es para el otro (en Dawn of Faith, la antigravedad
+        // donde se jugó en la 6b). Que no todas las canciones acaben en mamut.
+        climaxBonus: 0.05,
+        moreApm: 40,
+        offbeatFrom: 0.4,
+        plainDebut: true,
+    }),
 });
 
 /**
@@ -144,6 +181,7 @@ export const MODE_CASTING = Object.freeze({
  * @property {number} tIn      Portal de entrada (anacrusa de bar0).
  * @property {number} tOut     Portal de salida (anacrusa de bar1).
  * @property {number} at       Primer tiempo de bar0.
+ * @property {boolean} open    Termina con la canción: sin portal de salida.
  * @property {boolean} first   Primera vez que aparece este modo en la canción (siempre, desde la Ola 6b).
  * @property {number} score    Encaje del modo con el tramo.
  * @property {number} segment  Tramo del arco.
@@ -194,13 +232,14 @@ export function planModes({ arc, model, profile, tMax }) {
         if (span === null || playableSlots(model, span) < R.minPlayableSlots) continue;
         for (const [modeId, rule] of allowed) {
             const cast = MODE_CASTING[modeId];
+            if (span.open && cast.finale !== true) continue;
             if (seg.climax && !rule.climax) continue;
             if (cast.event(c) < (seg.climax ? R.climaxMinContrast : R.minContrast)) continue;
             if (c.density < cast.minDensity) continue;
             const score = round3(cast.affinity(c));
             if (score < R.minScore) continue;
-            const weight = score + (seg.climax ? R.climaxBonus : 0);
-            candidates.push({ mode: modeId, segment: seg.index, character: c, score, weight, ...span });
+            const weight = score + (seg.climax ? (cast.climaxBonus ?? R.climaxBonus) : 0);
+            candidates.push({ mode: modeId, segment: seg.index, climax: seg.climax === true, character: c, score, weight, ...span });
         }
     }
 
@@ -214,6 +253,7 @@ export function planModes({ arc, model, profile, tMax }) {
             bar1: c.bar1,
             tIn: round3(c.tIn),
             tOut: round3(c.tOut),
+            open: c.open,
             at: round3(bars[c.bar0].t0),
             first: true,
             score: c.score,
@@ -225,7 +265,7 @@ export function planModes({ arc, model, profile, tMax }) {
 /**
  * La combinación de mejor encaje total (el del clímax, con `climaxBonus`; si alguno
  * empieza antes de `halfS`, con `earlyBonus`): como
- * mucho `budget` momentos, cada modo una vez y separados `minGapS`. Pocos
+ * mucho `budget` momentos, cada modo una vez y separados `minGapS` (salvo `chains`). Pocos
  * candidatos (≤ 2 por tramo): basta con probar las combinaciones. A igual
  * encaje, la que empieza antes.
  */
@@ -233,7 +273,12 @@ function bestCombination(candidates, budget, halfS) {
     const R = MODE_RULES;
     let best = [];
     let bestScore = 0;
-    const clash = (a, b) => a.mode === b.mode || (a.tIn < b.tOut + R.minGapS && b.tIn < a.tOut + R.minGapS);
+    const clash = (a, b) => {
+        if (a.mode === b.mode) return true;
+        const [first, second] = a.tIn <= b.tIn ? [a, b] : [b, a];
+        const gap = second.climax && MODE_CASTING[second.mode].chains === true ? 0 : R.minGapS;
+        return second.tIn < first.tOut + gap - 1e-6;
+    };
     const visit = (start, chosen, sum) => {
         const total = sum + (chosen.some((c) => c.tIn < halfS) ? R.earlyBonus : 0);
         if (total > bestScore + 1e-9 || (Math.abs(total - bestScore) < 1e-9 && chosen.length > 0 && earlier(chosen, best))) {
@@ -262,18 +307,18 @@ function earlier(a, b) {
 /**
  * El momento es el tramo entero: entra con él (un cambio de la canción) y sale
  * con él (el siguiente), por portales en sus anacrusas. Un tramo de menos de
- * `minS` o de más de `maxS`, o que termina con la canción o después de la
- * última acción del nivel, no es un momento.
+ * `minS` o de más de `maxS`, o que termina después de la última acción del nivel, no
+ * es un momento. El que termina con la canción lo es solo para un modo con `finale`.
  */
 function spanOf(model, seg, tMax) {
     const R = MODE_RULES;
     const bars = model.bars;
-    if (seg.bar1 >= bars.length) return null;
-    const dur = bars[seg.bar1].t0 - bars[seg.bar0].t0;
+    const open = seg.bar1 >= bars.length;
+    const dur = (open ? model.durationSec : bars[seg.bar1].t0) - bars[seg.bar0].t0;
     if (dur < R.minS - 1e-6 || dur > R.maxS + 1e-6) return null;
-    const tOut = pickupTime(model, seg.bar1);
-    if (tOut > tMax) return null;
-    return { bar0: seg.bar0, bar1: seg.bar1, tIn: pickupTime(model, seg.bar0), tOut };
+    const tOut = open ? model.durationSec : pickupTime(model, seg.bar1);
+    if (!open && tOut > tMax) return null;
+    return { bar0: seg.bar0, bar1: seg.bar1, tIn: pickupTime(model, seg.bar0), tOut, open };
 }
 
 /** Huecos del pulso con la música sonando (donde puede ir una acción de cualquier modo). */
@@ -287,14 +332,17 @@ function playableSlots(model, span) {
     return n;
 }
 
-/** Eventos `mode` del chart para un plan: entrada (con la holgura del túnel si la hay) y vuelta a correr. */
+/** ¿Entra otro modo por el mismo portal por el que sale este? */
+const chained = (plan, span) => plan.some((s) => s !== span && Math.abs(s.tIn - span.tOut) < 1e-6);
+
+/** Eventos `mode` del chart para un plan: entrada (con la holgura del túnel si la hay) y, si ni termina con la canción ni se encadena, vuelta a correr. */
 export function modeEvents(plan) {
     const out = [];
     for (const span of plan) {
         const enter = { t: span.tIn, type: 'mode', mode: span.mode };
         if (Number.isFinite(span.margin)) enter.margin = span.margin;
         out.push(enter);
-        out.push({ t: span.tOut, type: 'mode', mode: 'run' });
+        if (!span.open && !chained(plan, span)) out.push({ t: span.tOut, type: 'mode', mode: 'run' });
     }
     return out;
 }
@@ -319,8 +367,9 @@ export function createModeGuide(plan, beatPeriodS) {
     }
     const portals = [];
     for (const span of plan) {
-        portals.push({ t: span.tIn, from: 'run', to: span.mode, span, entering: true });
-        portals.push({ t: span.tOut, from: span.mode, to: 'run', span, entering: false });
+        const before = plan.find((s) => s !== span && Math.abs(s.tOut - span.tIn) < 1e-6);
+        portals.push({ t: span.tIn, from: before?.mode ?? 'run', to: span.mode, span, entering: true });
+        if (!span.open && !chained(plan, span)) portals.push({ t: span.tOut, from: span.mode, to: 'run', span, entering: false });
     }
 
     const spanAt = (t) => plan.find((s) => t >= s.tIn && t < s.tOut) ?? null;

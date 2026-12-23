@@ -75,6 +75,11 @@ export const SPRITE_BODY = Object.freeze({
     crystal: 'V',
     crystalSharp: 'P',
     orbA: 'r',
+    // Los muros de la embestida (T13); los duros, por el rosa de su cara.
+    wall: '6',
+    wallLow: '6',
+    wallTall: '6',
+    wallHard: 'P',
 });
 
 /**

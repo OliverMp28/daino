@@ -5,6 +5,7 @@
 // comparan la silueta de cada dibujo con su caja de colisión (tests/js/hitboxes.test.mjs:
 // nadie debe morir sin que se vea el choque).
 
+import { rockWall, wallSprites } from './wallArt.js';
 import { CACTUS_ROW_CELLS, CORRIDOR_HEIGHT_PX, GATE, PINCH, PIXEL_SCALE } from '../config.js';
 
 // --------------------------- Sprites ---------------------------
@@ -553,6 +554,7 @@ function pinchRows(sepCells) {
     });
     return rows.map((r) => r.join(''));
 }
+Object.assign(lazySprites, wallSprites((h, hard) => rockWall(h, hard ? '7::s' : '567:').rows()));
 for (const cells of PINCH.sepCells) lazySprites[`pinch${cells + 9}`] = () => pinchRows(cells);
 
 // Franja del techo: la tira del suelo reflejada, con su línea en el violeta del

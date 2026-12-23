@@ -8,6 +8,7 @@
 // Se carga bajo demanda con la escena. Datos puros, sin Pixi.
 
 import { GATE } from '../../config.js';
+import { wallSheet } from '../wallArt.js';
 import { hangerOf, sheet, stampOn, wardrobe } from './kit.js';
 
 /** Un barril de pie (12×12), con sus aros; `mark`, lo que lleva pintado delante. */
@@ -173,6 +174,30 @@ const parrotDown = Object.freeze([
     '..............CCi.......',
 ]);
 
+/** Las cajas de la bodega, apiladas: tablas, marco, un aspa y la calavera de su dueño en una. Las duras, de madera negra. */
+function crateWall(h, hard) {
+    const s = wallSheet(h);
+    const [light, plank, seam, dark, brace] = hard ? '%&&K%' : '##%&l';
+    const n = Math.round(h / 10);
+    for (let k = 0; k < n; k++) {
+        const y0 = Math.round((h * k) / n);
+        const y1 = Math.round((h * (k + 1)) / n) - 1;
+        const side = k % 2 === 0 ? 0 : 1;
+        for (let y = y0; y <= y1; y++) for (let x = 0; x < s.w; x++) {
+            // Una caja sí y otra no, un dedo más adentro: apiladas a mano.
+            if ((side === 1 && x === 0) || (side === 0 && x === s.w - 1 && k > 0)) continue;
+            const frame = x < 2 + side || x > s.w - 3 || y === y0 || y === y1;
+            const v = (y - y0) / Math.max(1, y1 - y0);
+            const across = Math.abs((k % 2 === 0 ? x : s.w - 1 - x) / (s.w - 1) - v) < 0.09;
+            s.put(x, y, y === y1 ? dark : frame ? (x < 2 + side ? seam : light) : across ? brace : (y - y0) % 3 === 0 ? seam : plank);
+        }
+        for (const x of [1 + side, s.w - 2]) for (const y of [y0 + 1, y1 - 1]) s.put(x, y, 'u');
+    }
+    const y0 = Math.round((h * (n - 2)) / n) + 2;
+    if (!hard) s.stamp(['.SSSSS.', 'SSSSSSS', 'SKKSKKS', 'SSSSSSS', '.SKSKS.'], 6, y0);
+    return s.rows();
+}
+
 const HANG = 'No saltes bajo la jaula: salta en el hueco';
 
 export const PIRATE_WARDROBE = wardrobe({
@@ -180,9 +205,10 @@ export const PIRATE_WARDROBE = wardrobe({
     standing: [stack, stackLow],
     wide: cannon,
     floater: [cage(0), cage(1)],
+    wall: crateWall,
     sprites: { pteroA: parrotUp, pteroM: parrotMid, pteroB: parrotDown },
     hanger: hangerOf(ROPE),
-    bodies: { cactusSmall: '#', cactusWide: '=', cactusRow: '#', gate: '=', pteroA: 'P' },
+    bodies: { cactusSmall: '#', cactusWide: '=', cactusRow: '#', gate: '=', pteroA: 'P', wall: '#', wallLow: '#', wallTall: '#' },
     hints: {
         gate: Object.freeze({ label: 'Jaula colgante', keys: HANG, touch: HANG, color: 0x9aa6c4 }),
         PTERO: Object.freeze({ label: 'Loro', keys: 'Pulsa ↓ para pasar por debajo', touch: 'Toca la mitad derecha para agacharte', color: 0xff5d7e }),

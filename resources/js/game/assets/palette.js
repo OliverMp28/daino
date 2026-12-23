@@ -77,6 +77,14 @@ export const PALETTE = Object.freeze({
     0: '#ff4a3c', // luz roja
     '*': '#35c2b4', // chapa pintada
     '@': '#1d7f84', // chapa en sombra
+    // El mamut que lleva al Dino (T13), en su color a cualquier hora: es de los que se
+    // juegan, no del paisaje. La manta, en el verde del modo (MODE_COLORS.charge).
+    '<': '#d98a5a', // pelo a la luz
+    '>': '#a85a3c', // pelo
+    '!': '#5e2f2c', // pelo en sombra
+    '(': '#7dffb2', // manta
+    ')': '#2fae85', // manta en sombra
+    '|': OUTLINE_INK, // el contorno, dentro del dibujo
     // Calle de la ciudad (T02.4): el bordillo y el asfalto.
     c: '#9aa3c7', // bordillo
     d: '#14141e', // asfalto

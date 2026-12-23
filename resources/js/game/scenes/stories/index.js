@@ -14,6 +14,8 @@
 //             lee un rótulo) los efectos de la música se apartan: el cielo es de
 //             la historia (GameSession).
 //   captions  Rótulos breves que aparecen con un momento.
+//   modes     `false`: el nivel se corre entero. Un relato que se cuenta andando no
+//             admite que Dino se suba a un mamut a mitad de una despedida (T13).
 //   tracks    Coreografía de cada objeto de la historia (el barco, el cabo),
 //             en fotogramas clave por HORA del cielo. El escenario depende de la
 //             hora, nunca del audio (doc 11 §2.4): el panel dev enseña cualquier
@@ -90,6 +92,7 @@ export function bindStory(def, scene) {
         holds: def.holds ?? [],
         captions: def.captions ?? [],
         breaths: def.breaths ?? [],
+        modes: def.modes ?? true,
         tracks,
         epilogueHour: hourOf(def.epilogueHour),
     });

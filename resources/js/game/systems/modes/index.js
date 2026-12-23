@@ -20,6 +20,9 @@
 // @property {{ keys: string, touch: string }} hint  Cómo se juega, con teclado y en táctil.
 // @property {number} color        Portal, mapa de la canción y avisos.
 // @property {readonly string[]} actions  Acciones del charter en este modo.
+// @property {boolean} [steady]  Se está siempre igual, se haya pulsado lo que se haya pulsado:
+//           se puede empezar a jugar en mitad de un tramo (systems/checkpoints.js).
+// @property {boolean} [corridor]  Se juega entre el suelo y un techo (se dibuja con el portal).
 // @property {number} settleS      Tras entrar, cuánto esperar para la primera acción.
 // @property {(body: object) => void} enter  Al cruzar su portal (el cuerpo viene del modo anterior).
 // @property {(body: object, dt: number, groundY: number) => number} integrate  Devuelve BODY_EVENT.
@@ -48,10 +51,14 @@
 //           con `trigger`, como el anillo de salto). Decide si se activa y aplica su
 //           efecto; devuelve el gesto ('ring') o null. Un modo sin este gancho
 //           ignora los activadores.
+// @property {(body: object, def: object, gapPx: number) => string | null} [strike]
+//           Opcional (T13): un kind que se rompe (con `smash`) está a `gapPx` de donde
+//           golpea el cuerpo. Decide si lo rompe; devuelve el gesto ('smash') o null.
 
 import { RUN_MODE } from './run.js';
 import { FLIP_MODE_DEF } from './flip.js';
 import { FLY_MODE_DEF } from './fly.js';
+import { CHARGE_MODE_DEF } from './charge.js';
 
 export { BODY_EVENT, bodyState } from './body.js';
 
@@ -59,6 +66,7 @@ export const MOVEMENT_MODES = Object.freeze({
     run: RUN_MODE,
     flip: FLIP_MODE_DEF,
     fly: FLY_MODE_DEF,
+    charge: CHARGE_MODE_DEF,
 });
 
 /** Modo con el que empieza todo nivel. */
@@ -69,7 +77,24 @@ export function isMovementMode(id) {
     return typeof id === 'string' && Object.prototype.hasOwnProperty.call(MOVEMENT_MODES, id);
 }
 
+/**
+ * La acción de un modo que solo tiene una y se da con obstáculos ('flip', 'charge'), o
+ * null: correr tiene varias y el vuelo no tiene obstáculos.
+ * @param {string} id
+ */
+export function soleAction(id) {
+    const { actions } = movementMode(id);
+    return actions.length === 1 && actions[0] !== 'hold' ? actions[0] : null;
+}
+
+/** Modo al que pertenece una acción del charter: 'flip' → 'flip'; un salto o un anillo → 'run'. */
+export function modeOfAction(type) {
+    return MODE_OF_ACTION.get(type) ?? DEFAULT_MODE;
+}
+
 /** @param {string} id */
 export function movementMode(id) {
     return MOVEMENT_MODES[id] ?? RUN_MODE;
 }
+
+const MODE_OF_ACTION = new Map(Object.keys(MOVEMENT_MODES).filter((id) => soleAction(id) !== null).map((id) => [soleAction(id), id]));

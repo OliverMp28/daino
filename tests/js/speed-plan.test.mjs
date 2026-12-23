@@ -95,15 +95,19 @@ test('trinquete: hasta que suelta el clímax no frena nunca; después, un único
             const { chart, report } = buildChart(analysis, { seed: 3, difficulty });
             const speed = speedProfileOf(chart);
             const label = `${bpm} BPM d${difficulty}`;
+            // El galope en mamut (T13) va aparte: sube y baja con su tramo (charge.test.mjs).
+            const rides = report.modes.filter((m) => m.mode === 'charge').map((m) => [m.t0 - 0.2, m.t1 + 1.2]);
+            const riding = (t) => rides.some(([a, b]) => t >= a && t <= b);
             let prev = speed.speedAt(0);
             for (let t = 0; t < report.climax.t1; t += 0.1) {
+                if (riding(t)) continue;
                 const v = speed.speedAt(t);
                 assert.ok(v >= prev - 1e-9, `${label}: frena en t=${t.toFixed(1)} antes de soltar el clímax`);
                 prev = v;
             }
             const climaxSpeed = speed.speedAt((report.climax.t0 + report.climax.t1) / 2);
             assert.equal(climaxSpeed, speed.maxSpeed, `${label}: el clímax es lo más rápido`);
-            const downs = chart.world.speedChanges.filter((c, i, all) => c.speedPxS < (i === 0 ? chart.world.speedPxS : all[i - 1].speedPxS));
+            const downs = chart.world.speedChanges.filter((c, i, all) => c.speedPxS < (i === 0 ? chart.world.speedPxS : all[i - 1].speedPxS) && !riding(c.t));
             assert.ok(downs.length <= 1, `${label}: ${downs.length} frenazos`);
             for (const d of downs) {
                 assert.ok(d.t >= report.climax.t1 - 1e-6, `${label}: el frenazo es tras el clímax`);
@@ -221,7 +225,14 @@ test('los oficiales × 5 dificultades: las canciones de más de 2:30 aceleran va
             const speed = speedProfileOf(chart);
             assert.ok(speed.speedAt(report.climax.t0 + 0.5) > speed.speedAt(report.climax.t0 - 1), `${label}: el clímax acelera`);
             assert.ok(report.topSpeedPxS <= SPEED_RULES.maxSpeedPxS);
-            assert.ok(report.topSpeedPxS <= DIFFICULTY_PROFILES[report.difficulty].maxSpeedPxS, `${label}: ${report.topSpeedPxS} por encima del techo de su dificultad`);
+            const { maxSpeedPxS, ridePxS } = DIFFICULTY_PROFILES[report.difficulty];
+            const rides = report.modes.filter((m) => m.mode === 'charge');
+            assert.ok(report.topSpeedPxS <= (rides.length > 0 ? ridePxS : maxSpeedPxS), `${label}: ${report.topSpeedPxS} por encima del techo de su dificultad`);
+            // Corriendo, el techo de siempre.
+            for (let t = 0; t < chart.audio.durationSec; t += 0.5) {
+                if (rides.some((m) => t >= m.t0 && t <= m.t1 + 5)) continue;
+                assert.ok(speed.speedAt(t) <= maxSpeedPxS, `${label}: ${speed.speedAt(t)} en ${t}`);
+            }
         }
     }
 });

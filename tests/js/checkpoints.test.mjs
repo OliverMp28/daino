@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 import { CHECKPOINT_RULES, chartFrom, checkpointsOf, lastCheckpoint } from '../../resources/js/game/systems/checkpoints.js';
 import { createModeTimeline } from '../../resources/js/game/systems/modeTimeline.js';
+import { MOVEMENT_MODES } from '../../resources/js/game/systems/modes/index.js';
 import { validateChart } from '../../resources/js/game/systems/playability.js';
 import { createSongDirector } from '../../resources/js/game/systems/songDirector.js';
 import { createSpeedCues } from '../../resources/js/game/systems/speedCues.js';
@@ -20,10 +21,12 @@ const OFFICIALS = readdirSync(BAKED)
     .filter((f) => f.endsWith('.json'))
     .map((f) => ({ slug: f.replace('.json', ''), chart: normalizeChart(JSON.parse(readFileSync(new URL(f, BAKED), 'utf8')).chart).chart }));
 
-/** Lo que la partida juega de verdad desde un punto: sin los modos ni las notas de antes. */
+/** Lo que la partida juega de verdad desde un punto: sin los modos ni las notas de antes, y ya en el que rige. */
 function playedFrom(chart, c) {
     const local = chartFrom(chart, c);
-    return { ...local, events: local.events.filter((e) => (e.type !== 'mode' && e.type !== 'hold') || e.t > c.t) };
+    const mode = createModeTimeline(chart.events).modeAt(c.t);
+    const events = local.events.filter((e) => (e.type !== 'mode' && e.type !== 'hold') || e.t > c.t);
+    return { ...local, events: mode === 'run' ? events : [{ t: c.t, type: 'mode', mode }, ...events] };
 }
 
 test('todo oficial tiene puntos de control, y al caer se pierde poco', () => {
@@ -32,20 +35,20 @@ test('todo oficial tiene puntos de control, y al caer se pierde poco', () => {
         assert.ok(points.length >= 2, `${slug}: ${points.length} puntos`);
         const timeline = createModeTimeline(chart.events);
         for (let i = 1; i < points.length; i++) {
-            const inMode = timeline.segments.some((s) => s.mode !== 'run' && s.t0 <= points[i - 1].at + 1e-6 && s.t1 >= points[i].at - 1e-6);
+            const inMode = timeline.segments.some((s) => MOVEMENT_MODES[s.mode].steady !== true && s.t0 <= points[i - 1].at + 1e-6 && s.t1 >= points[i].at - 1e-6);
             const gap = points[i].at - points[i - 1].at;
             assert.ok(gap > 1, `${slug}: dos puntos pegados en ${points[i].at}`);
-            // Dentro de un modo no hay puntos: dura lo que dura el modo.
+            // Dentro de la antigravedad y del vuelo no hay puntos: dura lo que dura el modo. En el mamut, sí.
             if (!inMode) assert.ok(gap <= CHECKPOINT_RULES.everyS + 2 * CHECKPOINT_RULES.minGapS, `${slug}: ${gap.toFixed(1)} s sin punto en ${points[i].at.toFixed(1)}`);
         }
     }
 });
 
-test('se empieza corriendo, con un compás limpio antes de la primera acción', () => {
+test('se empieza corriendo o montado, con un compás limpio antes de la primera acción', () => {
     for (const { slug, chart } of OFFICIALS) {
         const timeline = createModeTimeline(chart.events);
         for (const c of checkpointsOf(chart)) {
-            assert.equal(timeline.modeAt(c.t), 'run', `${slug}: ${c.t} dentro de un modo`);
+            assert.equal(MOVEMENT_MODES[timeline.modeAt(c.t)].steady, true, `${slug}: ${c.t} dentro de ${timeline.modeAt(c.t)}`);
             assert.ok(c.t >= 0 && c.t <= c.at);
             const first = playedFrom(chart, c).events.filter((e) => e.type === 'obstacle' || e.type === 'hold').map((e) => e.t).sort((a, b) => a - b)[0];
             assert.ok(first - c.t >= 1, `${slug}: solo ${(first - c.t).toFixed(2)} s hasta la primera acción desde ${c.t.toFixed(1)}`);

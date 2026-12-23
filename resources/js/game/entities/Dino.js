@@ -25,6 +25,9 @@ const FLIP_VISUAL_RATE = 26;
 /** Vuelo (Ola 6b): inclinación del sprite al subir y al bajar (radianes) y su velocidad (1/s). */
 const FLY_TILT = Object.freeze({ climb: -0.24, dive: 0.18, rate: 16 });
 
+/** Montado (T13): cuánto se echa hacia delante al embestir (radianes). */
+const CHARGE_TILT = 0.16;
+
 /**
  * Mochila propulsora (Ola 6c): velocidad (1/s) con la que aparece al cruzar el
  * portal del vuelo y desaparece al salir, y cada cuánto parpadea la llama.
@@ -135,6 +138,11 @@ export class Dino extends Container {
                 this._squashY = 1.3;
                 if (!this._reducedMotion) this._spinT = 0;
                 break;
+            case 'charge':
+                // Se agacha sobre el lomo y empuja: la estocada la da el mamut (Mount.js).
+                this._squashX = 1.14;
+                this._squashY = 0.86;
+                break;
             case 'climb':
                 // Impulso al empezar a subir; la inclinación la lleva `_tilt`.
                 this._squashX = 0.9;
@@ -151,7 +159,7 @@ export class Dino extends Container {
      */
     setDead() {
         this.dead = true;
-        const pose = !this.grounded ? 'dinoJumpDead' : this.ducking ? 'dinoDuckDead' : 'dinoDead';
+        const pose = !this.grounded || this.mode === 'charge' ? 'dinoJumpDead' : this.ducking ? 'dinoDuckDead' : 'dinoDead';
         this._sprite.texture = this._look.texture(pose, this.skinId);
         this._endSpin();
     }
@@ -169,6 +177,11 @@ export class Dino extends Container {
         out.x = this.x + this._rig.x + sx * c - sy * s;
         out.y = this.y + this._rig.y + sx * s + sy * c;
         return out;
+    }
+
+    /** Se mueve con quien lo lleva (T13): solo el dibujo, no la caja. */
+    ride(sway) {
+        this._spin.position.set(DINO_SIZE.w / 2 + sway.x, DINO_SIZE.h / 2 + sway.y);
     }
 
     _endSpin() {
@@ -195,7 +208,7 @@ export class Dino extends Container {
      */
     tickVisual(dt, gameSpeed) {
         if (!this.dead) {
-            if (this.grounded) {
+            if (this.grounded && this.mode !== 'charge') {
                 // Ciclo de patas: más rápido cuanto más rápida la canción.
                 const period = RUN_ANIM.periodS * (RUN_ANIM.refSpeed / Math.max(1, gameSpeed));
                 this._runT += dt;
@@ -209,6 +222,7 @@ export class Dino extends Container {
                     this._sprite.texture = this._look.texture(this._runFrame === 0 ? 'dinoRunA' : 'dinoRunB', this.skinId);
                 }
             } else {
+                // En el aire, o a lomos del mamut (con las patas recogidas).
                 this._sprite.texture = this._look.texture('dinoJump', this.skinId);
             }
         }
@@ -222,7 +236,7 @@ export class Dino extends Container {
         // suelo y pegado al techo (donde la física deja vy a 0).
         const tiltTarget = this.mode === 'fly' && !this.dead
             ? (this.vy < 0 ? FLY_TILT.climb : this.vy > 0 ? FLY_TILT.dive : 0)
-            : 0;
+            : this.mode === 'charge' && this.chargeT >= 0 && !this.dead ? CHARGE_TILT : 0;
         this._tilt += (tiltTarget - this._tilt) * (1 - Math.exp(-FLY_TILT.rate * dt));
         this._rig.rotation = this._tilt;
 

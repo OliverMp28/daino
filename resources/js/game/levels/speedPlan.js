@@ -109,6 +109,14 @@ export const SPEED_RULES = Object.freeze({
      * pulsación en que ocurre: la respiración antes del tramo nuevo.
      */
     readerBudgetS: 0.02,
+    /**
+     * A lomos del mamut (T13) todo va más deprisa: × `boost` sobre lo que tocaba, hasta
+     * el techo que cada dificultad le da (`DifficultyProfile.ridePxS`, por encima del
+     * suyo: un muro no pide leer por dónde pasa ni caer a tiempo, solo el golpe). Un
+     * galope antes del clímax no lo adelanta: lo más rápido del nivel sigue siendo él.
+     * Al bajarse, la velocidad vuelve en `releaseS`.
+     */
+    ride: Object.freeze({ boost: 1.2, releaseS: 0.6 }),
 });
 
 /**
@@ -215,6 +223,51 @@ function planWithGears({ arc, model, profile, tempoSpeed, climax, gearBars }) {
     // se cuenta.
     const gears = transitions.filter((tr) => tr.gear && tr.kind === 'up').map((tr) => tr.at);
     return { plan: { base, changes, transitions, gears }, compressed: effAmp < amp - 1e-9 };
+}
+
+/**
+ * El plan con el galope de los tramos montados (T13) encima. La subida entra en el
+ * portal (la misma anacrusa); los cambios de dentro van también multiplicados; y a la
+ * salida vuelve a lo que tocaba, o a lo que iba a tocar un momento después (soltar tras
+ * el clímax): un solo cambio, no dos seguidos.
+ *
+ * @param {ReturnType<typeof planSpeed>} plan
+ * @param {Array<{ tIn: number, tOut: number, at: number, open: boolean }>} rides
+ * @param {{ ridePxS?: number }} profile
+ * @returns {ReturnType<typeof planSpeed>}
+ */
+export function withRides(plan, rides, profile) {
+    const R = SPEED_RULES;
+    const top = Math.max(plan.base, ...plan.changes.map((c) => c.speedPxS));
+    const topAt = plan.changes.find((c) => c.speedPxS === top)?.t ?? 0;
+    let changes = plan.changes.slice();
+    const transitions = plan.transitions.slice();
+    for (const ride of rides) {
+        const cap = Math.min(R.maxSpeedPxS, profile.ridePxS ?? R.maxSpeedPxS, ride.tOut <= topAt ? top : Infinity);
+        const gallop = (v) => Math.max(v, Math.round(Math.min(cap, v * R.ride.boost)));
+        const speedAt = (t) => changes.filter((c) => c.t <= t + 1e-6).at(-1)?.speedPxS ?? plan.base;
+        const before = speedAt(ride.tIn - 0.01);
+        const inside = changes.filter((c) => c.t > ride.tIn + 1e-6 && c.t < ride.tOut - 1e-6);
+        const out = [
+            ...changes.filter((c) => c.t < ride.tIn - 1e-6),
+            { t: ride.tIn, speedPxS: gallop(speedAt(ride.tIn)), rampS: 0 },
+            ...inside.map((c) => ({ ...c, speedPxS: gallop(c.speedPxS) })),
+        ];
+        transitions.push({ t: ride.tIn, at: ride.at, from: before, to: out.find((c) => c.t === ride.tIn).speedPxS, kind: 'up', gear: false });
+        if (!ride.open) {
+            const soon = changes.find((c) => c.t >= ride.tOut - 1e-6 && c.t < ride.tOut + 1);
+            const from = out.at(-1).speedPxS;
+            const to = soon?.speedPxS ?? speedAt(ride.tOut);
+            if (to !== from) {
+                const rampS = to > from ? 0 : round3(Math.max(R.ride.releaseS, soon !== undefined ? soon.rampS : 0));
+                out.push({ t: ride.tOut, speedPxS: to, rampS });
+                transitions.push({ t: ride.tOut, at: ride.tOut, from, to, kind: to > from ? 'up' : 'down', gear: false });
+            }
+            out.push(...changes.filter((c) => c.t >= ride.tOut - 1e-6 && c !== soon));
+        }
+        changes = out;
+    }
+    return { ...plan, changes, transitions: transitions.sort((a, b) => a.t - b.t) };
 }
 
 /**

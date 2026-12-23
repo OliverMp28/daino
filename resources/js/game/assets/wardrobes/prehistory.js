@@ -9,6 +9,7 @@
 // puros, sin Pixi.
 
 import { GATE } from '../../config.js';
+import { rockWall } from '../wallArt.js';
 import { hangerOf, sheet, stampOn, wardrobe } from './kit.js';
 
 // La cría mira hacia Daino (12×24, como el saguaro). Llena su caja: lo que choca es lo
@@ -145,6 +146,23 @@ const logPack = Object.freeze(Array.from({ length: 21 }, (_, y) => ({
     11: '.....kk.kk...........',
 }[y] ?? '.....................')));
 
+/** Un desprendimiento viejo: arenisca con musgo encima, lianas y hierba al pie. */
+function mossyWall(h, hard) {
+    const s = rockWall(h, hard ? 'h&&3' : 'ST8h');
+    [3, 4, 5, 4, 3, 3, 5, 6, 4, 3, 2, 3, 4, 6, 5, 3, 3, 2].forEach((d, x) => {
+        for (let y = 0; y < d; y++) s.put(x, y, y > d - 2 ? '2' : y === 0 && x % 3 === 1 ? '.' : '1');
+    });
+    for (const [x0, len] of [[4, 0.45], [13, 0.62]]) for (let y = 4; y < h * len; y++) {
+        const x = x0 + [0, 0, 1, 1, 0, -1, -1, 0][y % 8];
+        s.put(x, y, '2');
+        if (y % 5 === 2) s.put(x + 1, y, '1');
+    }
+    [2, 3, 1, 2, 1, 0, 1, 1, 0, 1, 2, 1, 0, 1, 1, 2, 3, 2].forEach((n, x) => {
+        for (let k = 0; k < n; k++) s.put(x, h - 1 - k, k === n - 1 ? '1' : '2');
+    });
+    return s.rows();
+}
+
 const HANG = 'No saltes bajo el panal: salta en el hueco';
 
 export const PREHISTORY_WARDROBE = wardrobe({
@@ -152,9 +170,10 @@ export const PREHISTORY_WARDROBE = wardrobe({
     standing: [hatchling, hatchlingHat],
     wide: boulder,
     floater: [hive(0), hive(1)],
+    wall: mossyWall,
     sprites: { jetpack: logPack },
     hanger: hangerOf(VINE),
-    bodies: { cactusSmall: '9', cactusWide: '6', cactusRow: '9', gate: 'f', pteroA: 'P' },
+    bodies: { cactusSmall: '9', cactusWide: '6', cactusRow: '9', gate: 'f', pteroA: 'P', wall: 'T', wallLow: 'T', wallTall: 'T' },
     hints: {
         gate: Object.freeze({ label: 'Panal colgante', keys: HANG, touch: HANG, color: 0xffb648 }),
     },

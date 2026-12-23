@@ -59,9 +59,11 @@
 // (difficulty.js). Cambiar cualquiera altera los charts: sube CHARTER_VERSION.
 
 import { OBSTACLE_KIND } from '../config.js';
+import { modeOfAction } from '../systems/modes/index.js';
 import { actionLeadS } from '../systems/physics.js';
 import { timingMarginsS, toSimTriggers } from '../systems/playability.js';
 import { REFERENCE_PLAYER, createContextMargins, createPlacedMargins, createReferenceOdds, hazardOf } from './challenge.js';
+import { MODE_CASTING, MODE_RULES } from './modePlan.js';
 import { pairGap } from './patterns.js';
 
 export const ACCENT_RULES = Object.freeze({
@@ -165,6 +167,12 @@ export const ACCENT_RULES = Object.freeze({
      * exigen lo mismo a todos.
      */
     rowFloor: 1.3,
+    /**
+     * Cuota máxima de acentos en un tramo de una sola acción que los admite todos. Un
+     * muro duro cabe en cualquier golpe, y sin tope el tramo entero salía de muros duros
+     * (29 de 34 en What's Up Danger): si todo es un acento, nada lo es.
+     */
+    maxShare: Object.freeze({ charge: 0.4 }),
     /** Presupuesto mínimo de los acentos, en fracción del de la dificultad. */
     minBudgetShare: 0.15,
     /** Por debajo de esta fracción del presupuesto, se prueba la cuota siguiente. */
@@ -383,8 +391,8 @@ function gateFits(a, prev, rule, ctx, ranked = true) {
 
 /** ¿Hay sitio antes de `a` para un acento de dos lados con ese margen? (`gateRoomS`.) */
 function gateRoom(a, prev, marginS, ctx) {
-    // Entre correr y la antigravedad hay un portal y su silencio: no son vecinas.
-    if (prev === undefined || (prev.type === 'flip') !== (a.type === 'flip')) return true;
+    // Entre dos modos hay un portal y su silencio: no son vecinas.
+    if (prev === undefined || modeOfAction(prev.type) !== modeOfAction(a.type)) return true;
     const room = ACCENT_RULES.gateRoomS[prev.type] ?? ACCENT_RULES.gateRoomS.jump;
     return a.t - prev.t >= room(ctx.speed.speedAt(a.t), marginS);
 }
@@ -427,7 +435,7 @@ function chooseAccents(actions, ctx, rule, step = ACCENT_RULES.shareSteps[0]) {
         const a = actions[i];
         const prev = actions[i - 1];
         const next = actions[i + 1];
-        const apart = (x, y) => (x.type === 'flip') !== (y.type === 'flip');
+        const apart = (x, y) => modeOfAction(x.type) !== modeOfAction(y.type);
         return (prev === undefined || apart(prev, a) || a.t - prev.t >= pairGap(prev.type, a.type, speed.speedAt(a.t), profile, unlocked('combo', a.t)) + ACCENT_RULES.roomS)
             && (next === undefined || apart(a, next) || next.t - a.t >= pairGap(a.type, next.type, speed.speedAt(next.t), profile, unlocked('combo', next.t)) + ACCENT_RULES.roomS);
     };
@@ -437,9 +445,16 @@ function chooseAccents(actions, ctx, rule, step = ACCENT_RULES.shareSteps[0]) {
         return root;
     };
 
+    // El estreno del mamut se juega sin acentos: es el primer modo que ve quien empieza.
+    const debut = new Set();
+    for (const span of ctx.modes?.plan ?? []) {
+        if (MODE_CASTING[span.mode]?.plainDebut !== true) continue;
+        for (const a of actions.filter((x) => x.t >= span.tIn && x.t < span.tOut).slice(0, MODE_RULES.introActions)) debut.add(a);
+    }
+
     const bySegment = new Map();
     actions.forEach((a, i) => {
-        if (i < ctx.introActions || variantsOf(a.kind).length === 0 || !unlocked('accent', a.t)) return;
+        if (i < ctx.introActions || variantsOf(a.kind).length === 0 || !unlocked('accent', a.t) || debut.has(a)) return;
         // Un anillo y el salto que lo lleva ya son una figura que exige: sin acento encima.
         if (a.type === 'ring' || actions[i + 1]?.type === 'ring') return;
         const list = bySegment.get(a.segment) ?? [];
@@ -449,7 +464,8 @@ function chooseAccents(actions, ctx, rule, step = ACCENT_RULES.shareSteps[0]) {
 
     const out = new Set();
     for (const [segment, list] of bySegment) {
-        const quota = Math.round(Math.min(1, rule.share * factor * ACCENT_RULES.levelFactor[arc.segments[segment].level]) * list.length);
+        const maxShare = ACCENT_RULES.maxShare[actions[list[0]].type] ?? 1;
+        const quota = Math.round(Math.min(maxShare, rule.share * factor * ACCENT_RULES.levelFactor[arc.segments[segment].level]) * list.length);
         const groups = new Map();
         for (const i of list) {
             const root = rootOf(actions[i]);

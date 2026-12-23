@@ -46,6 +46,9 @@
 // paso de física, el que toca el hitbox se aplica con las reglas del modo
 // (physics.applyTrigger), igual que en el simulador del charter.
 //
+// T13 — la embestida: un mamut lleva al Dino (entities/Mount.js) y lo que rompe se
+// pregunta en el paso de física, antes de mirar choques (spawner.strikeAt).
+//
 // T03.1 — efectos: la sesión ya no decide qué efecto se ve. Cada fotograma le dice
 // al engine lo que sabe de la música (`engine.setMusic`: pulso, estructura,
 // velocidad, silencio de la historia) y el director de efectos (fx/director.js)
@@ -77,12 +80,14 @@ import { obstacleEvents } from './levels/chartFormat.js';
 import { createBurstEmitter } from './entities/ParticleLayer.js';
 import { createModeGates } from './entities/ModeGates.js';
 import { createFlightTunnel } from './entities/FlightTunnel.js';
+import { createMount } from './entities/Mount.js';
 import { createFlightCourse } from './systems/flightCourse.js';
 import { createHud } from '../ui/hud.js';
 import { Input } from './systems/input.js';
 import { BODY_EVENT, applyTrigger, bodyFigure, bodyHitbox, ceilingYOf, computeGroundY, enterMode, integrateBody, settlePosture } from './systems/physics.js';
 import { createModeTimeline } from './systems/modeTimeline.js';
-import { MOVEMENT_MODES } from './systems/modes/index.js';
+import { DEFAULT_MODE, MOVEMENT_MODES } from './systems/modes/index.js';
+import { DINO_CENTER_X } from './systems/geometry.js';
 import { createFixedStepper } from './systems/fixedStep.js';
 import { createInputTimeline, songTimeOfEvent } from './systems/inputTimeline.js';
 import { countMechanicSeen, countModeSeen } from '../ui/settings.js';
@@ -90,6 +95,7 @@ import {
     DT_CAP_S, DINO_SIZE, MODE_COLORS,
     SHAKE, HITSTOP_S, DEATH_FLASH, SCENERY, RUN_DUST,
     PHYSICS_STEP_S, MAX_PHYSICS_CATCHUP_S, DROP_FX, ON_BEAT, GEAR_FX, MODE_FX, FLY_JET, JUMP_RING_FX, DOUBLE_JUMP_FX,
+    CHARGE_MODE, MOUNT, SMASH_FX, WALL, PIXEL_SCALE,
 } from './config.js';
 import { request as apiRequest } from '../api/client.js';
 import { rgbToNumber } from './scenes/color.js';
@@ -215,8 +221,8 @@ export class GameSession {
         this._modes = createModeTimeline(this.chart.events);
         this._modeIdx = 0;
         if (this.startAt > 0) {
-            // Los portales de antes ya se cruzaron: un punto de control está siempre
-            // corriendo, que es como nace el Dino.
+            // Los portales de antes ya se cruzaron. Un punto de control está corriendo, que
+            // es como nace el Dino, o a lomos del mamut (`start` lo monta).
             while (this._modeIdx < this._modes.changes.length && this._modes.changes[this._modeIdx].t <= this.startAt) this._modeIdx++;
             this._director.seek(this.startAt);
             this._speedCues.seek(this.startAt);
@@ -234,6 +240,12 @@ export class GameSession {
         // Vuelo (Ola 6b): el túnel que dibujan las notas mantenidas.
         this._course = createFlightCourse(this.chart.events);
         this._tunnel = null;
+        /** El mamut de la embestida (T13), si el nivel la tiene. */
+        this._mount = null;
+        /** Golpe de cámara del último muro roto: cuánto y desde hace cuánto. */
+        this._smashKick = 0;
+        this._smashT = Infinity;
+        this._kicked = false;
         this._jetT = 0;
         this._jetColor = 0;
         this._wasThrusting = false;
@@ -283,14 +295,27 @@ export class GameSession {
         this.dino = new Dino({ skinId: this.skinId, reducedMotion: this.engine.reducedMotion, look });
         this.dino.y = groundY - DINO_SIZE.h;
         layers.gameLayer.addChild(this.dino);
+        const startMode = this.startAt > 0 ? this._modes.modeAt(this.startAt) : DEFAULT_MODE;
+        if (startMode !== DEFAULT_MODE) {
+            // Se empieza en mitad de un tramo montado: ya arriba, sin el brinco.
+            enterMode(this.dino, startMode);
+            for (let s = 0; s < MOVEMENT_MODES[startMode].settleS; s += PHYSICS_STEP_S) integrateBody(this.dino, PHYSICS_STEP_S, groundY);
+        }
 
         // Spawner: coloca los obstáculos del chart a partir del tiempo de canción.
         this.spawner = createSpawner({
             events: this.chart.events,
             speed: this._speed,
             layer: layers.gameLayer,
-            createObstacle: (kind) => new Obstacle(kind, look),
+            createObstacle: (kind) => new Obstacle(kind, look, { still: this.engine.reducedMotion === true }),
         });
+
+        // El mamut (T13), justo detrás del Dino.
+        const rides = this._modes.segmentsOf('charge');
+        if (rides.length > 0) {
+            this._mount = createMount({ rides, reducedMotion: this.engine.reducedMotion === true });
+            layers.gameLayer.addChildAt(this._mount.container, layers.gameLayer.getChildIndex(this.dino));
+        }
 
         // Portales y techo de los modos, POR DETRÁS del Dino y los obstáculos:
         // el Dino atraviesa el portal, no pasa por delante.
@@ -393,7 +418,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._tunnel.container, this._gates.container, this.dino, ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._tunnel.container, this._gates.container, this._mount?.container, this.dino, ...this.spawner.prewarm()]);
         }
 
         // Ticker.
@@ -424,6 +449,7 @@ export class GameSession {
         if (this._ended) {
             this._bursts?.tick(dt);
             this.dino?.tickVisual(dt, SCENERY.menuSpeed * 2);
+            this._tickMount(this._finalSongTime, dt, SCENERY.menuSpeed * 2);
             this._tickSkyEpilogue(dt);
             return;
         }
@@ -522,6 +548,7 @@ export class GameSession {
 
         // Visual del Dino (frames de carrera, squash) y bursts vivos.
         this.dino.tickVisual(dt, this._speedPxS);
+        this._tickMount(songTime, dt, this._speedPxS);
         this._bursts.tick(dt);
 
         this._tickStructure(songTime, shownTime, dt, groundY);
@@ -537,7 +564,8 @@ export class GameSession {
                 this._bursts.burst({
                     x: this.dino.x + 16,
                     y: dir > 0 ? groundY - 2 : ceilingYOf(groundY) + 2,
-                    count: 1,
+                    // Un mamut levanta más.
+                    count: this.dino.mode === 'charge' ? 3 : 1,
                     color: RUN_DUST.color,
                     speedMin: 15,
                     speedMax: 55,
@@ -626,22 +654,24 @@ export class GameSession {
 
         // Destello (y, en un drop, golpe de cámara), con caída rápida.
         let flash = 0;
+        let kick = 0;
         if (this._dropT < DROP_FX.flashS) {
             this._dropT += dt;
             const k = Math.max(0, 1 - this._dropT / DROP_FX.flashS);
             flash = k * k * this._momentStrength;
             const full = this._momentStrength >= 1;
             if (this._dropOverlay && full) this._dropOverlay.alpha = DROP_FX.overlayAlpha * flash * fx.dropFlash;
-            if (full && !this.engine.reducedMotion) {
-                const kick = DROP_FX.kickPx * fx.dropKick * Math.max(0, 1 - this._dropT / DROP_FX.kickS);
-                this._layers.gameLayer.position.y = kick;
-                this._layers.sceneryLayer.position.y = kick * 0.6;
-            }
-            if (this._dropT >= DROP_FX.flashS) {
-                this._layers.gameLayer.position.y = 0;
-                this._layers.sceneryLayer.position.y = 0;
-                if (this._dropOverlay) this._dropOverlay.alpha = 0;
-            }
+            if (full && !this.engine.reducedMotion) kick = DROP_FX.kickPx * fx.dropKick * Math.max(0, 1 - this._dropT / DROP_FX.kickS);
+            if (this._dropT >= DROP_FX.flashS && this._dropOverlay) this._dropOverlay.alpha = 0;
+        }
+        if (this._smashT < SMASH_FX.kickS) {
+            this._smashT += dt;
+            kick = Math.max(kick, this._smashKick * fx.dropKick * Math.max(0, 1 - this._smashT / SMASH_FX.kickS));
+        }
+        if (kick > 0 || this._kicked) {
+            this._layers.gameLayer.position.y = kick;
+            this._layers.sceneryLayer.position.y = kick * 0.6;
+            this._kicked = kick > 0;
         }
 
         this._skyHourNow = this._sky.hourAt(shownTime);
@@ -721,7 +751,7 @@ export class GameSession {
     /** ¿Está el pasillo de un modo en pantalla o a punto de entrar? */
     _corridorNear(shownTime) {
         for (const s of this._modes.segments) {
-            if (s.mode === 'run') continue;
+            if (MOVEMENT_MODES[s.mode].corridor !== true) continue;
             if (shownTime >= s.t0 - 4 && shownTime <= s.t1 + 1) return true;
         }
         return false;
@@ -732,8 +762,8 @@ export class GameSession {
         const color = MODE_COLORS[change.mode] ?? MODE_COLORS.run;
         this._triggerMoment(groundY, MODE_FX.strength, color);
         if (this.engine.reducedMotion || this.dino === null) return;
-        // Una columna de chispas en el portal, del suelo al techo del pasillo.
-        const top = change.mode === 'run' ? groundY - 120 : ceilingYOf(groundY);
+        // Una columna de chispas en el portal, del suelo al techo del pasillo (si lo tiene).
+        const top = MOVEMENT_MODES[change.mode].corridor === true ? ceilingYOf(groundY) : groundY - 120;
         for (let k = 0; k < 5; k++) {
             this._bursts.burst({
                 x: this.dino.x + DINO_SIZE.w * 0.5,
@@ -799,6 +829,38 @@ export class GameSession {
         }
     }
 
+    /** El mamut en este fotograma, y el Dino con él. */
+    _tickMount(songTime, dt, speed) {
+        if (this._mount === null || this.dino === null) return;
+        const sway = this._mount.tick(songTime, dt, { groundY: this._groundY, speed, body: this.dino });
+        this.dino.ride(sway);
+    }
+
+    /**
+     * Un muro roto (T13): sus trozos los lanza él mismo (Obstacle.onSmashed); aquí, la
+     * estocada del mamut, el polvo y un golpe de cámara según lo alto que era. Sin
+     * destello: son varios por segundo.
+     */
+    _onSmash({ def, x }, groundY) {
+        this._mount?.onSmash();
+        if (this.engine.reducedMotion) return;
+        this._smashT = 0;
+        this._smashKick = SMASH_FX.kickPx * (def.h / (WALL.heights.tall * PIXEL_SCALE)) ** 2;
+        for (const up of [0.2, 0.7]) {
+            this._bursts.burst({
+                x: x + def.smash.faceX,
+                y: groundY - def.h * up,
+                count: SMASH_FX.dust,
+                color: SMASH_FX.dustColor,
+                speedMin: 60,
+                speedMax: 300,
+                gravity: 300,
+                lifeS: 0.35,
+                upBias: 0.3,
+            });
+        }
+    }
+
     /** Pasado el último obstáculo: rótulo y estallido de celebración. */
     _onCleared() {
         this._cleared = true;
@@ -820,9 +882,11 @@ export class GameSession {
     _checkOnBeat(input, at) {
         if (!this._scoring.press(input, at)) return;
         if (this.engine.reducedMotion || this.dino === null) return;
+        // A los pies del Dino; montado, en la punta de los colmillos.
+        const riding = this.dino.mode === 'charge';
         this._bursts.burst({
-            x: this.dino.x + DINO_SIZE.w * 0.5,
-            y: this.dino.y + DINO_SIZE.h - 4,
+            x: riding ? DINO_CENTER_X + CHARGE_MODE.frontPx + MOUNT.lungePx : this.dino.x + DINO_SIZE.w * 0.5,
+            y: riding ? this._groundY - CHARGE_MODE.saddlePx / 2 : this.dino.y + DINO_SIZE.h - 4,
             count: 8,
             color: ON_BEAT.color,
             speedMin: 110,
@@ -933,7 +997,7 @@ export class GameSession {
             const dir = dino.gravityDir;
             this._bursts.burst({
                 x: dino.x + DINO_SIZE.w * 0.5,
-                y: dir > 0 ? groundY : ceilingYOf(groundY),
+                y: dir > 0 ? dino.y + DINO_SIZE.h : ceilingYOf(groundY),
                 count: 6,
                 color: 0x8b9aff,
                 speedMin: 30,
@@ -957,6 +1021,9 @@ export class GameSession {
                 box = bodyHitbox(dino, this._hitbox);
             }
         }
+        // Muro de la embestida (T13): roto en este paso, ya no se choca.
+        const smashed = dino.mode === 'charge' ? this.spawner.strikeAt(dino, t) : null;
+        if (smashed !== null) this._onSmash(smashed, groundY);
         const hit = this.spawner.collisionAt(box, t, groundY, bodyFigure(dino)) !== null
             // Muros del túnel del vuelo, con la anchura del hitbox (flightCourse.js).
             || (!this._course.empty && this._course.collisionAt(box, t, groundY, this._speed.speedAt(t)));
@@ -1276,6 +1343,7 @@ export class GameSession {
         if (this.spawner) this.spawner.dispose();
         if (this._gates) this._gates.dispose();
         if (this._tunnel) this._tunnel.dispose();
+        if (this._mount) this._mount.dispose();
         if (this._bursts) this._bursts.dispose();
         if (this.hud) this.hud.dispose();
         if (this.dino) {
@@ -1290,5 +1358,6 @@ export class GameSession {
         this._bursts = null;
         this._gates = null;
         this._tunnel = null;
+        this._mount = null;
     }
 }

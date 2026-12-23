@@ -263,6 +263,36 @@ export function outlinedTexture(key, rows, ink, skinId = 'classic') {
     return tex;
 }
 
+/** Trozos ya cortados, por textura. */
+const pieces = new WeakMap();
+
+/**
+ * Un rectángulo de un dibujo cortado en trozos (los de un muro que se rompe, T13): cada
+ * uno es un recorte de la misma textura, así que ni ocupan ni cuesta enseñarlos.
+ *
+ * @param {Texture} texture  De `getTexture` u `outlinedTexture`.
+ * @param {{ x: number, y: number, w: number, h: number }} area  En celdas del dibujo.
+ * @param {number} wCells
+ * @param {number} hCells
+ * @returns {Array<{ texture: Texture, x: number, y: number, w: number, h: number }>}  Su sitio, en celdas.
+ */
+export function texturePieces(texture, area, wCells, hCells) {
+    let out = pieces.get(texture);
+    if (out) return out;
+    out = [];
+    // Un dibujo con contorno empieza una celda más adentro en su textura.
+    const [ox, oy] = [texture.frame.x - (texture.trim?.x ?? 0), texture.frame.y - (texture.trim?.y ?? 0)];
+    for (let y = area.y; y < area.y + area.h; y += hCells) {
+        for (let x = area.x; x < area.x + area.w; x += wCells) {
+            const w = Math.min(wCells, area.x + area.w - x);
+            const h = Math.min(hCells, area.y + area.h - y);
+            out.push({ texture: new Texture({ source: texture.source, frame: new Rectangle(ox + x, oy + y, w, h) }), x, y, w, h });
+        }
+    }
+    pieces.set(texture, out);
+    return out;
+}
+
 /** Tamaño en px de pantalla de un sprite (celdas × PIXEL_SCALE). */
 export function spriteSize(name) {
     const def = SPRITES[name];

@@ -20,7 +20,7 @@
 //
 // Puro: sin Pixi ni audio.
 
-import { DINO_SIZE, OBSTACLE_KIND, ON_BEAT } from '../config.js';
+import { DINO_SIZE, OBSTACLE_KIND, ON_BEAT, PHYSICS_STEP_S } from '../config.js';
 import { actionLeadS } from './physics.js';
 
 /** Escala de los puntos: viaja con cada marca, y el servidor rechaza las de otra. */
@@ -37,7 +37,7 @@ export const SCORE_RULES = Object.freeze({
 /**
  * @typedef {Object} ScoreTarget
  * @property {number} t           Instante de la acción.
- * @property {string} action      'jump' | 'duck' | 'flip' | 'hold'.
+ * @property {string} action      'jump' | 'duck' | 'flip' | 'charge' | 'hold'.
  * @property {number} doneAt      Instante en que ya se ha superado: su obstáculo ha pasado entero (o la nota termina).
  */
 
@@ -59,7 +59,8 @@ export function scoreTargets(chart, speed) {
         const def = e.type === 'obstacle' ? OBSTACLE_KIND[e.kind] : undefined;
         if (def === undefined || def.trigger !== undefined) continue;
         const cross = e.t + actionLeadS(def);
-        out.push({ t: e.t, action: def.action, doneAt: cross + (def.w + DINO_SIZE.w) / 2 / speed.speedAt(cross) });
+        // Un muro está superado cuando llega a la frente del mamut y ya no está.
+        out.push({ t: e.t, action: def.action, doneAt: def.smash !== undefined ? cross + 2 * PHYSICS_STEP_S : cross + (def.w + DINO_SIZE.w) / 2 / speed.speedAt(cross) });
     }
     return out.sort((a, b) => a.t - b.t);
 }
@@ -90,8 +91,9 @@ export function createScore(targets) {
     let points = 0;
     let onBeat = 0;
 
-    // En antigravedad cualquier botón invierte y en vuelo cualquiera sube.
-    const matches = (action, input) => (action === 'flip' || action === 'hold' ? true : action === (input === 'duckStart' ? 'duck' : 'jump'));
+    // En antigravedad cualquier botón invierte, en vuelo cualquiera sube y montado cualquiera embiste.
+    const anyButton = new Set(['flip', 'hold', 'charge']);
+    const matches = (action, input) => (anyButton.has(action) ? true : action === (input === 'duckStart' ? 'duck' : 'jump'));
 
     const settle = (i) => {
         points += SCORE_RULES.action + Math.max(0, bonus[i]);

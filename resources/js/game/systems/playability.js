@@ -37,6 +37,7 @@ import {
     enterMode,
     integrateBody,
     settlePosture,
+    strikeObstacle,
     obstacleHit,
     obstacleTopY,
     triggerZone,
@@ -212,6 +213,9 @@ export function simulateRun(obstacles, speed, opts = {}) {
     let tlo = 0;
     let thi = 0;
 
+    // Los que se rompen (muros de la embestida, T13): roto, ya no se choca.
+    const broken = obstacles.some((o) => o.def.smash !== undefined) ? new Uint8Array(obstacles.length) : null;
+
     let inputIdx = 0;
     let modeIdx = 0;
 
@@ -290,6 +294,10 @@ export function simulateRun(obstacles, speed, opts = {}) {
             // dos distancias grandes): mismos resultados bit a bit que antes.
             const ahead = profile.constant ? (o.cross - tau) * profile.base : crossD[i] - nowD;
             const x = DINO_CENTER_X + ahead - o.def.w / 2;
+            if (broken !== null) {
+                if (broken[i] === 0 && strikeObstacle(body, o.def, x) !== null) broken[i] = 1;
+                if (broken[i] === 1) continue;
+            }
             if (obstacleHit(figure, dh, o.def, x, obstacleTopY(o.def, SIM_GROUND_Y), oh)) {
                 return { ok: false, index: i, t: o.t, atSongTime: tau };
             }

@@ -75,6 +75,8 @@ export const ONE_DAY_STORY = Object.freeze({
         { at: 'farewell', beforeS: 2.5, afterS: 3, dhBefore: 0.03, dhAfter: 0.06 },
         { at: 'return', beforeS: 2, afterS: 3.5, dhBefore: 0.03, dhAfter: 0.05 },
     ]),
+    // Se cuenta andando: nadie llega al galope a una despedida.
+    modes: false,
     // El primer destello hay que poder mirarlo: sin obstáculo justo en él (caía un
     // cactus en el drop, y había que elegir entre el cactus y el destello). Solo
     // esa acción: las de antes y después siguen.

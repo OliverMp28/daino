@@ -17,7 +17,7 @@
 import { DINO_SIZE, FLIP_MODE, JUMP_BUFFER_S, MODE_COLORS, PHYSICS_STEP_S } from '../../config.js';
 import { FIGURE, ceilingYOf, obstacleHitbox, standingHitbox } from '../geometry.js';
 import { trackMarginsS } from '../trackMargins.js';
-import { BODY_EVENT, bodyState } from './body.js';
+import { BODY_EVENT, bodyState, dismount } from './body.js';
 
 function flip(body) {
     body.gravityDir = body.gravityDir > 0 ? -1 : 1;
@@ -36,10 +36,12 @@ export const FLIP_MODE_DEF = Object.freeze({
     color: MODE_COLORS.flip,
     hint: Object.freeze({ keys: 'Espacio: invertir la gravedad', touch: 'Toca para invertir la gravedad' }),
     actions: Object.freeze(['flip']),
+    corridor: true,
     /** Tras cruzar el portal, hasta poder actuar: el Dino puede venir del final de un salto. */
     settleS: 0.3,
 
     enter(body) {
+        dismount(body);
         body.flyHeld = 0;
         body.ducking = false;
         body.duckHeld = false;

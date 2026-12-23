@@ -7,6 +7,7 @@
 
 import { CACTUS_ROW_CELLS, GATE } from '../../config.js';
 import { gateRows, standingRow } from '../sprites.js';
+import { wallSprites } from '../wallArt.js';
 
 /** Hoja de dibujo por filas (y hacia abajo). */
 export function sheet(w, h) {
@@ -31,12 +32,14 @@ export const stampOn = (s, rows, x0, y0) => rows.forEach((row, j) => [...row].fo
  * @param {ReadonlyArray<string>} def.wide              El ancho (25×17).
  * @param {readonly [ReadonlyArray<string>, ReadonlyArray<string>]} def.floater
  *   Lo que cuelga en los pasos (14×34), en sus dos fotogramas.
+ * @param {(h: number, hard: boolean) => ReadonlyArray<string>} def.wall  El muro que rompe el
+ *   mamut, de `h` celdas de alto, y su versión dura, más oscura (assets/wallArt.js).
  * @param {Record<string, ReadonlyArray<string>>} [def.sprites]  Los demás que cambian, por su nombre.
  * @param {ReadonlyArray<string>} def.hanger            De qué cuelga: un dibujo que sube desde su centro.
  * @param {Record<string, string>} def.bodies           El color que domina cada dibujo (un carácter de la paleta), para el guardián.
  * @param {Record<string, object>} def.hints            Cómo se explican aquí (los demás, como siempre): por el `hint.id` o el kind.
  */
-export function wardrobe({ id, standing, wide, floater, sprites: extra = {}, hanger, bodies, hints }) {
+export function wardrobe({ id, standing, wide, floater, wall, sprites: extra = {}, hanger, bodies, hints }) {
     const sprites = { cactusSmall: standing[0], cactusWide: wide, ...extra };
     const lazy = (name, make) => {
         let rows = null;
@@ -47,6 +50,7 @@ export function wardrobe({ id, standing, wide, floater, sprites: extra = {}, han
         lazy(`gate${cells}A`, () => gateRows(cells, floater[0], standing[0]));
         lazy(`gate${cells}B`, () => gateRows(cells, floater[1], standing[0]));
     }
+    for (const [name, make] of Object.entries(wallSprites(wall))) lazy(name, make);
     return Object.freeze({
         id,
         /** Otro dibujo para el mismo nombre de sprite; lo que no está aquí no cambia. */

@@ -75,13 +75,21 @@
 // (`fx`: build, break, key) no cambian la semántica: un cliente que no los conoce
 // los ignora.
 
+//
+// Formato 6 (T13)
+// ---------------
+// El modo `charge` (embestida) y sus muros (WALL…): obstáculos que se ROMPEN pulsando en
+// el golpe en vez de esquivarse. El tramo puede llegar hasta el final de la canción, sin
+// portal de salida. Un cliente de formato 5 no conoce el modo y ya se negaría a cargarlo;
+// la versión sube para que lo diga por lo que es.
+
 import { OBSTACLE_KIND } from '../config.js';
 import { isMovementMode } from '../systems/modes/index.js';
 import { createModeTimeline } from '../systems/modeTimeline.js';
 import { FLY_MARGIN_RANGE } from '../systems/flightCourse.js';
 
 /** Versión mayor del formato que este cliente sabe interpretar (y la que genera). */
-export const CHART_FORMAT_VERSION = 5;
+export const CHART_FORMAT_VERSION = 6;
 
 /**
  * Versión del algoritmo de charting de este cliente. Súbela cuando cambie
@@ -134,9 +142,12 @@ export const CHART_FORMAT_VERSION = 5;
  * figuras en él, con los cambios de la canción, y ninguna racha de saltos iguales
  * pasa de un tope; y un modo se busca antes en la primera mitad (modePlan.js,
  * `earlyBonus`). Playtest de dic 2026: "un cactus y un pájaro nomás" (One Day eran
- * 71 saltos seguidos). Ni la densidad ni la exigencia cambian.
+ * 71 saltos seguidos). Ni la densidad ni la exigencia cambian. 17: la embestida (T13):
+ * en el tramo más a golpes y más grande de la canción el Dino va montado en un mamut,
+ * más deprisa, y rompe un muro en cada golpe. La tienen todas las dificultades (es el
+ * primer modo de Relajado), puede ser el clímax y puede acabar con la canción.
  */
-export const CHARTER_VERSION = 16;
+export const CHARTER_VERSION = 17;
 export const CHARTER_NAME = 'daino-charter';
 
 /** Techo defensivo de eventos: ~20 min de canción a 16 eventos/s. */

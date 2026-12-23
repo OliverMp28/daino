@@ -45,10 +45,11 @@ import { actionLeadS } from '../systems/physics.js';
 import { toSimHolds, toSimModes, toSimObstacles, toSimTriggers, validatePlayability, readerOffsetS } from '../systems/playability.js';
 import { createFlightCourse, flightMargin } from '../systems/flightCourse.js';
 import { createSpeedProfile } from '../systems/speedProfile.js';
-import { SPEED_RULES, planSpeed } from './speedPlan.js';
+import { SPEED_RULES, planSpeed, withRides } from './speedPlan.js';
+import { modeOfAction, soleAction } from '../systems/modes/index.js';
 import { accentVariant, assignAccents } from './accents.js';
 import { createContextMargins, createReferenceOdds, hazardOf, referencePassRate } from './challenge.js';
-import { MODE_RULES, createModeGuide, modeEvents, planModes } from './modePlan.js';
+import { MODE_CASTING, MODE_RULES, createModeGuide, modeEvents, planModes } from './modePlan.js';
 import { chartHolds } from './flightCharter.js';
 import { assignRingKinds } from './rings.js';
 import { planFx } from './fxPlan.js';
@@ -113,6 +114,11 @@ export const CHARTER_RULES = Object.freeze({
      * 82 BPM) quedaba en 0.31 para el jugador de referencia.
      */
     restRuns: 48,
+    /**
+     * El muro de cada golpe, por lo fuerte que suena entre los de su tramo montado (T13):
+     * bajo el cuarto más flojo, alto el tercio más fuerte. Solo se ve.
+     */
+    wallSizes: Object.freeze({ lowBelow: 0.25, tallFrom: 0.67 }),
 });
 
 /**
@@ -155,7 +161,9 @@ export function gameplayTempo(bpm) {
 
 /**
  * @param {import('./analyze.js').Analysis} analysis  Formato 1 o 2.
- * @param {{ seed?: number, sha256?: string | null, difficulty?: 'auto' | number, quiet?: Array<{ t0: number, t1: number }> }} [opts]
+ * @param {{ seed?: number, sha256?: string | null, difficulty?: 'auto' | number, quiet?: Array<{ t0: number, t1: number }>, modes?: boolean }} [opts]
+ *        `modes: false`: el nivel se corre entero (una historia de autor que no admite
+ *        que nadie se suba a nada).
  *        `quiet`: ventanas sin acciones (el respiro de una historia de autor en un
  *        oficial: su horneado las saca de la estructura de la canción). No cuentan
  *        como silencio de juego.
@@ -177,7 +185,16 @@ export function buildChart(analysis, opts = {}) {
     const arc = buildSongArc(model);
 
     const tempoSpeed = speedFromBpm(gameplayTempo(model.bpm)) * (profile.baseSpeed ?? 1);
-    const speedPlanOut = planSpeed({ arc, model, profile, tempoSpeed, tStart: CHARTER_RULES.firstActionMinS });
+    const maxLead = Math.max(...Object.values(OBSTACLE_KIND).map(actionLeadS));
+    const tMin = CHARTER_RULES.firstActionMinS;
+    const tMax = model.durationSec - CHARTER_RULES.tailRestS - maxLead;
+
+    const plan = tMax > tMin && opts.modes !== false ? planModes({ arc, model, profile, tMax }) : [];
+    const speedPlanOut = withRides(
+        planSpeed({ arc, model, profile, tempoSpeed, tStart: tMin }),
+        plan.filter((span) => span.mode === 'charge'),
+        profile,
+    );
     const baseSpeed = speedPlanOut.base;
     const speedChanges = speedPlanOut.changes;
     const speed = createSpeedProfile(baseSpeed, speedChanges);
@@ -190,11 +207,6 @@ export function buildChart(analysis, opts = {}) {
     const unlockTimes = { ...arcUnlocks, ...debuts };
     const unlocked = (mechanic, t) => t >= unlockTimes[mechanic];
 
-    const maxLead = Math.max(...Object.values(OBSTACLE_KIND).map(actionLeadS));
-    const tMin = CHARTER_RULES.firstActionMinS;
-    const tMax = model.durationSec - CHARTER_RULES.tailRestS - maxLead;
-
-    const plan = tMax > tMin ? planModes({ arc, model, profile, tMax }) : [];
     // El túnel del vuelo tiene la holgura de la dificultad a la velocidad más lenta del tramo.
     for (const span of plan) {
         if (span.mode === 'fly') span.margin = flightMargin(profile.toleranceS, minSpeedIn(speed, span.tIn, span.tOut), profile.fly?.comfortPx ?? 0);
@@ -246,6 +258,7 @@ export function buildChart(analysis, opts = {}) {
         accents = assignAccents(actions, { ...ctx, restHazard: rest, level, context, odds });
         accents.rest = Math.round(rest * 1000) / 1000;
         repaired = repairUnplayable(actions, holds, ctx);
+        sizeWalls(actions, ctx);
     }
 
     const events = [
@@ -330,7 +343,7 @@ function minSpeedIn(speed, t0, t1) {
  * kind futuro con adelanto propio queda cubierto sin tocar nada.
  *
  * @param {import('../systems/speedProfile.js').SpeedProfile} speed
- * @returns {(t: number, type: 'jump'|'duck'|'flip'|'ring') => boolean}
+ * @returns {(t: number, type: 'jump'|'duck'|'flip'|'charge'|'ring') => boolean}
  */
 function readerCheck(speed) {
     if (speed.constant) return () => true;
@@ -423,6 +436,9 @@ function chartActions(ctx) {
                 levelApm += (profile.apm[upcoming.level] - levelApm) * k;
             }
         }
+        const span = modes.spanAt(bar.t0);
+        // Un modo en el que caben más golpes que corriendo (modePlan.js).
+        levelApm += MODE_CASTING[span?.mode]?.moreApm ?? 0;
         // Modulación por lo lleno que suena el compás, en décimas: el ruido de la
         // energía entre dos compases de un mismo riff no debe cambiar cuántas
         // acciones lleva cada uno (con más densidad por compás, un ±2 % cruzaba el
@@ -446,7 +462,6 @@ function chartActions(ctx) {
         const k = arcBar.inSegment;
         const target = whole + Math.floor((k + 1) * frac + 1e-6) - Math.floor(k * frac + 1e-6);
 
-        const span = modes.spanAt(bar.t0);
         const spanCount = span === null ? 0 : (spanCounts.get(span) ?? 0);
         const segGroove = groove[arcBar.segment];
         const chosen = chooseBarActions({
@@ -479,7 +494,7 @@ function chartActions(ctx) {
 
         for (const a of chosen) {
             placed.push(a);
-            if (a.type === 'flip') {
+            if (modeOfAction(a.type) !== 'run') {
                 const s = modes.spanAt(a.t);
                 if (s !== null) spanCounts.set(s, (spanCounts.get(s) ?? 0) + 1);
                 continue;
@@ -550,10 +565,10 @@ function fillLongRests(actions, ctx) {
                     if (tutorial && slot.metric < 0.8) continue;
                     const span = modes.spanAt(slot.t);
                     if (span !== null && slot.t <= debutEnd.get(span)) continue;
-                    // El relleno es la acción básica de cada modo: saltar o invertir; al
-                    // correr, agacharse si un salto no cabe.
-                    const flip = modes.modeAt(slot.t) === 'flip';
-                    const types = flip ? ['flip'] : !tutorial && unlocked('duck', slot.t) ? ['jump', 'duck'] : ['jump'];
+                    // El relleno es la acción básica de cada modo: saltar, invertir o
+                    // embestir; al correr, agacharse si un salto no cabe.
+                    const sole = soleAction(modes.modeAt(slot.t));
+                    const types = sole !== null ? [sole] : !tutorial && unlocked('duck', slot.t) ? ['jump', 'duck'] : ['jump'];
                     const introGap = tutorial ? INTRO_GAP_S : 0;
                     for (const type of types) {
                         if (!readerOk(slot.t, type)) continue;
@@ -618,7 +633,7 @@ function longestRest(from, to, freeSpans) {
 
 /**
  * Qué obstáculo normal lleva cada acción: el de su papel (saltar, agacharse,
- * invertir). Un anillo empieza con el de saltar; su obstáculo de verdad lo pone
+ * invertir, embestir). Un anillo empieza con el de saltar; su obstáculo de verdad lo pone
  * rings.js, y los acentos (accents.js) llegan después. Sin azar: el golpe manda.
  */
 function assignKinds(actions, ctx) {
@@ -627,7 +642,7 @@ function assignKinds(actions, ctx) {
         a.accentTarget = null;
         if (a.type === 'flip') continue;
         // Un salto relevado lleva ya su obstáculo (figurePlan.js).
-        a.kind = a.reliefKind ?? pickKindForRole(a.type === 'duck' ? 'duck' : 'jump', prng);
+        a.kind = a.reliefKind ?? pickKindForRole(a.type === 'ring' ? 'jump' : a.type, prng);
     }
     assignFlipKinds(actions, ctx);
 }
@@ -679,6 +694,25 @@ function assignFlipKinds(actions, ctx) {
         // Un acento conserva su margen al cambiar de superficie (accents.js).
         a.kind = (a.accentTarget ?? null) !== null ? (accentVariant(base, a.t, a.accentTarget, ctx, null, a.accentGate === true) ?? base) : base;
         onFloor = !onFloor;
+    }
+}
+
+/**
+ * El tamaño de cada muro (T13), por lo fuerte que suena su golpe entre los de su tramo.
+ * Los tres se rompen igual, así que se decide al final, sobre lo que ha quedado: los
+ * duros (acentos) ya son altos.
+ */
+function sizeWalls(actions, ctx) {
+    const { lowBelow, tallFrom } = CHARTER_RULES.wallSizes;
+    for (const span of ctx.modes.plan) {
+        if (span.mode !== 'charge') continue;
+        const walls = actions.filter((a) => a.type === 'charge' && a.t >= span.tIn && a.t < span.tOut);
+        const strengths = walls.map((a) => a.slot.strength).sort((x, y) => x - y);
+        const at = (q) => strengths[Math.min(strengths.length - 1, Math.floor(strengths.length * q))];
+        for (const a of walls) {
+            if (OBSTACLE_KIND[a.kind].accentOf !== undefined) continue;
+            a.kind = a.slot.strength >= at(tallFrom) ? 'WALL_TALL' : a.slot.strength < at(lowBelow) ? 'WALL_LOW' : 'WALL';
+        }
     }
 }
 

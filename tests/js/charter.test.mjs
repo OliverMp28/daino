@@ -156,7 +156,8 @@ test('estructura: un único clímax, en la segunda mitad, el tramo más denso y 
         assert.ok(Math.abs(report.climax.t0 - lastChorus.startSec) < 60 / bpm * 4 + 1e-6, 'y es el último estribillo');
 
         const climaxApm = apmIn(chart, report.climax.t0, report.climax.t1);
-        const others = sections(chart).filter((s) => !s.climax);
+        // Un galope en mamut (T13) lleva más golpes que correr: no compite con la densidad del clímax.
+        const others = sections(chart).filter((s) => !s.climax && !report.modes.some((m) => m.mode === 'charge' && Math.abs(m.at - s.t) < 0.01));
         for (let i = 0; i < others.length; i++) {
             const next = chart.events.find((e) => e.type === 'section' && e.t > others[i].t)?.t ?? chart.audio.durationSec;
             if (next - others[i].t < 8) continue;
@@ -206,7 +207,7 @@ test('regresión: una canción que arranca ya empujando empieza a esa velocidad,
 
 test('drops y lifts: momentos en el primer tiempo; antes del drop, el último beat respira', () => {
     const analysis = makeSyntheticSong({ bpm: 104 });
-    const { chart } = buildChart(analysis, { seed: 5, difficulty: 4 });
+    const { chart, report } = buildChart(analysis, { seed: 5, difficulty: 4 });
     const fx = chart.events.filter((e) => e.type === 'fx');
     const drops = fx.filter((e) => e.fx === 'drop');
     const lifts = fx.filter((e) => e.fx === 'lift');
@@ -221,7 +222,9 @@ test('drops y lifts: momentos en el primer tiempo; antes del drop, el último be
     const period = 60 / 104;
     for (const drop of drops) {
         if (drop.t < CHARTER_RULES.firstActionMinS) continue;
-        assert.ok(obstacles(chart).some((e) => Math.abs(e.t - drop.t) < 0.002), `el drop de ${drop.t} tiene su acción en el primer tiempo`);
+        // Si el drop es la entrada de un modo, su golpe es el portal y lo primero que se juega espera (modePlan.js).
+        const opens = report.modes.some((m) => Math.abs(m.at - drop.t) < 0.002);
+        assert.ok(opens || obstacles(chart).some((e) => Math.abs(e.t - drop.t) < 0.002), `el drop de ${drop.t} tiene su acción en el primer tiempo`);
         const breath = obstacles(chart).filter((e) => e.t > drop.t - period - 0.02 && e.t < drop.t - 0.002);
         assert.equal(breath.length, 0, `el beat anterior al drop de ${drop.t} respira`);
     }

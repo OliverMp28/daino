@@ -8,6 +8,7 @@
 // Se carga bajo demanda con la escena. Datos puros, sin Pixi.
 
 import { GATE } from '../../config.js';
+import { wallSheet } from '../wallArt.js';
 import { hangerOf, sheet, stampOn, wardrobe } from './kit.js';
 
 /** La máquina de refrescos (12×24): el rótulo, la vitrina con las latas y la trampilla. */
@@ -138,6 +139,25 @@ const droneB = Object.freeze([
     '..uuuu....kkkk...uuuu...',
 ]);
 
+/** Una obra cortada: ladrillo, la franja de aviso arriba y lo que alguien pintó. El duro, de hormigón oscuro. */
+function siteWall(h, hard) {
+    const [light, body, shade, joint] = hard ? '7::K' : 'T9th';
+    const s = wallSheet(h);
+    const band = 6;
+    s.fill((x, y) => {
+        if (y < band) return y === 0 ? '=' : y === band - 1 ? 'u' : (x + y) % 8 < 4 ? '$' : 'K';
+        const r = Math.floor((y - band) / 5);
+        const v = (y - band) % 5;
+        const u = (x + (r % 2) * 4) % 8;
+        if (v === 4 || u === 7) return joint;
+        return x === 0 || (v === 3 && u < 6) ? shade : v === 0 && u > 2 ? light : body;
+    });
+    // El dibujo de la pared: alguien que corre, a brocha.
+    const DOODLE = ['......SSS', '......SKS', '......SSS', 'S....SS..', 'SS..SSSS.', '.SSSSSS..', '..SSSS...', '..S..S...', '..S..SS..'];
+    if (!hard) s.stamp(DOODLE, 5, h - 14);
+    return s.rows();
+}
+
 const HANG = 'No saltes bajo el semáforo: salta en el hueco';
 
 export const CITY_WARDROBE = wardrobe({
@@ -145,9 +165,10 @@ export const CITY_WARDROBE = wardrobe({
     standing: [vending, arcade],
     wide: dumpster,
     floater: [trafficLight(0), trafficLight(1)],
+    wall: siteWall,
     sprites: { pteroA: droneA, pteroM: droneM, pteroB: droneB },
     hanger: hangerOf(CABLE),
-    bodies: { cactusSmall: '9', cactusWide: '*', cactusRow: '9', gate: '$', pteroA: 'P' },
+    bodies: { cactusSmall: '9', cactusWide: '*', cactusRow: '9', gate: '$', pteroA: 'P', wall: '9', wallLow: '9', wallTall: '9' },
     hints: {
         gate: Object.freeze({ label: 'Semáforo', keys: HANG, touch: HANG, color: 0xffd24a }),
         PTERO: Object.freeze({ label: 'Dron', keys: 'Pulsa ↓ para pasar por debajo', touch: 'Toca la mitad derecha para agacharte', color: 0xff5d7e }),
