@@ -155,7 +155,10 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 
-**Antes, en Vout (otro repo):** arreglar la vuelta al juego tras un formulario suyo. Al entrar desde Daino, si Vout enseña un formulario por medio (aceptar las condiciones, comprobado el 24 dic en local; por lo leído en su código, también correo y contraseña, registro y doble factor), acaba en la página de Vout y hay que pulsar "Iniciar sesión" otra vez. No se pierde nada, pero es lo primero que verá quien entre por primera vez. Vout manda la vuelta como respuesta a una petición de fondo y el navegador no deja que salte a otra web; se arregla con `Inertia::location()`. En Daino no hay nada que tocar.
+**Antes, en Vout (otro repo).** Petición única, entregada al user el 24 dic 2026 para que la pase:
+1. **La vuelta al juego tras un formulario de Vout.** Si al entrar desde Daino Vout enseña un formulario por medio y no hace falta pantalla de permisos, acaba en la página de Vout y hay que pulsar "Iniciar sesión" otra vez. Comprobado el 24 dic al aceptar las condiciones con una cuenta que ya había autorizado Daino; por lo leído, también con correo y contraseña y con doble factor. (El registro no: confirma el correo antes, y ese enlace es una navegación normal.) Con Daino como app propia no hay nunca pantalla de permisos, así que en producción afectaría a cualquiera que pase por un formulario. Causa: Vout contesta a una petición de fondo (Inertia) con una redirección a otra web y el navegador la corta. Se arregla allí con `Inertia::location()`; ojo, Passport devuelve un `Response` de Symfony con `Location`, no un `RedirectResponse`. En Daino no hay nada que tocar.
+2. **Sus parches de seguridad de diciembre** (el detalle, en el historial privado).
+3. **Confirmar el alta de producción**: Daino como app propia y el juego en "Cuenta opcional". En local hay que marcarla como app propia para reproducir producción.
 
 **Variables de entorno nuevas:** ninguna.
 
@@ -174,6 +177,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - Last Christmas está en la lista de oficiales desde septiembre, pero su MP3 no se ha subido a producción: el sembrador la salta y lo avisa. No aparecerá allí mientras no se copie el MP3 a `storage/official/`; si no se quiere nunca, quitarla de `database/seeds/official/manifest.json`.
 - Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
 - T14: nada más que la migración. El gorro de Navidad se quita solo el 5 de enero; si se despliega más tarde, nadie lo verá puesto hasta el diciembre siguiente (sigue en «Tu Dino»).
+- T08: PHP 8.5.14, nginx 1.30.9 y el ffmpeg nuevo del analizador van dentro de las imágenes; no hay nada que hacer a mano. Después, `https://daino.vout.cloud/api/health` debe decir `8.5.14`.
 - T13 (el mamut) cambia el formato de chart (6) y el charter (17): no hay nada más que hacer, el `--rechart` de arriba ya los trae. Desplegando todo junto, el ranking se reinicia una sola vez. Los niveles publicados por jugadores siguen como están, sin mamut; una canción nueva o vuelta a subir puede tenerlo.
 
 **Después de desplegar, mirar:** la ficha de la sesión al entrar (sale con la página), una partida entera con cuenta, "Moderar > Partidas" y, a la semana, hasta dónde llega la gente (T11.4).

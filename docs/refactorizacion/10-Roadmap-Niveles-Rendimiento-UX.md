@@ -2090,22 +2090,32 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 - [x] **T07.3** Memoria del analizador en reposo.
 - [ ] **T07.4** Probarlo en producción (dentro de Vout y en el móvil).
 
-### T08 — Parches de seguridad de diciembre (pendiente)
+### T08 — Parches de seguridad de diciembre (completo, 24 dic 2026)
 
-> Trabajo **T08** del índice. Detectado el 22 dic 2026 al retomar el proyecto. Nada aplicado todavía.
+> Trabajo **T08** del índice. Detectado el 22 dic 2026 al retomar el proyecto; hecho el 24, **sin desplegar**.
 
-| Qué | Ahora | Hay | Alcance en Daino |
+| Qué | Antes | Ahora | Por qué importa en Daino |
 |---|---|---|---|
-| PHP | 8.5.13 | 8.5.14 (17 dic, de seguridad) | Subir (versión exacta en los cuatro sitios) |
-| nginx | 1.30.7 | 1.30.9 (9 dic, de seguridad) | Subir (dos sitios) |
-| guzzlehttp/guzzle, psr7 | 7.16.1, 2.13.2 | versiones corregidas | Riesgo bajo (solo llama a Vout) |
-| vlucas/phpdotenv | 5.6.3 | 5.8.1 | Riesgo bajo (solo lee nuestro `.env`) |
-| lcobucci/jwt | 5.6.0 | > 5.6.1 | El aviso es de ECDSA; Daino usa RS256 |
-| Vite | 8.3.5 | ≥ 8.3.7 | Solo el servidor de desarrollo (escucha en 127.0.0.1) |
+| PHP | 8.5.13 | **8.5.14** | Una subida cortada a medias dejaba su archivo temporal en el disco (CVE-2024-8928); lecturas de más del cliente de MySQL (CVE-2026-151083) |
+| nginx | 1.30.7 | **1.30.9** | Siete avisos entre las dos; el que toca a cualquiera es el del cuerpo descartado (CVE-2026-137663) |
+| guzzlehttp/guzzle, psr7 | 7.16.1, 2.13.2 | **7.19.1, 2.13.8** | Es quien habla con Vout. Se queda en la rama 7 a propósito (ver abajo) |
+| league/oauth2-client | 2.9.0 | **2.9.1** | La 2.10 ya exige Guzzle 8 |
+| vlucas/phpdotenv | 5.6.3 | **5.8.1** | Riesgo bajo: solo lee nuestro `.env` |
+| lcobucci/jwt | 5.6.0 | **5.7.0** | El aviso es de ECDSA; Daino usa RS256 |
+| Vite | 8.3.5 | **8.3.8** (`~8.3.8`) | Crítico, pero solo con el servidor de desarrollo abierto a la red; el de Daino escucha en 127.0.0.1 |
+| filelock, msgpack (analizador) | 4.2.1, 1.2.2 | **4.7.0, 1.2.4** | No se cargan al analizar una canción; se suben por limpieza |
+| ffmpeg (analizador) | 7.1.5 | **7.1.6** | **No estaba en la lista y es lo más expuesto**: abre los MP3 de los jugadores. Lo trae Debian al reconstruir la imagen |
 
-Sin revisar: las dependencias del analizador (`pip-audit`). Al subir: pasar los tres juegos de tests con Docker y probar el build.
+**Decisiones.**
+- **Solo parches, ninguna versión mayor.** Composer proponía Guzzle 8 y psr7 3 (los pide oauth2-client 2.10): los mismos avisos se cierran en la rama 7, y lo que habla con Vout no se cambia de versión mayor en un parche. PixiJS 8.24, Tailwind 4.3, Vite 8.4 y PHPStan 2.4 no tienen avisos: fuera.
+- **ffmpeg se comprobó antes de aceptarlo**: un nivel solo va sincronizado si el servidor oye lo mismo que el navegador. Cuatro oficiales decodificados con 7.1.5 y 7.1.6 dan las mismas muestras, byte a byte.
+- **Queda sin parche a sabiendas**: el `pip` de la imagen del analizador (25.0.1). Solo se usa al construirla, con versiones exactas.
 
-- [ ] **T08.1** Subir versiones, auditar el analizador, pasar tests.
+**Comprobado.** `composer audit` y `bun audit`, sin avisos. 657 JS, 142 PHP y 133 Python (estos, con ffmpeg, paquetes de Debian, filelock y msgpack nuevos). Las dos imágenes de producción (`php` y `web`) se construyen y llevan las versiones nuevas. Con el build real: HOPE 64/64 (3 fotogramas tardíos de 4503) y Sugar Red 37/37. Contra el Vout local, un código de entrada falso vuelve como `invalid_grant`: el canje sigue funcionando con los paquetes nuevos (no se ha repetido un inicio de sesión completo).
+
+**Sin comprobar.** La imagen del analizador no se ha reconstruido entera en local (2,3 GB, y quedaban 5 GB de disco): se probó un contenedor con los mismos parches y que `requirements.lock` resuelve. La construye GitHub al hacer push; si fallara, `latest` no se mueve. La copia de desarrollo (`daino-analyzer:dev`) sigue con la anterior hasta `docker compose build analyzer`.
+
+- [x] **T08.1** Subir versiones, auditar el analizador, pasar tests.
 
 ### T09 — Los puntajes: de quién son y qué significan (completo, 23 dic 2026)
 
