@@ -33,8 +33,8 @@
 
 ## Pendientes sueltos (sin número)
 
-- [ ] Vout: arreglar la vuelta a Daino tras un formulario suyo y poner sus parches (petición entregada al user el 24 dic 2026; [doc 13](13-Roadmap-Viaje-y-Enganche.md) §5).
-- [ ] Probar el invitado dentro de Vout (juego en "Cuenta opcional", sin sesión).
+- [ ] Desplegar Vout (lleva el arreglo de la vuelta a Daino, hecho el 24 dic 2026) y después Daino, en el orden de [doc 13](13-Roadmap-Viaje-y-Enganche.md) §5.
+- [ ] Jugar una partida entera como invitado dentro de Vout (que arranca sin sesión, en producción, ya lo comprobó Vout el 24 dic 2026).
 - [ ] Medidas de gestos con la cámara dentro de Vout (para decidir `GESTURE_JUMP.afterS`).
 - [ ] Playtests de la dificultad nueva, de One Day, de los ambientes y Automático y de la jugabilidad en móvil (los demás tienen número: T01.4, T03.4, T04.2).
 - [ ] Comprobar en Coolify que con el analizador apagado su imagen ni se descarga.

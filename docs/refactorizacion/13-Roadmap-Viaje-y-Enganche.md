@@ -151,14 +151,16 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (23 dic 2026): no se despliega hasta terminar T11-T14.** Todo se prueba en local. Cada trabajo apunta aquí lo que añade; el día del despliegue se sigue de arriba abajo y se vacía.
+> **Decisión del user (23 dic 2026): no se despliega hasta terminar T11-T14.** Ya están, con T08 (24 dic): falta que diga cuándo. Se sigue de arriba abajo y, al acabar, se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 
-**Antes, en Vout (otro repo).** Petición única, entregada al user el 24 dic 2026 para que la pase:
-1. **La vuelta al juego tras un formulario de Vout.** Si al entrar desde Daino Vout enseña un formulario por medio y no hace falta pantalla de permisos, acaba en la página de Vout y hay que pulsar "Iniciar sesión" otra vez. Comprobado el 24 dic al aceptar las condiciones con una cuenta que ya había autorizado Daino; por lo leído, también con correo y contraseña y con doble factor. (El registro no: confirma el correo antes, y ese enlace es una navegación normal.) Con Daino como app propia no hay nunca pantalla de permisos, así que en producción afectaría a cualquiera que pase por un formulario. Causa: Vout contesta a una petición de fondo (Inertia) con una redirección a otra web y el navegador la corta. Se arregla allí con `Inertia::location()`; ojo, Passport devuelve un `Response` de Symfony con `Location`, no un `RedirectResponse`. En Daino no hay nada que tocar.
-2. **Sus parches de seguridad de diciembre** (el detalle, en el historial privado).
-3. **Confirmar el alta de producción**: Daino como app propia y el juego en "Cuenta opcional". En local hay que marcarla como app propia para reproducir producción.
+**El orden:**
+1. **Desplegar Vout primero.** Lleva el arreglo de la vuelta al juego: al entrar desde Daino, tras un formulario suyo (correo y contraseña, doble factor, condiciones) el usuario se quedaba en la página de Vout. Hecho y probado por Vout el 24 dic contra el Daino local (la vuelta desde Google de verdad, sin probar). El contrato no cambia.
+2. **En el admin de Vout**, mirar que Daino es app propia y que su origen es `https://daino.vout.cloud`. Lo demás ya lo comprobó Vout desde fuera: juego en "Cuenta opcional", dirección y vuelta correctas, y sin sesión se juega como invitado.
+3. **Copia de la base `daino`** en Coolify: la migración 018 vacía marcas y ranking.
+4. **`git push`**, esperar a que GitHub termine las tres imágenes y volver a desplegar Daino en Coolify.
+5. **Los dos comandos a mano** de más abajo.
 
 **Variables de entorno nuevas:** ninguna.
 
