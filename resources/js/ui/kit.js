@@ -27,12 +27,29 @@ export function px(text, className) {
 
 /**
  * Texto en la letra del juego que puede partirse en líneas: una pieza por palabra
- * (un `pixelText` es una sola línea). Para rótulos largos en sitios estrechos.
+ * (un `pixelText` es una sola línea y no encoge). Es lo que lleva todo rótulo dentro de
+ * una caja que no crece con él: a 125-175 % de escala cada celda se redondea hacia
+ * arriba y el mismo texto mide hasta un 70 % más.
+ *
+ * @param {string} text
+ * @param {string} [className]
+ * @param {string} [tag]
  */
-export function pxWords(text, className) {
-    const box = el('span', className ? `px-words ${className}` : 'px-words');
-    for (const word of String(text).split(/\s+/).filter(Boolean)) box.appendChild(pixelText(word));
+export function pxWords(text, className, tag = 'span') {
+    const box = el(tag, className ? `px-words ${className}` : 'px-words');
+    setPxWords(box, text);
     return box;
+}
+
+/** Cambia el texto de un `pxWords`; solo se toca la palabra que cambia (un porcentaje que avanza). */
+export function setPxWords(box, text) {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    while (box.childElementCount > words.length) box.lastElementChild.remove();
+    words.forEach((word, i) => {
+        const node = box.children[i];
+        if (node instanceof HTMLElement) setPixelText(node, word);
+        else box.appendChild(pixelText(word));
+    });
 }
 
 /**
@@ -217,7 +234,7 @@ export function segmented({ label, options, value, onChange }) {
         b.dataset.interactive = 'true';
         b.setAttribute('role', 'radio');
         if (option.node) b.appendChild(option.node);
-        b.appendChild(pixelText(option.label));
+        b.appendChild(pxWords(option.label));
         b.disabled = option.disabled === true;
         if (option.title) {
             b.title = option.title;

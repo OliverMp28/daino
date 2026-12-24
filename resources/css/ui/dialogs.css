@@ -34,7 +34,7 @@ dialog.daino-modal {
     right: 0;
     bottom: 0;
     left: auto;
-    width: min(27rem, 100vw);
+    width: min(29rem, 100vw);
     height: 100vh;
     height: 100dvh;
     max-height: 100dvh;
@@ -55,7 +55,7 @@ dialog.daino-modal[open] {
 dialog.daino-modal .modal-shell {
     position: relative;
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template: auto 1fr auto / minmax(0, 1fr);   /* lo ancho lo pone el panel, no lo que lleva */
     height: 100%;
     background: var(--d-ground);
     /* El canto del panel es la línea del suelo, de pie. */
@@ -73,6 +73,7 @@ dialog.daino-modal .modal-header {
 
 dialog.daino-modal .modal-header h2 {
     --cell: var(--u3);
+    min-width: 0;
     margin: 0;
     color: var(--d-bone);
 }
@@ -134,6 +135,13 @@ dialog.daino-modal--center .modal-header {
     padding: 0.9rem 0.9rem 0.9rem 1.5rem;
 }
 
+/* Móvil estrecho en vertical (360 px de ancho, el más corriente en Android). */
+@media (max-width: 400px) {
+    dialog.daino-modal .modal-header { padding-left: 1rem; }
+    dialog.daino-modal .modal-body { padding: 1.25rem 1rem; }
+    dialog.daino-modal .modal-footer { flex-wrap: wrap; padding-inline: 1rem; }
+}
+
 @media (max-height: 480px) {
     dialog.daino-modal .modal-header { padding-top: max(0.6rem, var(--safe-top)); padding-bottom: 0.6rem; }
     dialog.daino-modal--center .modal-header { padding-top: 0.6rem; }
@@ -165,6 +173,7 @@ dialog.daino-modal--center .modal-header {
 
 .daino-field__label {
     --cell: var(--u2);
+    min-width: 0;
     color: var(--d-bone);
     cursor: default;
 }
@@ -212,15 +221,25 @@ label.daino-field__label { cursor: pointer; }
 .daino-dressing__fossil { --cell: var(--u2); grid-row: span 2; }
 .daino-dressing__count { --cell: var(--u2); color: var(--d-bone); }
 
-/* Los Dinos de cada opción, con los pies a la misma altura lleven lo que lleven. */
+/* Cada opción ocupa dos filas de la rejilla, el Dino y su nombre: los pies quedan a la
+   misma altura en toda la fila aunque un nombre necesite dos líneas y otro una. */
 .daino-dressing .daino-seg {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
 }
 
-.daino-dressing .daino-seg[aria-label="Color"] { grid-template-columns: repeat(3, 1fr); }
+.daino-dressing .daino-skin {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-items: start;
+}
 
-.daino-dressing .daino-skin { justify-content: flex-end; }
+.daino-dressing .daino-skin > .px-art { align-self: end; }
+
+.daino-dressing .daino-seg[aria-label="Color"] { grid-template-columns: repeat(3, 1fr); }
 
 /* La que falta se lee: dice cuántos fósiles pide. */
 .daino-dressing .daino-skin:disabled { opacity: 0.85; }
@@ -231,10 +250,10 @@ label.daino-field__label { cursor: pointer; }
     flex-direction: column;
     gap: 0.5rem;
     min-height: 0;
-    padding: 0.75rem 0.4rem 0.6rem;
+    padding: 0.75rem 0.15rem 0.6rem;      /* a lo ancho, lo justo: "Explorador" en tres columnas */
 }
 
-.daino-skin > .px { --cell: var(--u1); }
+.daino-skin > .px-words { --cell: var(--u1); }
 
 /* ----- PERFIL ----- */
 
@@ -272,6 +291,7 @@ label.daino-field__label { cursor: pointer; }
 /* ----- RANKING ----- */
 
 .daino-ranking__list {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--u4);
@@ -282,9 +302,9 @@ label.daino-field__label { cursor: pointer; }
 
 .daino-ranking__row {
     display: grid;
-    grid-template-columns: 2rem auto 1fr auto;
+    grid-template: "rank face who points" auto "rank face detail points" auto / 2rem auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.3rem 0.75rem;
     min-height: 3rem;
     padding: 0.4rem 0.75rem;
     background: var(--d-raise);
@@ -302,6 +322,7 @@ label.daino-field__label { cursor: pointer; }
 
 .daino-ranking__rank {
     --cell: var(--u2);
+    grid-area: rank;
     color: var(--d-mute);
 }
 
@@ -312,7 +333,10 @@ label.daino-field__label { cursor: pointer; }
     color: var(--d-gold);
 }
 
+.daino-ranking__face { grid-area: face; }
+
 .daino-ranking__who {
+    grid-area: who;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -339,23 +363,29 @@ label.daino-field__label { cursor: pointer; }
     color: var(--d-bone);
 }
 
-.daino-ranking__stats {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.3rem;
-}
-
 .daino-ranking__points {
     --cell: var(--u2);
+    grid-area: points;
     color: var(--d-bone);
 }
 
 .daino-ranking__detail {
+    grid-area: detail;
     font-size: 0.72rem;
-    line-height: 1;
+    line-height: 1.15;
     color: var(--d-mute);
     font-variant-numeric: tabular-nums;
+}
+
+/* En una lista estrecha (el panel lateral, un móvil) el nombre va en su propia línea: al
+   lado de los puntos salía cortado por la mitad. */
+@container (max-width: 34rem) {
+    .daino-ranking__row {
+        grid-template: "rank face who who" auto "rank face points detail" auto / 1.6rem auto auto minmax(0, 1fr);
+        row-gap: 0.45rem;
+        padding-block: 0.6rem;
+    }
+    .daino-ranking__detail { text-align: right; }
 }
 
 .daino-ranking__note {
@@ -562,6 +592,7 @@ dialog.daino-rotate {
 
 .daino-loader__text {
     --cell: var(--u2);
+    justify-content: center;
     margin-top: 1.25rem;
     color: var(--d-bone);
 }

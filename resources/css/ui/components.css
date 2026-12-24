@@ -170,6 +170,7 @@
 kbd,
 .daino-key {
     --cell: var(--u1);
+    flex: none;                        /* una tecla estrujada no se lee */
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -351,6 +352,12 @@ kbd,
     text-transform: uppercase;
     cursor: pointer;
     transition: color 90ms, border-color 90ms, background-color 90ms;
+}
+
+/* El nombre se parte entre palabras antes que salirse de su caja (kit.js `pxWords`). */
+.daino-seg__option > .px-words {
+    min-width: 0;
+    justify-content: center;
 }
 
 .daino-seg__option:hover:not(:disabled) {

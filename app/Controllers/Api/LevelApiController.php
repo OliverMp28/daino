@@ -511,10 +511,8 @@ final class LevelApiController
             return (new Response('', 304))->header('ETag', $etag)->header('Cache-Control', 'private, no-cache');
         }
 
-        // streamLevelMp3 emite headers + body crudo. Devolvemos noContent para
-        // que el front controller no escriba nada más.
         FileUploadService::streamLevelMp3($level->filePath, $etag);
-        return Response::noContent();
+        return Response::alreadySent();
     }
 
     /**

@@ -104,6 +104,7 @@
 }
 
 .daino-hud__gear[data-bump="true"] {
+    transform-origin: left center;      /* crece hacia fuera, no encima del tiempo */
     animation: daino-gear-bump 360ms steps(3, end);
 }
 
@@ -348,7 +349,7 @@ body:not([data-app-state="PLAYING"]) .daino-hud__pause {
     --cell: var(--u5);
     --px-shadow: var(--d-ink);
     position: absolute;
-    top: 24%;
+    top: max(24%, 17% + 2.8rem);         /* bajo el rótulo de una historia, también en un móvil */
     left: 50%;
     transform: translateX(-50%);
     color: var(--d-spike);
@@ -457,8 +458,29 @@ body[data-app-state="PAUSED"] .daino-hud__caption {
         align-items: flex-end;
     }
 
+    /* Las marchas, debajo del tiempo: al lado quedaban tras el botón de pausa. */
+    .daino-hud__timer-row { flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem 0.75rem; }
+
     .daino-hud__progress-bar[data-road="true"] {
         width: clamp(7.5rem, 38vw, 13.75rem);
+    }
+
+    /* La historia de un autor, en las líneas que pida y sin sus filetes. */
+    .daino-hud__caption {
+        width: max-content;
+        max-width: 100%;
+        padding-inline: 1rem;
+        box-sizing: border-box;
+        text-align: center;
+        white-space: normal;
+    }
+    .daino-hud__caption::before,
+    .daino-hud__caption::after { display: none; }
+
+    /* Cada mitad, con su tecla encima: al lado no cabe "Agacharse". */
+    .daino-hud__controls[data-input="touch"] .daino-hud__controls-side {
+        flex-direction: column;
+        padding-block: 0.6rem;
     }
 
     /* En móvil la explicación pasa a su propia línea en vez de desbordar. */
@@ -488,6 +510,7 @@ body[data-app-state="PAUSED"] .daino-hud__caption {
     .daino-hud__pause { top: max(0.45rem, var(--safe-top)); width: 2.5rem; min-height: 2.5rem; }
     .daino-hud__controls { top: 30%; }
     .daino-hud__count { --cell: var(--u10); }
+    .daino-hud__banner { --cell: var(--u3); }
 }
 
 @media (prefers-reduced-motion: reduce) {

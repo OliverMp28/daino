@@ -98,6 +98,7 @@
 
 .daino-mod {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     max-width: 64rem;
     margin-inline: auto;
@@ -118,7 +119,8 @@
     cursor: pointer;
 }
 
-.daino-mod__switch-label { --cell: var(--u2); color: var(--d-bone); }
+.daino-mod__switch > .daino-check { flex: none; }
+.daino-mod__switch-label { --cell: var(--u2); min-width: 0; color: var(--d-bone); }
 
 .daino-mod__hint {
     margin: 0;
@@ -148,7 +150,7 @@
 
 .daino-mod__row {
     display: grid;
-    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+    grid-template-columns: 5.5rem minmax(0, 1fr) fit-content(48%);   /* cuatro botones no dejan sin sitio al título */
     align-items: center;
     gap: 0.5rem 1rem;
     padding: 0.7rem;

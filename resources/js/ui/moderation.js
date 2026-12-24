@@ -11,7 +11,7 @@
 import { request as apiRequest } from '../api/client.js';
 import { invalidateLevels } from '../api/levelsCache.js';
 import { coverSpec } from './coverModel.js';
-import { button, confirmButton, el, labelOf, px, segmented, tag } from './kit.js';
+import { button, confirmButton, el, labelOf, px, pxWords, segmented, tag } from './kit.js';
 import { setNewSongsCount } from './moderationCount.js';
 import {
     authorRow, emptyText, filterViews, removedRow, reviewHint, RUNS_HINT, runsRow, songRow, storageText,
@@ -167,7 +167,7 @@ export function mountModeration(main) {
         toggle.disabled = summary === null;
         const label = el('label', 'daino-mod__switch');
         label.htmlFor = toggle.id;
-        label.append(toggle, px('Revisar antes de publicar', 'daino-mod__switch-label'));
+        label.append(toggle, pxWords('Revisar antes de publicar', 'daino-mod__switch-label'));
         const hint = el('p', 'daino-mod__hint', summary === null ? ' ' : reviewHint(toggle.checked));
         toggle.addEventListener('change', async () => {
             toggle.disabled = true;

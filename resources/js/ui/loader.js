@@ -6,9 +6,9 @@
 // elegido, y debajo va la fase con su progreso real. Vive en `#hint`, por encima
 // del menú y por debajo del HUD.
 
+import { pxWords, setPxWords } from './kit.js';
 import { myDinoLook } from './myDino.js';
 import { runningDinoEl } from './pixel/sprite.js';
-import { pixelText, setPixelText } from './pixel/text.js';
 
 /** @type {{ host: HTMLElement, text: HTMLElement, look: string } | null} */
 let ui = null;
@@ -23,7 +23,7 @@ function ensure() {
     const ground = document.createElement('span');
     ground.className = 'daino-loader__ground';
     ground.setAttribute('aria-hidden', 'true');
-    const text = pixelText('', { className: 'daino-loader__text' });
+    const text = pxWords('', 'daino-loader__text');
     host.replaceChildren(runningDinoEl({ skin, outfit, className: 'daino-loader__dino' }), ground, text);
     ui = { host, text, look };
     return ui;
@@ -33,7 +33,7 @@ function ensure() {
 export function showLoader(text) {
     const view = ensure();
     if (view === null) return;
-    setPixelText(view.text, text);
+    setPxWords(view.text, text);
     view.host.classList.remove('is-hidden');
 }
 

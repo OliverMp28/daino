@@ -15,7 +15,7 @@ import { simulateRun, toSimHolds, toSimModes, toSimObstacles, toSimTriggers } fr
 import { createFlightCourse } from '../../resources/js/game/systems/flightCourse.js';
 import { speedProfileOf } from '../../resources/js/game/systems/speedProfile.js';
 import { normalizeChart } from '../../resources/js/game/levels/chartFormat.js';
-import { FOSSIL_NAMES, FOSSIL_SPRITES } from '../../resources/js/game/assets/fossilArt.js';
+import { FOSSIL_NAMES, FOSSIL_SPRITES, GLINT_STEPS, shineDrawings } from '../../resources/js/game/assets/fossilArt.js';
 import { createLocalFossils } from '../../resources/js/storage/localFossils.js';
 
 const BAKED = new URL('../../database/seeds/official/baked/', import.meta.url);
@@ -124,6 +124,22 @@ test('hay un dibujo y un nombre para cada uno, con el tamaño que se toca', () =
         assert.ok(rows.every((r) => r.length === FOSSIL_SPRITES.fossil0[0].length), `fossil${id}: filas desiguales`);
         assert.ok(!rows.join('').match(/[Pp^~ZzRr]/), 'ni el rosa del peligro ni el naranja del orbe');
     }
+});
+
+test('brillan como una moneda: canto de oro, y un reflejo que los cruza sin cambiarles la forma', () => {
+    const art = shineDrawings();
+    const shape = (rows) => rows.map((r) => r.replace(/[^.]/g, '#')).join('\n');
+    for (let id = 0; id < FOSSILS_PER_LEVEL; id++) {
+        const still = art[`fossil${id}`];
+        assert.equal(still, FOSSIL_SPRITES[`fossil${id}`], 'en el juego, el mismo dibujo que en el HUD');
+        assert.ok(still.join('').includes('$') && still.join('').includes('l'), `fossil${id}: sin canto de oro`);
+        const steps = Array.from({ length: GLINT_STEPS }, (_, k) => art[`fossil${id}:${k}`]);
+        for (const rows of steps) assert.equal(shape(rows), shape(still), `fossil${id}: el reflejo le cambia la forma`);
+        assert.equal(new Set(steps.map((rows) => rows.join())).size, GLINT_STEPS, `fossil${id}: hay pasos iguales`);
+    }
+    // Rayos y halos: cuadrados, con centro, y sin tocar al fósil.
+    for (const name of ['rays0', 'rays1', 'halo0', 'halo1']) assert.ok(art[name].length % 2 === 1 && art[name].every((r) => r.length === art[name].length), name);
+    assert.ok(!Object.values(art).flat().join('').match(/[Pp^~ZzRr9]/), 'ni el rosa del peligro ni el naranja del orbe');
 });
 
 test('cada uno cuenta una vez, es de quien lo encontró y el servidor suma, no quita', () => {

@@ -22,6 +22,7 @@ final class Response
         private string $body = '',
         private int $status = 200,
         private array $headers = [],
+        private readonly bool $alreadySent = false,
     ) {
         // Normaliza claves a lowercase para evitar duplicados tipo
         // "Content-Type" + "content-type".
@@ -65,6 +66,12 @@ final class Response
         return new self('', 204, []);
     }
 
+    /** Ya se ha escrito (un MP3 enviado tal cual desde el disco): `send()` no añade nada. */
+    public static function alreadySent(): self
+    {
+        return new self(alreadySent: true);
+    }
+
     public function header(string $name, string $value): self
     {
         $this->headers[strtolower($name)] = $value;
@@ -89,6 +96,9 @@ final class Response
 
     public function send(): void
     {
+        if ($this->alreadySent) {
+            return;
+        }
         if (headers_sent($file, $line)) {
             // Falla ruidosa en dev. En prod, error_reporting decide si se ve.
             throw new LogicException("Headers ya enviados en {$file}:{$line}");

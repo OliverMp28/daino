@@ -129,7 +129,7 @@ export function runPanelView(run) {
         secondary.push({ action: RUN_ACTION.RETRY, label: practice ? 'Jugar entero' : 'Reintentar', key: 'R' });
     }
     if (canPractice && primary.action !== RUN_ACTION.PRACTICE) {
-        secondary.push({ action: RUN_ACTION.PRACTICE, label: practice ? 'Repetir tramo' : (results ? 'Seguir desde aquí' : 'Practicar desde aquí'), key: 'P' });
+        secondary.push({ action: RUN_ACTION.PRACTICE, label: practice ? 'Repetir tramo' : (results ? 'Seguir desde aquí' : 'Practicar aquí'), key: 'P' });
     }
     secondary.push(
         { action: RUN_ACTION.LEVELS, label: 'Niveles', key: results ? 'Esc' : null },

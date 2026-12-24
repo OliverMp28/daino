@@ -1,0 +1,62 @@
+// Una sesión de mentira para mirar la interfaz: quien modera, con niveles propios en todos
+// los estados y nombres largos. Se ejecuta DENTRO de la página antes que la app (viaja como
+// texto): no puede usar nada de fuera. Nada de esto llega al servidor.
+
+/** @param {object} base  Un nivel de verdad (GET /api/levels/{id}), del que se copia todo lo demás. */
+export function fakeSession(base) {
+    const LONG = 'Una canción con un título verdaderamente largo';
+    const AT = '2026-12-01 10:00:00';
+    const me = { id: 1, vout_id: 'yo', username: 'Bartolomeo_Fernandez_99', email: null, avatar_url: null, can_moderate: true };
+    const other = { username: 'Usuario_con_nombre_largo', vout_id: 'otro' };
+    const level = (id, extra) => ({
+        ...base, id, title: `${LONG} ${id}`, artist: 'Orquesta Sinfónica Internacional', is_official: false, is_mine: true, is_public: false,
+        author: { username: me.username, vout_id: me.vout_id }, difficulty_choice: null, ...extra,
+    });
+    const mine = [
+        level(901),
+        level(902, { pending_public: true, analysis: { status: 'running', stage: 'sections', progress: 0.4, attempts: 1 } }),
+        level(903, { publish_ready: true, difficulty: 4, difficulty_choice: { requested: 'auto', options: [1, 2, 3, 4, 5] } }),
+        level(904, { has_audio: true, analysis: { status: 'failed', error: { code: 'timeout' } } }),
+        level(905, { moderation: { state: 'review' } }),
+        level(906, { moderation: { state: 'removed', reason: 'copyright' } }),
+        level(907, { is_public: true, players: 1234, my_best: { points: 123456, percentage: 87 } }),
+    ];
+    const theirs = (id, extra) => level(id, { is_mine: false, author: other, players: 12, published_at: AT, ...extra });
+    const moderation = {
+        new: [theirs(1, { review_pending: true, moderation: { state: 'review' } }), theirs(2, { is_public: true, reviewed_at: null })],
+        public: [theirs(2, { is_public: true, reviewed_at: AT })],
+        removed: [{ title: LONG, artist: 'Alguien', reason: 'copyright', author: other, created_at: AT, audio_sha256: 'a' }],
+        authors: [{ ...other, blocked_at: AT }],
+        runs: [theirs(1, { runs: { buckets: [5, 4, 3, 9, 2, 1, 1, 1, 1, 1, 8], practice: 12 } })],
+    };
+    const ranking = Array.from({ length: 10 }, (_, i) => ({
+        rank: i + 1, points: 1234567 - i * 1000, percentage: 100, total_points: 1234567 - i * 1000, levels_played: 12, avg_percentage: 87,
+        user: i === 3 ? { username: me.username, vout_id: me.vout_id } : { username: `Usuario_con_nombre_${i}`, vout_id: `u${i}` },
+    }));
+    const list = (items) => ({ items, total: items.length, limit: 50, offset: 0 });
+
+    const answers = [
+        [/\/api\/me\/token/, () => ({ access_token: 'x.y.z', expires_in: 3600, user: me })],
+        [/\/api\/me$/, () => ({ user: me, ...me })],
+        [/\/api\/fossils/, () => ({ levels: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 7])) })],
+        [/\/ranking/, () => list(ranking)],
+        [/\/api\/levels\?scope=mine/, () => list(mine)],
+        [/\/api\/levels\/(90\d)(\/analysis)?$/, (m) => mine.find((l) => l.id === Number(m[1]))],
+        [/\/api\/moderation\/summary/, () => ({ review_before_publish: true, counts: { new: 12, public: 128, removed: 3, authors: 2, runs: 9 }, storage: { files: 128, bytes: 1.2e9, free_bytes: 3.1e10 } })],
+        [/\/api\/moderation\/items/, (m, url) => list(moderation[new URL(url, location.href).searchParams.get('filter') ?? 'new'])],
+    ];
+    const realFetch = window.fetch;
+    window.fetch = async (input, init) => {
+        const url = String(input.url ?? input);
+        for (const [pattern, answer] of answers) {
+            const m = pattern.exec(url);
+            if (m) return new Response(JSON.stringify(answer(m, url)), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return realFetch(input, init);
+    };
+    // La página dice que no hay sesión (la escribió el servidor); con esto, la app pregunta.
+    const realGet = Element.prototype.getAttribute;
+    Element.prototype.getAttribute = function getAttribute(name) {
+        return name === 'content' && realGet.call(this, 'name') === 'daino:session' ? '' : realGet.call(this, name);
+    };
+}

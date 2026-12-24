@@ -557,7 +557,7 @@ function renderSection(section, grid) {
     box.dataset.era = section.id;
     box.setAttribute('aria-labelledby', id);
     const head = el('header', 'daino-era__head');
-    const name = pixelText(section.label, { tag: 'h3', className: 'daino-era__name' });
+    const name = pxWords(section.label, 'daino-era__name', 'h3');
     name.id = id;
     head.append(name, el('p', 'daino-era__line', section.line));
     if (section.done !== null) {

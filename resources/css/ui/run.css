@@ -13,7 +13,7 @@
 dialog.daino-run {
     position: fixed;
     inset: 0;
-    width: min(27rem, calc(100vw - 2rem));
+    width: min(29rem, calc(100vw - 2rem));
     height: fit-content;
     max-height: calc(100dvh - 1.5rem);
     margin: auto;
@@ -237,8 +237,10 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
 .daino-run__reward {
     --cell: var(--u2);
     display: flex;
+    flex-wrap: wrap;                   /* si el nombre no cabe al lado, el botón baja */
     align-items: center;
-    gap: 0.9rem;
+    justify-content: flex-end;
+    gap: 0.6rem 0.9rem;
     padding: 0.6rem 0.9rem;
     border: var(--d-line) solid var(--d-spike);
     background: var(--d-raise);
@@ -246,7 +248,7 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
 }
 
 .daino-run__reward > div {
-    flex: 1;
+    flex: 1 1 8.5rem;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
@@ -303,6 +305,7 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
 
 .daino-run__primary {
     width: 100%;
+    padding-inline: 0.5rem;            /* "Repetir tramo" y su tecla, también a 150 % */
 }
 
 /* Con salto de línea: en un móvil vertical tres botones no caben en fila. */
@@ -359,14 +362,15 @@ dialog.daino-run[data-armed="false"] :is(button, input) {
     cursor: pointer;
 }
 
-/* Móvil apaisado: dos columnas (marca a la izquierda, acciones a la derecha)
-   para que todo quepa en 360-420 px de alto sin desplazarse. */
-@media (max-height: 520px) and (min-width: 560px) {
-    dialog.daino-run { width: min(44rem, calc(100vw - 2rem)); }
+/* Dos columnas (la marca a la izquierda, las acciones a la derecha): en un móvil apaisado
+   y donde el panel entero no quepa de alto. Lo decide `runPanel.js` midiéndolo: depende
+   de lo que haya que enseñar, no solo de la pantalla. */
+dialog.daino-run[data-layout="wide"] {
+    width: min(50rem, calc(100vw - 2rem));
 
     .daino-run__card {
         display: grid;
-        grid-template-columns: 1.1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);   /* un título largo no echa fuera los botones */
         grid-template-areas:
             "head    actions"
             "track   actions"
@@ -375,31 +379,69 @@ dialog.daino-run[data-armed="false"] :is(button, input) {
             "stats   actions"
             "reward  actions"
             "foot    foot";
-        column-gap: 1.5rem;
-        row-gap: 0.5rem;
-        padding: 1rem 1.25rem 0.9rem;
+        gap: var(--rows, 0.75rem) 1.5rem;
         align-items: center;
+    }
+
+    /* Con algo que contar a la izquierda, los datos van a la derecha: las dos, parejas. */
+    .daino-run__card:has(.daino-run__lesson, .daino-run__reward) {
+        grid-template-areas:
+            "head    actions"
+            "track   actions"
+            "note    actions"
+            "lesson  stats"
+            "reward  stats"
+            "foot    foot";
     }
 
     /* "Llegaste al 85 %", en una línea: el alto es para lo que hay que leer. */
     .daino-run__head { grid-area: head; flex-flow: row wrap; justify-content: center; gap: 0.5rem 0.9rem; }
     .daino-run__title { flex-basis: 100%; }
-    .daino-run__stat { gap: 0.3rem; }
-    .daino-run__track { grid-area: track; --cell: var(--u1); margin-bottom: 0.75rem; }
-    .daino-run__note { grid-area: note; font-size: 0.85rem; }
-    .daino-run__lesson { grid-area: lesson; gap: 0.35rem; padding: 0.45rem 0.7rem; font-size: 0.82rem; line-height: 1.3; }
-    .daino-run__reward { grid-area: reward; --cell: var(--u1); padding: 0.4rem 0.7rem; }
-    .daino-run__stats { grid-area: stats; gap: 0.4rem 1.2rem; }
-    .daino-run__actions { grid-area: actions; align-self: center; }
-    .daino-run__foot { grid-area: foot; flex-direction: row; justify-content: center; padding-top: 0.6rem; }
-    .daino-run__secondary-btn { min-height: 2.5rem; }
     .daino-run__pct { --cell: var(--u6); }
+    .daino-run__track { grid-area: track; }
+    .daino-run__note { grid-area: note; }
+    .daino-run__lesson { grid-area: lesson; }
+    .daino-run__reward { grid-area: reward; }
+    .daino-run__stats { grid-area: stats; }
+    .daino-run__actions { grid-area: actions; align-self: center; }
+    .daino-run__foot { grid-area: foot; flex-direction: row; justify-content: center; }
+}
+
+/* En un móvil apaisado, además, todo más pequeño: tiene que caber en 360-420 px de alto. */
+@media (max-height: 520px) and (min-width: 560px) {
+    .daino-run__card { --rows: 0.5rem; padding: 1rem 1.25rem 0.9rem; }
+    .daino-run__stat { gap: 0.3rem; }
+    .daino-run__track { --cell: var(--u1); margin-bottom: 0.75rem; }
+    .daino-run__note { font-size: 0.85rem; }
+    .daino-run__lesson { gap: 0.35rem; padding: 0.45rem 0.7rem; font-size: 0.82rem; line-height: 1.3; }
+    .daino-run__reward { --cell: var(--u1); padding: 0.4rem 0.7rem; }
+    .daino-run__stats { gap: 0.4rem 1.2rem; }
+    .daino-run__foot { padding-top: 0.6rem; }
+    .daino-run__secondary-btn { min-height: 2.5rem; }
     dialog.daino-run[data-mode="pause"] .daino-run__heading { --cell: var(--u3); }
+}
+
+/* Móvil en vertical: el porcentaje y los huecos, algo menores. */
+@media (max-width: 559px) and (max-height: 760px) {
+    .daino-run__card { gap: 0.75rem; padding: 1.1rem 1.1rem 0.9rem; }
+    .daino-run__pct { --cell: var(--u6); }
+    .daino-run__foot { padding-top: 0.75rem; }
+
+    /* Con mucho que contar se desplaza, pero los botones no se van de la pantalla. */
+    .daino-run__actions {
+        position: sticky;
+        bottom: -0.9rem;
+        z-index: 1;
+        padding-block: 0.6rem;
+        background: var(--d-ground);
+    }
+    .daino-run__card:has(.daino-run__lesson, .daino-run__reward, .daino-run__hint) .daino-run__stat:nth-last-child(-n + 2) { display: none; }
 }
 
 /* El móvil más bajo (667 × 375): con algo que explicar, el tiempo y el intento sobran
    (la barra ya dice hasta dónde). Son los dos últimos datos (runPanelModel.js). */
 @media (max-height: 380px) and (min-width: 560px) {
+    dialog.daino-run[data-layout="wide"] .daino-run__pct { --cell: var(--u4); }   /* "¡Nuevo récord! 42 %", en una línea */
     .daino-run__card:has(.daino-run__lesson) .daino-run__stat:nth-last-child(-n + 2) { display: none; }
 }
 

@@ -330,8 +330,9 @@ dialog.daino-catalog[open] {
 .daino-card__rank {
     --cell: var(--u1);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.35rem 0.6rem;
     margin-top: 0.5rem;
     color: var(--d-belly);
 }
@@ -599,7 +600,7 @@ dialog.daino-catalog[open] {
 /* Escenario: cada ambiente con su portada. */
 .daino-choice__scenes {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));   /* lo que pide "Prehistoria" */
     gap: var(--u4);
 }
 

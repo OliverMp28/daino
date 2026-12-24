@@ -127,8 +127,11 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - [x] **T14.2 Ropa, sencilla** (24 dic 2026; el user pidió no complicarse hasta tener opiniones). Una prenda cada vez, en «Tu Dino» (botón nuevo del menú; el color del Dino se ha mudado allí desde Ajustes): bufanda (3 fósiles, un solo nivel), gorra (8), sombrero de explorador (14) y pirata (20), de los 27 que hay en los oficiales. La bufanda es la del globo de la Ciudad.
   - **De temporada, para todos y sin fósiles**: del 1 de diciembre al 4 de enero el Dino lleva solo el **gorro de Navidad**, y el 5 y el 6, la **corona de Reyes**. Quien no lo quiera se lo quita, y fuera de esas fechas se puede seguir poniendo.
   - Una prenda es una entrada de `assets/outfits.js` (dibujo de pie y agachado, y cómo se consigue).
+- [x] **T14.4 Los fósiles brillan, y la interfaz cabe en cualquier pantalla** (24 dic 2026). Dos cosas que vio el user al probarlo:
+  - **Que se entienda que son un premio** ("no vaya a ser que alguien lo confunda con un obstáculo… como una moneda"). Tienen el canto de oro, rayos y un halo que late con la canción, y uno de cada dos golpes los cruza un reflejo. Nada de lo que mata brilla así. El que ya tienes sale apagado y sin brillo.
+  - **Rótulos fuera de su caja** en «Tu Dino». La causa, en toda la interfaz: la letra de celdas ni se parte ni encoge, y a 125-175 % de escala (un portátil corriente) o en un móvil de 360 px mide más de lo previsto. Se ha repasado entera en once pantallas; lo que más mejora es el móvil en vertical (el ranking, los ajustes, "Subir mi canción" y Moderar se salían) y el panel de resultados, que se pone en dos columnas si no cabe.
+  - `bun run check:ui` lo comprueba solo: después de tocar la interfaz, pasarlo.
 - [ ] **T14.3 Con gente.** ¿Ven los fósiles y entienden que hay que mantener el salto? ¿Van a por ellos? ¿Qué ropa querrían? Con eso se decide si crece (cabeza y cuello a la vez, más prendas, por era).
-- [ ] **T14.2** Ropa para el Dino (gorro, poncho) con la técnica de capas de la mochila (`dinoOverlay`).
 
 ## 4. Dónde quedó cada idea
 
@@ -151,6 +154,8 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 > **Decisión del user (23 dic 2026): no se despliega hasta terminar T11-T14.** Todo se prueba en local. Cada trabajo apunta aquí lo que añade; el día del despliegue se sigue de arriba abajo y se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
+
+**Antes, en Vout (otro repo):** arreglar la vuelta al juego tras un formulario suyo. Al entrar desde Daino, si Vout enseña un formulario por medio (aceptar las condiciones, comprobado el 24 dic en local; por lo leído en su código, también correo y contraseña, registro y doble factor), acaba en la página de Vout y hay que pulsar "Iniciar sesión" otra vez. No se pierde nada, pero es lo primero que verá quien entre por primera vez. Vout manda la vuelta como respuesta a una petición de fondo y el navegador no deja que salte a otra web; se arregla con `Inertia::location()`. En Daino no hay nada que tocar.
 
 **Variables de entorno nuevas:** ninguna.
 

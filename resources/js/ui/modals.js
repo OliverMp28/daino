@@ -25,7 +25,7 @@ import {
     getAutoRetry, setAutoRetry,
     listKeys, clearAll,
 } from './settings.js';
-import { button, closeButton, confirmButton, el, linkButton, px, range, segmented, setLabel } from './kit.js';
+import { button, closeButton, confirmButton, el, linkButton, px, pxWords, range, segmented, setLabel } from './kit.js';
 import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 import { formatPoints } from './catalogModel.js';
@@ -89,7 +89,7 @@ function rebuildModalContent(dialog, opts) {
     const shell = el('div', 'modal-shell');
 
     const header = el('header', 'modal-header');
-    const h2 = pixelText(title, { tag: 'h2' });
+    const h2 = pxWords(title, undefined, 'h2');
     h2.id = `${dialog.id}-title`;
     const close = closeButton(() => dialog.close());
     close.classList.add('modal-close');
@@ -249,7 +249,7 @@ function renderRankingRow(entry, isMine) {
 function field({ label, labelFor, aside, control, hint }) {
     const box = el('section', 'daino-field');
     const head = el('div', 'daino-field__head');
-    const name = pixelText(label, { tag: labelFor ? 'label' : 'span', className: 'daino-field__label' });
+    const name = pxWords(label, 'daino-field__label', labelFor ? 'label' : 'span');
     if (labelFor) name.htmlFor = labelFor;
     head.appendChild(name);
     if (aside) head.appendChild(aside);

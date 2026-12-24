@@ -565,7 +565,7 @@ export class GameSession {
         // hubo un tirón) y parecía que no se habían tocado.
         const worldT = collided ? this._physics.time : songTime;
         this.spawner.tick(worldT, dt, { width: view.width, groundY, rider: this.dino.mode === 'charge' ? this.dino : null });
-        this._fossils?.tick(worldT, dt, { width: view.width, groundY });
+        this._fossils?.tick(worldT, dt, { width: view.width, groundY, beat: { phase: this._beatClock.phaseAt(worldT), periodS: this.chart.music.beatPeriodS } });
         this._gates.tick(worldT, dt, { width: view.width, groundY });
         this._tunnel.tick(worldT, { width: view.width, groundY });
         // El orbe al alcance del Dino en el aire se ilumina: "pulsa ahora".

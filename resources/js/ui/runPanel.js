@@ -33,6 +33,22 @@ export const ARM_DELAY_MS = 420;
 /** @type {{ dialog: HTMLDialogElement | null, onKey: ((ev: KeyboardEvent) => void) | null, armTimer: number }} */
 const ui = { dialog: null, onKey: null, armTimer: 0 };
 
+/** Desde qué ancho caben dos columnas, y con qué alto se ponen siempre (móvil apaisado). */
+const WIDE = Object.freeze({ minWidthPx: 560, maxHeightPx: 520 });
+
+/**
+ * Una columna o dos. Se mide: lo que ocupa el panel depende de lo que haya que contar
+ * (una explicación, ropa nueva, los fósiles) y de la escala de la pantalla, y en un
+ * portátil a 150 % quedan unos 600 px de alto.
+ */
+function fitLayout() {
+    const card = ui.dialog?.firstElementChild;
+    if (!card) return;
+    delete ui.dialog.dataset.layout;
+    if (window.innerWidth < WIDE.minWidthPx) return;
+    if (window.innerHeight <= WIDE.maxHeightPx || card.scrollHeight > card.clientHeight + 1) ui.dialog.dataset.layout = 'wide';
+}
+
 /**
  * @typedef {Object} RunPanelHandlers
  * @property {(action: string) => void} onAction
@@ -91,6 +107,8 @@ export function openRunPanel(view, handlers) {
     document.addEventListener('keydown', ui.onKey);
 
     dialog.showModal();
+    fitLayout();
+    window.addEventListener('resize', fitLayout);
     dialog.querySelector('.daino-run__primary')?.focus({ preventScroll: true });
     // La pausa se pide a propósito: responde al momento (Esc, Esc = pausar y
     // seguir). Los resultados llegan solos, en plena ráfaga de pulsaciones.
@@ -110,6 +128,7 @@ export function isRunPanelOpen() {
 
 function teardown() {
     window.clearTimeout(ui.armTimer);
+    window.removeEventListener('resize', fitLayout);
     if (ui.onKey) document.removeEventListener('keydown', ui.onKey);
     ui.onKey = null;
 }
