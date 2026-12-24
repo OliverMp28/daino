@@ -16,8 +16,10 @@
 // ese toque no debe decidir por él (y menos "Menú").
 
 import { RUN_ACTION, keyAction } from './runPanelModel.js';
-import { button, el, range } from './kit.js';
-import { getSkin } from './settings.js';
+import { button, el, range, setLabel } from './kit.js';
+import { fossilRow, fossilSlots } from './fossilRow.js';
+import { myDinoLook } from './myDino.js';
+import { setOutfit } from './settings.js';
 import { runningDinoEl, spriteEl } from './pixel/sprite.js';
 import { pixelText } from './pixel/text.js';
 import { canLockLandscape, lockLandscape, ROTATE_BY_HAND } from './screenLock.js';
@@ -149,12 +151,16 @@ function renderCard(view, handlers, fire) {
     }
     if (!view.note && !view.signInHint) summary.hidden = true;
     card.appendChild(summary);
+    if (view.lesson) card.appendChild(lessonRow(view.lesson));
     if (view.rotate) card.appendChild(rotateRow(summary));
+    if (view.reward) card.appendChild(rewardRow(view.reward));
 
     const stats = el('dl', 'daino-run__stats');
     for (const s of view.stats) {
         const item = el('div', 'daino-run__stat');
-        item.append(pixelText(s.label, { tag: 'dt' }), pixelText(s.value, { tag: 'dd' }));
+        const value = s.fossils ? el('dd') : pixelText(s.value, { tag: 'dd' });
+        if (s.fossils) value.appendChild(fossilRow(fossilSlots(s.fossils.had, s.fossils.found)));
+        item.append(pixelText(s.label, { tag: 'dt' }), value);
         stats.appendChild(item);
     }
     card.appendChild(stats);
@@ -176,7 +182,7 @@ function renderCard(view, handlers, fire) {
 
 /**
  * El camino de la canción: la barra con sus tramos, lo alcanzado relleno, el Dino
- * (con el personaje elegido) de pie donde llegaste y un banderín en tu mejor marca.
+ * (como va vestido) de pie donde llegaste y un banderín en tu mejor marca.
  * El Dino dice cómo fue: caído si chocaste, trotando si superaste el nivel.
  */
 function renderTrack(view) {
@@ -188,10 +194,10 @@ function renderTrack(view) {
         : `${view.percentLabel} de la canción.`);
     track.style.setProperty('--at', String(view.bar.fill));
 
-    const skin = getSkin();
+    const { skin, outfit } = myDinoLook();
     let dino;
-    if (view.tone === 'win') dino = runningDinoEl({ skin, className: 'daino-run__dino' });
-    else dino = spriteEl(view.mode === 'pause' ? 'dinoRunA' : 'dinoDead', { skin, className: 'daino-run__dino' });
+    if (view.tone === 'win') dino = runningDinoEl({ skin, outfit, className: 'daino-run__dino' });
+    else dino = spriteEl(view.mode === 'pause' ? 'dinoRunA' : 'dinoDead', { skin, outfit, className: 'daino-run__dino' });
 
     const bar = el('div', 'daino-run__bar');
     const road = el('div', 'daino-run__road');
@@ -220,6 +226,34 @@ function renderTrack(view) {
     }
     track.append(dino, bar);
     return track;
+}
+
+/**
+ * Por qué has chocado, con lo que hay que hacer (T14): el aviso del HUD pasa en plena
+ * carrera; aquí hay tiempo de leerlo y la escena de detrás enseña con qué fue.
+ */
+function lessonRow({ label, text }) {
+    const row = el('p', 'daino-run__lesson');
+    row.append(pixelText(label), el('span', null, text));
+    return row;
+}
+
+/**
+ * Ropa recién conseguida (T14): puesta en el Dino, para verla, y un botón para llevarla ya.
+ * No se pone sola: puede que quien juega ya haya elegido otra.
+ */
+function rewardRow({ id, label }) {
+    const row = el('div', 'daino-run__reward');
+    const text = el('div');
+    text.append(pixelText('Ropa nueva'), el('span', null, label));
+    const wear = button('Ponérsela', 'daino-btn daino-btn--sm');
+    wear.addEventListener('click', () => {
+        setOutfit(id);
+        wear.disabled = true;
+        setLabel(wear, 'Puesta');
+    });
+    row.append(runningDinoEl({ skin: myDinoLook().skin, outfit: id }), text, wear);
+    return row;
 }
 
 /**

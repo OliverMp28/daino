@@ -6,25 +6,26 @@
 // elegido, y debajo va la fase con su progreso real. Vive en `#hint`, por encima
 // del menú y por debajo del HUD.
 
-import { getSkin } from './settings.js';
+import { myDinoLook } from './myDino.js';
 import { runningDinoEl } from './pixel/sprite.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 
-/** @type {{ host: HTMLElement, text: HTMLElement, skin: string } | null} */
+/** @type {{ host: HTMLElement, text: HTMLElement, look: string } | null} */
 let ui = null;
 
 function ensure() {
     const host = document.getElementById('hint');
     if (!host) return null;
-    const skin = getSkin();
-    // Se rehace si el contenedor es otro (HMR) o si se cambió de personaje.
-    if (ui !== null && ui.host === host && ui.skin === skin && host.contains(ui.text)) return ui;
+    const { skin, outfit } = myDinoLook();
+    const look = `${skin}/${outfit}`;
+    // Se rehace si el contenedor es otro (HMR) o si se le cambió el color o la ropa.
+    if (ui !== null && ui.host === host && ui.look === look && host.contains(ui.text)) return ui;
     const ground = document.createElement('span');
     ground.className = 'daino-loader__ground';
     ground.setAttribute('aria-hidden', 'true');
     const text = pixelText('', { className: 'daino-loader__text' });
-    host.replaceChildren(runningDinoEl({ skin, className: 'daino-loader__dino' }), ground, text);
-    ui = { host, text, skin };
+    host.replaceChildren(runningDinoEl({ skin, outfit, className: 'daino-loader__dino' }), ground, text);
+    ui = { host, text, look };
     return ui;
 }
 

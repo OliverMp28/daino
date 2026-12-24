@@ -17,6 +17,7 @@
 
 import { Rectangle, Texture } from 'pixi.js';
 import { PIXEL_SCALE } from '../config.js';
+import { dressedRows } from './outfits.js';
 import { PALETTE } from './palette.js';
 import { SPRITES } from './sprites.js';
 
@@ -34,8 +35,9 @@ export { PIXEL_SCALE };
 // --------------------------- Skins (palette-swap) ---------------------------
 // Un skin NO cambia la silueta: solo remapea caracteres de la paleta al
 // rasterizar. Añadir un skin nuevo = una entrada aquí. El selector del modal
-// AJUSTES los lista automáticamente; `daino:skin` en localStorage persiste
-// la elección (ui/settings.js).
+// «Tu Dino» los lista automáticamente; `daino:skin` en localStorage persiste
+// la elección (ui/settings.js). La ropa va aparte (assets/outfits.js): sus colores no
+// son de los que remapea un skin.
 export const DINO_SKINS = Object.freeze({
     classic: { label: 'Clásico', overrides: null },
     beat: { label: 'Rosa Beat', overrides: { W: '#ffc9d6', w: '#e8879f', C: '#ffe08a' } },
@@ -116,12 +118,13 @@ function writeRows(image, rows, sx, sy, dx, dy, w, h, overrides) {
  * @param {string} [skinId]  Variante de paleta (solo aplica a sprites del dino;
  *                           en el resto es inocuo porque no usan chars W/w/C
  *                           con overrides). Default 'classic' = paleta base.
+ * @param {string | null} [outfitId]  La prenda que lleva puesta el Dino (assets/outfits.js).
  * @returns {Texture}
  */
-export function getTexture(name, skinId = 'classic') {
+export function getTexture(name, skinId = 'classic', outfitId = null) {
     const skin = DINO_SKINS[normalizeSkinId(skinId)];
     const variant = skin.overrides ? normalizeSkinId(skinId) : 'classic';
-    const key = `${name}@${variant}`;
+    const key = `${name}@${variant}${outfitId ? `/${outfitId}` : ''}`;
 
     let tex = cache.get(key);
     if (tex) return tex;
@@ -129,7 +132,7 @@ export function getTexture(name, skinId = 'classic') {
     const def = SPRITES[name];
     if (!def) throw new Error(`pixelart: sprite desconocido "${name}"`);
 
-    tex = Texture.from(rasterize(def, skin.overrides));
+    tex = Texture.from(rasterize(dressedRows(name, def, outfitId), skin.overrides));
     tex.source.scaleMode = 'nearest';
     cache.set(key, tex);
     return tex;

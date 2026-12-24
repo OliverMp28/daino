@@ -11,6 +11,7 @@
 //   - openSettingsModal()     — ajustes, guardados en este navegador.
 //   - closeAllModals()        — cierra cualquier <dialog> abierto.
 //
+// El color y la ropa del Dino se eligen en `dinoPanel.js`.
 // El catálogo de niveles vive en `catalog.js` (pantalla casi completa) y la pausa
 // y los resultados de una partida, en `runPanel.js`.
 
@@ -20,16 +21,13 @@ import { renderAvatar } from './avatar.js';
 import {
     getVolume, setVolume,
     getFxLevel, setFxLevel,
-    getSkin, setSkin,
     getQuality, setQuality, getAutoQuality,
     getAutoRetry, setAutoRetry,
     listKeys, clearAll,
 } from './settings.js';
-import { DINO_SKINS, normalizeSkinId } from '../game/assets/pixelart.js';
 import { button, closeButton, confirmButton, el, linkButton, px, range, segmented, setLabel } from './kit.js';
 import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { pixelText, setPixelText } from './pixel/text.js';
-import { spriteEl } from './pixel/sprite.js';
 import { formatPoints } from './catalogModel.js';
 import { rankingGhosts, rankingRow } from './rankingRow.js';
 import { signInNote } from './signIn.js';
@@ -284,23 +282,6 @@ export function openSettingsModal(opts = {}) {
     });
     body.appendChild(field({ label: 'Volumen', labelFor: volSlider.id, aside: volValue, control: volSlider }));
 
-    // ----- Personaje: los Dinos, tal como se juegan -----
-    body.appendChild(field({
-        label: 'Personaje',
-        control: segmented({
-            label: 'Personaje',
-            options: Object.entries(DINO_SKINS).map(([id, def]) => ({
-                value: id,
-                label: def.label,
-                className: 'daino-skin',
-                node: spriteEl('dinoRunA', { skin: id }),
-            })),
-            value: normalizeSkinId(getSkin()),
-            onChange: (id) => setSkin(normalizeSkinId(id)),
-        }),
-        hint: 'El Dino del menú cambia al momento; la partida lo usa al empezar.',
-    }));
-
     // ----- Calidad gráfica (Ola 1) -----
     body.appendChild(field({
         label: 'Calidad gráfica',
@@ -350,7 +331,7 @@ export function openSettingsModal(opts = {}) {
     }));
 
     // ----- Borrar datos locales -----
-    const stored = 'Volumen, preferencias, las marcas que hiciste sin sesión y las canciones de tus niveles, guardados en este navegador.';
+    const stored = 'Volumen, preferencias, las marcas y los fósiles que conseguiste sin sesión y las canciones de tus niveles, guardados en este navegador.';
     const clearNote = el('p', 'daino-field__hint', stored);
     const clearBtn = confirmButton({
         label: 'Borrar',
@@ -359,7 +340,7 @@ export function openSettingsModal(opts = {}) {
         onArm: () => {
             const songs = ownSongs.size;
             const also = songs === 0 ? '' : ` También ${songs === 1 ? 'la canción de un nivel tuyo' : `las canciones de ${songs} niveles tuyos`}: para jugar los privados tendrás que volver a elegir su MP3.`;
-            clearNote.textContent = `Se borran el volumen, las preferencias y las marcas guardadas sin sesión.${also} Pulsa otra vez para confirmar.`;
+            clearNote.textContent = `Se borran el volumen, las preferencias y las marcas y los fósiles guardados sin sesión.${also} Pulsa otra vez para confirmar.`;
         },
         onDisarm: () => { clearNote.textContent = stored; },
         onConfirm: async () => {

@@ -15,6 +15,7 @@
 // un módulo en wardrobes/ y una entrada en `WARDROBES`.
 
 import { OBSTACLE_KIND } from '../config.js';
+import { dressedRows } from './outfits.js';
 import { OUTLINE_INK } from './palette.js';
 import { getTexture, outlinedTexture } from './pixelart.js';
 import { SPRITES } from './sprites.js';
@@ -31,7 +32,7 @@ const UNLINED = /^(jetFlame|dot$|portal|chevron|ceiling)/;
 
 /**
  * @typedef {object} Look
- * @property {(name: string, skinId?: string) => import('pixi.js').Texture} texture
+ * @property {(name: string, skinId?: string, outfitId?: string | null) => import('pixi.js').Texture} texture
  * @property {() => import('pixi.js').Texture | null} hanger   De qué cuelga lo que flota en los pasos.
  * @property {(kind: string) => object | undefined} hint       Cómo se explica ese obstáculo aquí.
  */
@@ -46,9 +47,11 @@ export const BASE_LOOK = Object.freeze({
 /** @returns {Look} */
 function dress(wardrobe) {
     return Object.freeze({
-        texture(name, skinId) {
+        texture(name, skinId, outfitId = null) {
             if (UNLINED.test(name)) return getTexture(name, skinId);
             const own = wardrobe.sprites[name];
+            // La ropa del Dino, dentro de su mismo contorno.
+            if (outfitId) return outlinedTexture(`${name}/${outfitId}`, dressedRows(name, SPRITES[name], outfitId), OUTLINE_INK, skinId);
             return outlinedTexture(own ? `${wardrobe.id}:${name}` : name, own ?? SPRITES[name], OUTLINE_INK, skinId);
         },
         hanger: () => (wardrobe.hanger ? outlinedTexture(`${wardrobe.id}:hanger`, wardrobe.hanger, OUTLINE_INK) : null),

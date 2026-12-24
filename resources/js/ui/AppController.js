@@ -52,6 +52,8 @@ import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { sha256Hex } from '../storage/hash.js';
 import { mergeBest } from '../storage/localBests.js';
 import { myBests } from './myBests.js';
+import { followMyDino, myDinoLook, myFossils } from './myDino.js';
+import { OUTFITS, outfitsWon } from '../game/assets/outfits.js';
 import * as menu from './menu.js';
 import { fadeOverlay } from './transitions.js';
 import { closeAllModals, openSettingsModal } from './modals.js';
@@ -70,7 +72,7 @@ import { resolveFxIdentity } from '../game/fx/identity.js';
 import { fetchBinary, getUser, init as clientInit, request as apiRequest } from '../api/client.js';
 import { invalidateLevels } from '../api/levelsCache.js';
 import {
-    getSkin, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, countRunAndShouldHint,
+    countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, countRunAndShouldHint,
     getFxLevel, FX_LEVEL_EVENT,
 } from './settings.js';
 import { openRunPanel, closeRunPanel } from './runPanel.js';
@@ -234,12 +236,9 @@ export function start(cfg) {
         engineApi.setQualityTier?.(ev.detail?.quality ?? getQuality(), { fresh: true });
     });
 
-    // Skin del dino: la persistida al dino ambiente del menú, y en vivo al
-    // cambiarla en AJUSTES. La GameSession la lee al arrancar cada partida.
-    engineApi.setAmbientDinoSkin?.(getSkin());
-    window.addEventListener('daino:skinchange', (ev) => {
-        engineApi.setAmbientDinoSkin?.(ev.detail?.skinId ?? getSkin());
-    });
+    // El color y la ropa del Dino del menú, y en vivo al cambiarlos en «Tu Dino». La
+    // GameSession los lee al arrancar cada partida.
+    followMyDino((look) => engineApi.setAmbientDinoLook?.(look));
 
     // "Efectos visuales" (T03.1): cuánto de los efectos de la música quiere el
     // jugador (y, con los mínimos, sin los relámpagos del escenario), también en vivo.
@@ -543,6 +542,8 @@ async function handlePlayRequest(request) {
         published: loaded.levelId !== null && levelMeta?.is_public === true,
         best: loaded.levelId !== null ? mergeBest(request.level?.my_best, myBests.get(loaded.levelId)) : null,
         attempt: 0,
+        /** Ropa conseguida con los fósiles de este intento, aún sin anunciar (T14). */
+        won: [],
         checkpoint: null,
         sections: loaded.chart.events.filter((e) => e.type === 'section'),
         scene,
@@ -598,6 +599,7 @@ function startAttempt() {
     engineApi.beginAttempt?.();
     // La sesión arranca ella misma la reproducción cuando termina de
     // montarse: es la única dueña del reloj de la partida.
+    const look = myDinoLook();
     activeSession = new GameSession({
         engine: engineApi,
         audioEngine,
@@ -607,7 +609,14 @@ function startAttempt() {
         practice,
         title: run.loaded.title,
         levelId: run.levelId,
-        skinId: getSkin(),
+        skinId: look.skin,
+        outfitId: look.outfit,
+        // Solo donde se pueden guardar: una canción propia sin cuenta no tiene número.
+        fossils: run.catalogLevelId !== null ? myFossils.get(run.catalogLevelId) : null,
+        onFossil: (id) => {
+            const before = myFossils.total();
+            if (myFossils.add(run.catalogLevelId, id)) run.won.push(...outfitsWon(before, before + 1));
+        },
         attempt: run.attempt,
         showControls: !practice && countRunAndShouldHint(),
     });
@@ -749,7 +758,10 @@ function handleGameState(ev) {
 
     const reachedSec = detail.reachedSec ?? 0;
     const checkpoint = checkpointAt(reachedSec);
+    const reward = run.won.at(-1) ?? null;
+    run.won = [];
     if (kind === 'collision' && getAutoRetry()) {
+        if (reward !== null) showToast(`Ropa nueva para tu Dino: ${OUTFITS[reward].label}.`, 'info');
         // Practicando, el reintento es del tramo: vuelve al punto de control.
         void retry(run.checkpoint !== null ? checkpoint : null);
         return;
@@ -770,6 +782,9 @@ function handleGameState(ev) {
         practice: run.checkpoint !== null,
         counts,
         onBeat: detail.onBeat ?? null,
+        fossils: detail.fossils ?? null,
+        reward: reward === null ? null : { id: reward, label: OUTFITS[reward].label },
+        lesson: detail.lesson && countLesson(detail.lesson.id) ? detail.lesson : null,
         checkpointSec: checkpoint?.at ?? null,
         // Invitado del portal: se le dice que su marca solo queda en este navegador.
         // Si entrase a mitad de carga (no debería: el portal recarga), ya no lo es.

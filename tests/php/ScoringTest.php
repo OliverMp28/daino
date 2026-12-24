@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/fixtures.php';
 
+use App\Controllers\Api\FossilApiController;
 use App\Controllers\Api\LevelRunApiController;
 use App\Controllers\Api\ModerationApiController;
 use App\Controllers\Api\ProgressApiController;
@@ -88,6 +89,24 @@ test('puntos: sin chart guardado cuenta hasta dónde llegó, sin puntos', functi
     assertSame(200, postProgress($level, ['points' => 9000, 'percentage' => 40])->status());
     $mark = Progress::findByUserAndLevel($author->id, $level->id);
     assertSame([0, 40], [$mark->points, $mark->percentage]);
+});
+
+test('fósiles: se suman a los que tenía, son de cada uno y sobreviven a la marca', function (): void {
+    $level = scoredLevel('fosiles');
+    $mine = static fn (): array => (array) decode((new FossilApiController())->index(Request::make('GET', '/')))['levels'];
+    AuthContext::set(makeUser('ana'));
+    assertSame([], $mine());
+    postProgress($level, []);
+    assertSame([], $mine(), 'un cliente que no los manda no apunta ninguno');
+    postProgress($level, ['fossils' => 0b001]);
+    postProgress($level, ['fossils' => 0b100, 'points' => 0, 'percentage' => 3]);
+    assertSame([$level->id => 0b101], $mine(), 'una partida peor también suma');
+    assertThrows(ValidationException::class, fn () => postProgress($level, ['fossils' => 8]));
+    Progress::invalidateForLevel($level->id);
+    assertSame([$level->id => 0b101], $mine());
+
+    AuthContext::set(makeUser('luis'));
+    assertSame([], $mine());
 });
 
 test('contador: suma por nivel y decena, sin sesión y sin saber quién', function (): void {

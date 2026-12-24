@@ -85,6 +85,25 @@
     animation: px-run 0.3s steps(1, end) infinite;
 }
 
+/* Los tres fósiles de un nivel (fossilRow.js): el que falta, en silueta. */
+.daino-fossils {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(2 * var(--cell));
+}
+
+/* Recién cogido: un salto, para que se vea dónde ha ido a parar. */
+.daino-fossils > [data-state="new"] { animation: px-found 360ms steps(4, end) both; }
+
+@keyframes px-found {
+    0%   { transform: scale(2); }
+    100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .daino-fossils > [data-state="new"] { animation: none; }
+}
+
 @keyframes px-run {
     0%   { background-image: var(--frame-a); }
     50%  { background-image: var(--frame-b); }

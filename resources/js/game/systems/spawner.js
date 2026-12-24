@@ -121,7 +121,9 @@ export function createSpawner(cfg) {
          * @param {number} songTime  Segundos de canción (puede ser ligeramente
          *                           negativo al arrancar por la latencia de salida).
          * @param {number} dt        Delta de frame en segundos (solo animación).
-         * @param {{ width: number, groundY: number }} viewport
+         * @param {{ width: number, groundY: number, rider?: object | null }} viewport
+         *        `rider`: el cuerpo montado en el mamut, si lo está: el siguiente muro duro
+         *        enseña si aún puede romperlo (modes/charge.js, `smashReadiness`).
          */
         tick(songTime, dt, viewport) {
             // Si el reloj retrocede (no debería: el audio es monótono), se
@@ -145,6 +147,14 @@ export function createSpawner(cfg) {
                 activeData.push(data);
             }
 
+            const rider = viewport.rider ?? null;
+            let next = null;
+            if (rider !== null) {
+                for (const d of activeData) {
+                    if (d.def.smash !== undefined && !d.broken && d.cross > songTime - 0.05 && (next === null || d.cross < next.cross)) next = d;
+                }
+            }
+
             for (let i = active.length - 1; i >= 0; i--) {
                 const data = activeData[i];
                 const x = leftX(data, songTime, nowD);
@@ -156,6 +166,7 @@ export function createSpawner(cfg) {
                     continue;
                 }
                 active[i].placeAt(x, viewport.groundY);
+                if (data.def.hotSprite !== undefined && !data.broken) active[i].approach?.(data.cross - songTime, profile.speedAt(songTime), data === next ? rider : null);
                 active[i].animate(dt);
             }
         },
@@ -242,7 +253,7 @@ export function createSpawner(cfg) {
          *
          * @param {object} body
          * @param {number} songTime
-         * @returns {{ kind: string, def: object, x: number } | null}
+         * @returns {{ kind: string, def: object, x: number, t: number } | null}  `t`: el instante de su golpe.
          */
         strikeAt(body, songTime) {
             const nowD = profile.constant ? 0 : profile.distanceAt(songTime);
@@ -253,7 +264,7 @@ export function createSpawner(cfg) {
                 if (strikeObstacle(body, data.def, x) === null) continue;
                 data.broken = true;
                 active[i].onSmashed?.(profile.speedAt(songTime));
-                return { kind: data.kind, def: data.def, x };
+                return { kind: data.kind, def: data.def, x, t: data.t };
             }
             return null;
         },

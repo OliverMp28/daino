@@ -24,12 +24,14 @@
 //                  ilumina mientras está al alcance del Dino en el aire
 //                  (setArmed) y al activarse se hincha y se apaga (onTriggered).
 //   WALL*        — muros de la embestida (T13): se rompen. El muro desaparece y salen
-//                  volando sus propios trozos (onSmashed).
+//                  volando sus propios trozos (onSmashed). Las grietas de los duros se
+//                  encienden según llegan y arden cuando ceden (approach).
 
 import { Container, Sprite } from 'pixi.js';
 import { GATE, OBSTACLE_KIND, OBSTACLE_ANIM_PERIOD_S, SMASH_FX } from '../config.js';
 import { BASE_LOOK } from '../assets/look.js';
 import { PIXEL_SCALE, texturePieces } from '../assets/pixelart.js';
+import { smashReadiness } from '../systems/modes/charge.js';
 import { obstacleHitbox, obstacleTopY } from '../systems/physics.js';
 
 /** Duración del fundido de entrada cuando un obstáculo aparece ya dentro de pantalla. */
@@ -40,6 +42,9 @@ const TRIGGER_POP = Object.freeze({ durationS: 0.22, scale: 0.45, restAlpha: 0.2
 
 /** Activador al alcance del Dino: cuánto crece. */
 const ARMED_SCALE = 1.18;
+
+/** En cuántos golpes se encienden las grietas de un muro duro, de abajo arriba. */
+const CRACK_BANDS = 6;
 
 const between = ([a, b]) => a + (b - a) * Math.random();
 
@@ -95,6 +100,9 @@ export class Obstacle extends Container {
             s.position.set((GATE.leftPadCells + GATE.floater.wCells / 2) * PIXEL_SCALE, PIXEL_SCALE);
             this.addChildAt(s, 0);
         }
+        /** Las grietas de un muro duro: sus franjas encendidas, de abajo arriba, y el muro ardiendo encima. */
+        this._cracks = def.hotSprite !== undefined ? this._crack(def) : null;
+        this._heat = 0;
         /** Trozos del muro, en su sitio y apagados hasta que se rompe (con `alpha`: no rehacen la lista de dibujo). */
         this._pieces = def.smash !== undefined && !still ? this._cut(def) : [];
         /** Segundos desde que se rompió (∞ = entero). */
@@ -115,7 +123,8 @@ export class Obstacle extends Container {
      */
     setBeat(pulse) {
         // Un paso de medusa no late: estirarlo desde el suelo movería la medusa y su hueco.
-        if (this.def.gate === true || Math.abs(pulse - this._beat) < 0.01 || this._popT < Infinity || this._armed) return;
+        // Ni un muro duro: su reloj son las grietas.
+        if (this.def.gate === true || this._cracks !== null || Math.abs(pulse - this._beat) < 0.01 || this._popT < Infinity || this._armed) return;
         this._beat = pulse;
         if (this.def.smash !== undefined) {
             // Su dibujo no está en el centro de su caja: estirado a lo ancho, se movería la cara.
@@ -125,11 +134,49 @@ export class Obstacle extends Container {
         this._sprite.scale.set(PIXEL_SCALE * (1 - 0.04 * pulse), PIXEL_SCALE * (1 + 0.09 * pulse) * this._ySign);
     }
 
-    /** El dibujo del muro, cortado en trozos sueltos. */
+    /** Las capas encendidas de un muro duro, apagadas (con `alpha`, como sus trozos). */
+    _crack(def) {
+        const [x, y, w, h] = def.hitParts[0].map((v) => v / PIXEL_SCALE);
+        const layer = (texture, at) => {
+            const s = new Sprite(texture);
+            s.scale.set(PIXEL_SCALE);
+            s.position.set(at.x * PIXEL_SCALE, at.y * PIXEL_SCALE);
+            s.alpha = 0;
+            this.addChild(s);
+            return s;
+        };
+        const bands = texturePieces(this._look.texture(def.litSprite), { x, y, w, h }, w, h / CRACK_BANDS).map((p) => layer(p.texture, p)).reverse();
+        return { bands, hot: layer(this._look.texture(def.hotSprite), { x: 0, y: 0 }) };
+    }
+
+    /**
+     * Lo que falta para que un muro duro ceda se ve en sus grietas (modes/charge.js,
+     * `smashReadiness`): se encienden de abajo arriba y, cuando embestir ya lo rompería,
+     * arden enteras. Si se embiste antes de tiempo, se apagan. "Cuándo pulsar" se ve, como
+     * en el orbe, y no hay que leerlo.
+     */
+    approach(toCrossS, speedPxS, rider = null) {
+        const heat = Math.floor(smashReadiness(this.def, toCrossS, speedPxS, rider) * CRACK_BANDS);
+        if (heat === this._heat) return;
+        this._heat = heat;
+        const { bands, hot } = this._cracks;
+        bands.forEach((s, i) => { s.alpha = i < heat ? 1 : 0; });
+        hot.alpha = heat === CRACK_BANDS ? 1 : 0;
+    }
+
+    _cool() {
+        this._heat = 0;
+        if (this._cracks === null) return;
+        for (const s of this._cracks.bands) s.alpha = 0;
+        this._cracks.hot.alpha = 0;
+    }
+
+    /** El dibujo del muro, cortado en trozos sueltos (el de uno duro, ardiendo: así se rompe). */
     _cut(def) {
         const [x, y, w, h] = def.hitParts[0].map((v) => v / PIXEL_SCALE);
         const { wCells, hCells } = SMASH_FX.piece;
-        return texturePieces(this._sprite.texture, { x, y, w, h }, wCells, hCells).map((p) => {
+        const whole = def.hotSprite === undefined ? this._sprite.texture : this._look.texture(def.hotSprite);
+        return texturePieces(whole, { x, y, w, h }, wCells, hCells).map((p) => {
             const s = new Sprite(p.texture);
             s.anchor.set(0.5);
             s.scale.set(PIXEL_SCALE);
@@ -146,6 +193,7 @@ export class Obstacle extends Container {
     onSmashed(worldSpeed) {
         this._smashT = 0;
         this._sprite.alpha = 0;
+        this._cool();
         for (const p of this._pieces) {
             // Los de arriba saltan más; los del pie salen rasos.
             const up = 0.35 + 0.65 * (1 - p.y0 / this.def.h);
@@ -213,6 +261,7 @@ export class Obstacle extends Container {
         this._smashT = Infinity;
         this._sprite.alpha = 1;
         for (const p of this._pieces) p.s.alpha = 0;
+        this._cool();
         this._sprite.scale.set(PIXEL_SCALE, PIXEL_SCALE * this._ySign);
         this.visible = true;
     }

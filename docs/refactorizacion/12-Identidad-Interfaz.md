@@ -90,7 +90,7 @@ Los mismos dibujos que se juegan, con su paleta y sus skins, como imagen de una 
 
 - **Panel de resultados y de pausa:** el Dino, de pie en el camino de la canción donde llegaste. Caído si chocaste, trotando si superaste el nivel.
 - **"Preparando nivel"** (`ui/loader.js`): el Dino trota sobre un trozo de suelo mientras se analiza la canción (el escenario de detrás está parado).
-- **AJUSTES → Personaje:** los tres Dinos, en vez de una lista desplegable.
+- **AJUSTES → Personaje:** los tres Dinos, en vez de una lista desplegable. (Desde el T14, en «Tu Dino», con la ropa.)
 
 ### 3.5 Componentes (`ui/kit.js`, `components.css`)
 

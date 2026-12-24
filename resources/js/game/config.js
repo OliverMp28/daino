@@ -293,6 +293,7 @@ export const CHARGE_MODE = Object.freeze({
  * acentos: solo ceden a una embestida recién lanzada, así que castigan lo mismo pulsar
  * pronto que tarde; `hardMs` es lo que perdona cada uno por cada lado.
  *
+ *   warnS        Lo que tardan en encenderse las grietas de un duro antes de que ceda.
  *   thickCells   Lo que ocupan. Su caja es más ancha y simétrica alrededor del centro,
  *                que es lo que cruza al Dino: así la cara del muro llega a la frente
  *                del mamut en el mismo instante a cualquier velocidad.
@@ -302,6 +303,7 @@ export const WALL = Object.freeze({
     heights: Object.freeze({ low: 28, mid: 38, tall: 48 }),
     hardMs: Object.freeze([130, 110, 95, 80, 70, 60, 55, 50, 45]),
     hardReachPx: 14,
+    warnS: 0.55,
 });
 
 /**
@@ -721,8 +723,12 @@ function walls() {
     };
     for (const ms of WALL.hardMs) {
         out[`WALL_HARD_${ms}`] = wall(WALL.heights.tall, 'wallHard', ms / 1000, { reachPx: WALL.hardReachPx, freshS: (2 * ms) / 1000 }, {
-            role: 'accent', accentOf: 'WALL', precision: true,
-            hint: { id: 'wallHard', label: 'Muro duro', keys: 'Embiste justo cuando llega: antes de tiempo no cede', touch: 'Embiste justo cuando llega: antes de tiempo no cede', color: 0xff5d7e },
+            role: 'accent', accentOf: 'WALL', precision: true, litSprite: 'wallHardLit', hotSprite: 'wallHardHot',
+            hint: {
+                id: 'hardWall', label: 'Muro duro', color: 0xff5d7e,
+                keys: 'Espera a que sus grietas ardan en blanco, y pulsa', touch: 'Espera a que sus grietas ardan en blanco, y toca',
+                early: 'Demasiado pronto: espera a que sus grietas ardan en blanco y dale justo ahí.',
+            },
         });
     }
     return out;

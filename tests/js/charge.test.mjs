@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CHARGE_MODE, MOUNT, OBSTACLE_KIND, PHYSICS_STEP_S, WALL } from '../../resources/js/game/config.js';
 import { actionLeadS, applyInput, bodyState, enterMode, integrateBody, strikeObstacle } from '../../resources/js/game/systems/physics.js';
+import { smashReadiness } from '../../resources/js/game/systems/modes/charge.js';
 import { modeOfAction, soleAction } from '../../resources/js/game/systems/modes/index.js';
 import { simulateRun, timingMarginsS, toSimObstacles, validateChart, validatePlayability } from '../../resources/js/game/systems/playability.js';
 import { DINO_CENTER_X } from '../../resources/js/game/systems/geometry.js';
@@ -297,4 +298,46 @@ test('su dibujo: todas las posturas del mismo tamaño, con colores de la paleta,
 test('registro: cada acción tiene un modo, y los modos de una sola acción lo dicen', () => {
     assert.deepEqual(['jump', 'duck', 'ring', 'flip', 'charge'].map(modeOfAction), ['run', 'run', 'run', 'flip', 'charge']);
     assert.deepEqual(['run', 'flip', 'fly', 'charge'].map(soleAction), [null, 'flip', null, 'charge']);
+});
+
+test('las grietas de un muro duro dicen la verdad: arden justo mientras embestir lo rompe (T14)', () => {
+    for (const [kind, def] of Object.entries(OBSTACLE_KIND).filter(([, d]) => d.hotSprite !== undefined)) {
+        for (const speed of [450, 700, 1000]) {
+            const cross = 3;
+            for (let before = 0.02; before < 0.9; before += 0.02) {
+                const press = cross - before;
+                const obstacle = { t: cross - def.actionLeadS, kind, def, cross };
+                const ok = simulateRun([obstacle], speed, { modes: [{ t: 0.5, mode: 'charge' }], pressOffset: () => press - obstacle.t }).ok;
+                const ready = smashReadiness(def, before, speed);
+                // Un paso de física de margen en el borde: ahí puede salir de las dos maneras.
+                const edge = Math.abs(before - (def.smash.freshS + def.smash.reachPx / speed)) < 2 * PHYSICS_STEP_S;
+                if (!edge) assert.equal(ok, ready === 1, `${kind} a ${speed}: pulsando ${before.toFixed(2)} s antes`);
+            }
+        }
+        assert.equal(smashReadiness(def, 5, 700), 0, 'de lejos, apagadas');
+    }
+});
+
+test('un muro duro se apaga al fallar: nadie se estrella contra uno que arde (T14)', () => {
+    const [, def] = Object.entries(OBSTACLE_KIND).find(([, d]) => d.hotSprite !== undefined);
+    for (const [, hard] of Object.entries(OBSTACLE_KIND).filter(([, d]) => d.hotSprite !== undefined)) {
+        const speed = 760;
+        const [cross, at] = [3, 3 - hard.smash.freshS - hard.smash.reachPx / speed - 0.12];
+        const body = bodyState(1000);
+        enterMode(body, 'charge');
+        let seen = 0;
+        for (let t = 1; t < cross; t += PHYSICS_STEP_S) {
+            if (Math.abs(t - at) < PHYSICS_STEP_S / 2) applyInput(body, 'jump');
+            integrateBody(body, PHYSICS_STEP_S, 1000);
+            const ready = smashReadiness(hard, cross - t, speed, body);
+            if (t > at + PHYSICS_STEP_S) assert.equal(ready, 0, `a ${(cross - t).toFixed(2)} s`);
+            else seen = Math.max(seen, ready);
+        }
+        assert.ok(seen > 0.5, 'antes de fallar se estaba encendiendo');
+    }
+    // Una embestida a tiempo lo mantiene ardiendo hasta que revienta, y una que ya ha roto otro no lo apaga.
+    assert.equal(smashReadiness(def, 0.05, 760, { chargeT: 0.02, restT: 0 }), 1);
+    assert.equal(smashReadiness(def, 0.1, 760, { chargeT: -1, restT: 0 }), 1);
+    assert.equal(smashReadiness(def, 2, 760, { chargeT: 0.3, restT: 0 }), 0);
+    assert.ok(smashReadiness(def, 0.5, 760, { chargeT: -1, restT: 0.2 }) > 0, 'descansará antes de que llegue');
 });

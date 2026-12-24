@@ -9,6 +9,7 @@
 // Las portadas de los niveles usan el mismo camino (coverImage.js).
 
 import { PALETTE } from '../../game/assets/palette.js';
+import { dressedRows } from '../../game/assets/outfits.js';
 import { SPRITES } from '../../game/assets/sprites.js';
 import { DINO_SKINS, normalizeSkinId } from '../../game/assets/pixelart.js';
 
@@ -46,16 +47,17 @@ export function artImage(key, rows, overrides = null) {
 }
 
 /**
- * Imagen de un sprite del juego, con el skin del Dino si se pide.
+ * Imagen de un sprite del juego, con el color y la ropa del Dino si se piden.
  *
  * @param {keyof typeof SPRITES} name
  * @param {string} [skinId]
+ * @param {string | null} [outfitId]
  */
-export function spriteImage(name, skinId = 'classic') {
+export function spriteImage(name, skinId = 'classic', outfitId = null) {
     const skin = normalizeSkinId(skinId);
     const rows = SPRITES[name];
     if (!rows) throw new Error(`sprite desconocido "${name}"`);
-    return artImage(`${name}@${skin}`, rows, DINO_SKINS[skin].overrides);
+    return artImage(`${name}@${skin}/${outfitId ?? ''}`, dressedRows(name, rows, outfitId), DINO_SKINS[skin].overrides);
 }
 
 /**
@@ -76,12 +78,22 @@ export function paintArt(el, img) {
  * Un elemento con un sprite del juego.
  *
  * @param {keyof typeof SPRITES} name
- * @param {{ skin?: string, className?: string, alt?: string }} [opts]
+ * @param {{ skin?: string, outfit?: string | null, className?: string, alt?: string }} [opts]
  */
 export function spriteEl(name, opts = {}) {
+    return imageEl(spriteImage(name, opts.skin, opts.outfit), opts.className);
+}
+
+/** Su silueta: la forma, sin decir cómo es. @param {{ outfit?: string | null, className?: string }} [opts] */
+export function silhouetteEl(name, opts = {}) {
+    const rows = dressedRows(name, SPRITES[name], opts.outfit).map((r) => r.replaceAll(' ', '.').replace(/[^.]/g, 's'));
+    return imageEl(artImage(`${name}#/${opts.outfit ?? ''}`, rows), opts.className);
+}
+
+function imageEl(img, className) {
     const el = document.createElement('span');
-    if (opts.className) el.className = opts.className;
-    paintArt(el, spriteImage(name, opts.skin));
+    if (className) el.className = className;
+    paintArt(el, img);
     el.setAttribute('aria-hidden', 'true');
     return el;
 }
@@ -89,13 +101,13 @@ export function spriteEl(name, opts = {}) {
 /**
  * Un Dino que trota: sus dos poses de correr, alternadas por CSS.
  *
- * @param {{ skin?: string, className?: string }} [opts]
+ * @param {{ skin?: string, outfit?: string | null, className?: string }} [opts]
  */
 export function runningDinoEl(opts = {}) {
     const el = document.createElement('span');
     el.className = opts.className ? `px-runner ${opts.className}` : 'px-runner';
-    const a = spriteImage('dinoRunA', opts.skin);
-    const b = spriteImage('dinoRunB', opts.skin);
+    const a = spriteImage('dinoRunA', opts.skin, opts.outfit);
+    const b = spriteImage('dinoRunB', opts.skin, opts.outfit);
     paintArt(el, a);
     el.style.setProperty('--frame-a', `url(${a.url})`);
     el.style.setProperty('--frame-b', `url(${b.url})`);

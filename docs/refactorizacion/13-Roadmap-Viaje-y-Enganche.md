@@ -105,7 +105,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 | El mamut en el último tramo, sin bajarse | Un final de verdad para las canciones cortas | Hecho |
 | Caer del propulsor o del techo al lomo, justo en el estribillo final | El momento más grande de una canción (el puente y, sin respirar, el último estribillo) | Hecho |
 | Estampida: que se sume la manada si se encadenan muros | Mucho dibujo para algo que quien juega no mira | No por ahora |
-| Fósiles dentro de los muros | Un sitio natural para esconderlos: se ven a través del hielo y salen al romperlo | Para el T14.1 |
+| Fósiles dentro de los muros | Un sitio natural para esconderlos: se ven a través del hielo y salen al romperlo | Hecho (T14.1) |
 | Nivel submarino | Otra física entera (flotar y hundirse) | El siguiente modo candidato |
 
 - [x] **T13.1 La embestida** (23 dic 2026; formato de chart 6, charter 17). Modo `charge`: el mamut alcanza al Dino en el portal, este se sube de un brinco, el mundo galopa y cada pulsación rompe un muro. Al acabar el tramo se baja y el mamut se queda atrás con la trompa en alto.
@@ -114,11 +114,20 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
   - **Muros por era**: hielo con lo que se quedó dentro, cajas de la bodega, ladrillo de obra con un Daino pintado y arenisca con musgo; piedra en la Cordillera. Más alto cuanto más fuerte suena el golpe. Los **duros** (oscuros, con grietas rosas) solo ceden en el momento justo.
   - **La dificultad no se mueve**: lo que supera el jugador de referencia queda como estaba (Wolves 0,73 → 0,69; Mi Fiesta 0,30 → 0,28; What's Up Danger 0,15 → 0,14).
   - **Práctica**: dentro del mamut también hay puntos de control. En Time, encadenado con la antigravedad, chocar al final devolvía un minuto atrás.
-- [ ] **T13.2 Con gente.** ¿Se entiende a la primera qué hay que hacer? ¿Se siente que se toca la canción? ¿Cansa en HOPE (36 s seguidos)? ¿Se distinguen los muros duros?
+- [x] **T13.3 Los muros duros se explican solos** (24 dic 2026). El user murió en el primero sin entenderlo ("un jugador al inicio no lo nota"), y tenía razón: su aviso no salía **nunca** (el HUD callaba las explicaciones dentro de un modo). Ahora las grietas son el reloj: apagadas al asomar, se encienden de abajo arriba y **arden en blanco mientras embestir lo rompería** (la misma cuenta que la física: `smashReadiness`); si embistes antes de tiempo, se apagan. Y al chocar con algo que tiene truco, el panel dice qué era y qué hacer, las tres primeras veces. No cambia ni la regla ni el margen.
+- [ ] **T13.2 Con gente.** ¿Se entiende a la primera qué hay que hacer? ¿Se siente que se toca la canción? ¿Cansa en HOPE (36 s seguidos)? ¿Se entienden los muros duros sin leer nada?
 
 ### T14 — Fósiles y vestuario
 
-- [ ] **T14.1** Pocos fósiles por nivel, en sitios con riesgo; cada uno cuenta una vez y no salen en práctica. Idea del T13: que algunos vayan dentro de los muros que rompe el mamut (`assets/wallArt.js`), a la vista antes de romperlos.
+- [x] **T14.1 Fósiles** (24 dic 2026). Tres por nivel (concha, huella, trilobites), uno por tercio. Cogerlos pide jugar **mejor lo que ya se hace**, ningún botón nuevo:
+  - **Arriba de un salto**: un toque no llega y mantener sí. No mata: el salto largo ya era justo en todo nivel. Se arriesga llegar más tarde a lo siguiente.
+  - **Dentro de un muro del mamut**: sale entero si se rompe justo en el golpe; si no, se hace trizas.
+  - **Los tienen todos los niveles**, también los publicados por jugadores: dónde van sale del chart (`systems/fossils.js`), así que ni formato nuevo, ni charter nuevo, ni marcas reiniciadas.
+  - Es tuyo al cogerlo, aunque choques después; cuenta una vez y el nivel lo enseña apagado. Sin puntos ni ventaja. En práctica no hay, ni en una canción propia jugada sin cuenta (no tiene número donde guardarlos).
+- [x] **T14.2 Ropa, sencilla** (24 dic 2026; el user pidió no complicarse hasta tener opiniones). Una prenda cada vez, en «Tu Dino» (botón nuevo del menú; el color del Dino se ha mudado allí desde Ajustes): bufanda (3 fósiles, un solo nivel), gorra (8), sombrero de explorador (14) y pirata (20), de los 27 que hay en los oficiales. La bufanda es la del globo de la Ciudad.
+  - **De temporada, para todos y sin fósiles**: del 1 de diciembre al 4 de enero el Dino lleva solo el **gorro de Navidad**, y el 5 y el 6, la **corona de Reyes**. Quien no lo quiera se lo quita, y fuera de esas fechas se puede seguir poniendo.
+  - Una prenda es una entrada de `assets/outfits.js` (dibujo de pie y agachado, y cómo se consigue).
+- [ ] **T14.3 Con gente.** ¿Ven los fósiles y entienden que hay que mantener el salto? ¿Van a por ellos? ¿Qué ropa querrían? Con eso se decide si crece (cabeza y cuello a la vez, más prendas, por era).
 - [ ] **T14.2** Ropa para el Dino (gorro, poncho) con la técnica de capas de la mochila (`dinoOverlay`).
 
 ## 4. Dónde quedó cada idea
@@ -128,7 +137,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 | Obstáculos y fondo según la época | T12, hecho |
 | Que se vea el propulsor antes de aburrirse | T11.1 y T11.2 |
 | Montar un mamut | T13.1, hecho |
-| Monedas para ropa | T14, como fósiles |
+| Monedas para ropa | T14, hecho: fósiles |
 | Orcas, ballenas, lluvia con viento | T12.3, hecho |
 | Propulsor con aspecto prehistórico | T12.5, hecho (dos troncos de bambú) |
 | Nivel submarino; entrada al fondo del mar en One Day | Siguiente modo candidato |
@@ -148,6 +157,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 **Solo, al arrancar el contenedor** (migraciones):
 - `018_points_reset.sql`: vacía marcas y ranking (los puntos cambian de escala). Copia en la tabla `progress_before_points`.
 - `019_level_runs.sql`: tabla del contador anónimo de partidas.
+- `020_fossils.sql`: tabla de los fósiles de cada persona. Vacía; no toca nada más.
 
 **A mano, en la Terminal de `daino-php` de Coolify, después de desplegar:**
 1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan).
@@ -158,6 +168,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 **A tener en cuenta:**
 - Last Christmas está en la lista de oficiales desde septiembre, pero su MP3 no se ha subido a producción: el sembrador la salta y lo avisa. No aparecerá allí mientras no se copie el MP3 a `storage/official/`; si no se quiere nunca, quitarla de `database/seeds/official/manifest.json`.
 - Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
+- T14: nada más que la migración. El gorro de Navidad se quita solo el 5 de enero; si se despliega más tarde, nadie lo verá puesto hasta el diciembre siguiente (sigue en «Tu Dino»).
 - T13 (el mamut) cambia el formato de chart (6) y el charter (17): no hay nada más que hacer, el `--rechart` de arriba ya los trae. Desplegando todo junto, el ranking se reinicia una sola vez. Los niveles publicados por jugadores siguen como están, sin mamut; una canción nueva o vuelta a subir puede tenerlo.
 
 **Después de desplegar, mirar:** la ficha de la sesión al entrar (sale con la página), una partida entera con cuenta, "Moderar > Partidas" y, a la semana, hasta dónde llega la gente (T11.4).

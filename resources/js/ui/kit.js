@@ -202,8 +202,9 @@ export function range({ value, onInput, id, label }) {
  * hacia lo que haya encima o debajo, en vez de quedarse dando vueltas en la fila.
  *
  * @template T
- * @param {{ label: string, options: Array<{ value: T, label: string, className?: string, node?: Node }>, value: T, onChange: (value: T) => void }} cfg
- *        Cada opción puede traer un dibujo (`node`, encima de su nombre) y una clase propia.
+ * @param {{ label: string, options: Array<{ value: T, label: string, className?: string, node?: Node, disabled?: boolean, title?: string }>, value: T, onChange: (value: T) => void }} cfg
+ *        Cada opción puede traer un dibujo (`node`, encima de su nombre) y una clase propia. Una
+ *        `disabled` se ve y no se puede elegir (`title` dice por qué).
  */
 export function segmented({ label, options, value, onChange }) {
     const group = el('div', 'daino-seg');
@@ -217,6 +218,11 @@ export function segmented({ label, options, value, onChange }) {
         b.setAttribute('role', 'radio');
         if (option.node) b.appendChild(option.node);
         b.appendChild(pixelText(option.label));
+        b.disabled = option.disabled === true;
+        if (option.title) {
+            b.title = option.title;
+            b.setAttribute('aria-label', option.title);
+        }
         b.addEventListener('click', () => choose(option.value));
         return b;
     });
@@ -237,8 +243,9 @@ export function segmented({ label, options, value, onChange }) {
         const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
         if (step === 0) return;
         ev.preventDefault();
-        const i = options.findIndex((o) => o.value === value);
-        const next = (i + step + options.length) % options.length;
+        let next = options.findIndex((o) => o.value === value);
+        do next = (next + step + options.length) % options.length;
+        while (options[next].disabled === true && options[next].value !== value);
         choose(options[next].value);
         buttons[next].focus();
     });

@@ -216,6 +216,47 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
 
 .daino-run__hint--after-note { margin-top: 0.3rem; }
 
+/* Por qué has chocado (T14): qué era y qué hay que hacer. El rosa es el del peligro. */
+.daino-run__lesson {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    border: var(--d-line) solid var(--d-beat-deep);
+    background: var(--d-raise);
+    font-size: 0.92rem;
+    line-height: 1.4;
+    color: var(--d-bone);
+}
+
+.daino-run__lesson > .px { --cell: var(--u2); color: var(--d-beat-lit); }
+
+/* Ropa recién conseguida (T14): puesta en el Dino y el botón para llevarla. */
+.daino-run__reward {
+    --cell: var(--u2);
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.6rem 0.9rem;
+    border: var(--d-line) solid var(--d-spike);
+    background: var(--d-raise);
+    text-align: left;
+}
+
+.daino-run__reward > div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    font-size: 0.92rem;
+    color: var(--d-bone);
+}
+
+.daino-run__reward > div > .px { --cell: var(--u1); color: var(--d-spike); }
+
 /* Móvil en vertical: el botón que lo pone en horizontal, bajo la nota. */
 .daino-run__rotate {
     display: flex;
@@ -330,7 +371,9 @@ dialog.daino-run[data-armed="false"] :is(button, input) {
             "head    actions"
             "track   actions"
             "note    actions"
+            "lesson  actions"
             "stats   actions"
+            "reward  actions"
             "foot    foot";
         column-gap: 1.5rem;
         row-gap: 0.5rem;
@@ -338,15 +381,26 @@ dialog.daino-run[data-armed="false"] :is(button, input) {
         align-items: center;
     }
 
-    .daino-run__head { grid-area: head; gap: 0.5rem; }
+    /* "Llegaste al 85 %", en una línea: el alto es para lo que hay que leer. */
+    .daino-run__head { grid-area: head; flex-flow: row wrap; justify-content: center; gap: 0.5rem 0.9rem; }
+    .daino-run__title { flex-basis: 100%; }
+    .daino-run__stat { gap: 0.3rem; }
     .daino-run__track { grid-area: track; --cell: var(--u1); margin-bottom: 0.75rem; }
     .daino-run__note { grid-area: note; font-size: 0.85rem; }
+    .daino-run__lesson { grid-area: lesson; gap: 0.35rem; padding: 0.45rem 0.7rem; font-size: 0.82rem; line-height: 1.3; }
+    .daino-run__reward { grid-area: reward; --cell: var(--u1); padding: 0.4rem 0.7rem; }
     .daino-run__stats { grid-area: stats; gap: 0.4rem 1.2rem; }
     .daino-run__actions { grid-area: actions; align-self: center; }
     .daino-run__foot { grid-area: foot; flex-direction: row; justify-content: center; padding-top: 0.6rem; }
     .daino-run__secondary-btn { min-height: 2.5rem; }
     .daino-run__pct { --cell: var(--u6); }
     dialog.daino-run[data-mode="pause"] .daino-run__heading { --cell: var(--u3); }
+}
+
+/* El móvil más bajo (667 × 375): con algo que explicar, el tiempo y el intento sobran
+   (la barra ya dice hasta dónde). Son los dos últimos datos (runPanelModel.js). */
+@media (max-height: 380px) and (min-width: 560px) {
+    .daino-run__card:has(.daino-run__lesson) .daino-run__stat:nth-last-child(-n + 2) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

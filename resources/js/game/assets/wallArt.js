@@ -65,11 +65,23 @@ export function rockWall(h, tones = '567:') {
 }
 
 /**
- * Un muro duro: del mismo material, más oscuro (lo pone quien lo dibuja) y encendido por
- * dentro. El rosa del peligro en la cara que hay
- * que romper, para verlo venir, y tres grietas que salen de ella y se abren.
+ * Las grietas de un muro duro cuentan CUÁNDO cede (entities/Obstacle.js `approach`):
+ * apagadas al asomar, se encienden de abajo arriba según llega y arden en blanco
+ * mientras una embestida lo rompería. La cara es rosa desde el principio: se ve venir.
+ *   core/edge  El centro y el borde de cada grieta.
+ *   face       Las tres columnas de la cara que hay que romper.
  */
-export function crackedWall(rows) {
+const CRACKS = Object.freeze({
+    dull: Object.freeze({ core: '~', edge: '~', face: 'pP^' }),
+    lit: Object.freeze({ core: '^', edge: 'P', face: 'P^H' }),
+    hot: Object.freeze({ core: 'Q', edge: 'l', face: 'lQQ' }),
+});
+
+/**
+ * Un muro duro: del mismo material, más oscuro (lo pone quien lo dibuja), con la cara
+ * rosa del peligro y tres grietas que salen de ella y se abren.
+ */
+export function crackedWall(rows, { core, edge, face } = CRACKS.dull) {
     const g = rows.map((r) => [...r]);
     const h = g.length;
     const put = (x, y, c) => { if (g[y]?.[x] !== undefined && g[y][x] !== '.') g[y][x] = c; };
@@ -81,8 +93,8 @@ export function crackedWall(rows) {
             const jag = i % 4 === 3 ? (noise(i, k, 3) > 0.5 ? 2 : -2) : 0;
             const next = Math.round(y + slope + jag);
             for (let v = Math.min(y, next); v <= Math.max(y, next); v++) {
-                put(x, v, '^');
-                put(x, v + 1, 'P');
+                put(x, v, core);
+                put(x, v + 1, edge);
             }
             y = next;
         }
@@ -94,10 +106,8 @@ export function crackedWall(rows) {
         bolt(8, Math.round(y + slope * 5), 6, -slope * 2.4, k + 5);
     });
     for (let y = 1; y < h; y++) {
-        put(0, y, 'p');
-        put(1, y, 'P');
-        put(2, y, '^');
-        put(3, y, noise(0, y >> 1, 7) > 0.5 ? 'P' : g[y][3]);
+        [...face].forEach((c, x) => put(x, y, c));
+        put(3, y, noise(0, y >> 1, 7) > 0.5 ? edge : g[y][3]);
     }
     return g.map((r) => r.join(''));
 }
@@ -106,14 +116,16 @@ export function crackedWall(rows) {
 const placed = (rows) => Object.freeze(rows.map((r) => PAD + r));
 
 /**
- * Los cuatro dibujos de un material, perezosos (los pide quien los enseña).
+ * Los dibujos de un material, perezosos (los pide quien los enseña).
  * @param {(h: number, hard: boolean) => ReadonlyArray<string>} make  El muro de `h` celdas
  *        de alto; `hard`, en su versión oscura.
- * @returns {Record<'wallLow' | 'wall' | 'wallTall' | 'wallHard', () => ReadonlyArray<string>>}
+ * @returns {Record<'wallLow' | 'wall' | 'wallTall' | 'wallHard' | 'wallHardLit' | 'wallHardHot', () => ReadonlyArray<string>>}
  */
 export const wallSprites = (make) => ({
     wallLow: () => placed(make(WALL.heights.low, false)),
     wall: () => placed(make(WALL.heights.mid, false)),
     wallTall: () => placed(make(WALL.heights.tall, false)),
     wallHard: () => placed(crackedWall(make(WALL.heights.tall, true))),
+    wallHardLit: () => placed(crackedWall(make(WALL.heights.tall, true), CRACKS.lit)),
+    wallHardHot: () => placed(crackedWall(make(WALL.heights.tall, true), CRACKS.hot)),
 });

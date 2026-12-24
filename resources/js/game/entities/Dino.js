@@ -39,9 +39,9 @@ const NOZZLE = Object.freeze({ x: -6, y: -9 });
 
 export class Dino extends Container {
     /**
-     * @param {{ skinId?: string, reducedMotion?: boolean, look?: import('../assets/look.js').Look }} [opts]  Skin del registro
-     *        DINO_SKINS (assets/pixelart.js). La elige el user en AJUSTES; AppController
-     *        la pasa vía GameSession. Default 'classic'. Con `reducedMotion` no
+     * @param {{ skinId?: string, outfitId?: string | null, reducedMotion?: boolean, look?: import('../assets/look.js').Look }} [opts]  Skin del registro
+     *        DINO_SKINS (assets/pixelart.js) y prenda de OUTFITS (assets/outfits.js). Se
+     *        eligen en «Tu Dino»; AppController las pasa vía GameSession. Con `reducedMotion` no
      *        hay voltereta en el doble salto.
      */
     constructor(opts = {}) {
@@ -49,6 +49,8 @@ export class Dino extends Container {
 
         /** Variante de paleta con la que se resuelven TODOS los frames. */
         this.skinId = normalizeSkinId(opts.skinId ?? 'classic');
+        /** La prenda que lleva puesta, o null. */
+        this.outfitId = opts.outfitId ?? null;
         this._reducedMotion = opts.reducedMotion === true;
         /** El aspecto de la escena (T12): perfilado donde el fondo es claro. */
         this._look = opts.look ?? BASE_LOOK;
@@ -72,7 +74,8 @@ export class Dino extends Container {
         this._rig.position.set(DINO_SIZE.w / 2, DINO_SIZE.h);
         this._rig.scale.set(PIXEL_SCALE);
         this._spin.addChild(this._rig);
-        this._sprite = this._layer('dinoRunA', this.skinId);
+        this._sprite = this._layer('dinoRunA');
+        this._pose('dinoRunA');
         this._pack = this._layer('jetpack');
         this._flame = this._layer('jetFlameIdle');
         this._pack.visible = false;
@@ -95,11 +98,16 @@ export class Dino extends Container {
     }
 
     /** Una capa del dibujo: mismo ancla (los pies) y misma rejilla que el cuerpo. */
-    _layer(name, skinId) {
-        const s = new Sprite(this._look.texture(name, skinId));
+    _layer(name) {
+        const s = new Sprite(this._look.texture(name));
         s.anchor.set(0.5, 1);
         this._rig.addChild(s);
         return s;
+    }
+
+    /** Pone el cuerpo en una postura, con su color y su ropa. */
+    _pose(name) {
+        this._sprite.texture = this._look.texture(name, this.skinId, this.outfitId);
     }
 
     /**
@@ -160,7 +168,7 @@ export class Dino extends Container {
     setDead() {
         this.dead = true;
         const pose = !this.grounded || this.mode === 'charge' ? 'dinoJumpDead' : this.ducking ? 'dinoDuckDead' : 'dinoDead';
-        this._sprite.texture = this._look.texture(pose, this.skinId);
+        this._pose(pose);
         this._endSpin();
     }
 
@@ -217,13 +225,13 @@ export class Dino extends Container {
                     this._runFrame = 1 - this._runFrame;
                 }
                 if (this.ducking) {
-                    this._sprite.texture = this._look.texture(this._runFrame === 0 ? 'dinoDuckA' : 'dinoDuckB', this.skinId);
+                    this._pose(this._runFrame === 0 ? 'dinoDuckA' : 'dinoDuckB');
                 } else {
-                    this._sprite.texture = this._look.texture(this._runFrame === 0 ? 'dinoRunA' : 'dinoRunB', this.skinId);
+                    this._pose(this._runFrame === 0 ? 'dinoRunA' : 'dinoRunB');
                 }
             } else {
                 // En el aire, o a lomos del mamut (con las patas recogidas).
-                this._sprite.texture = this._look.texture('dinoJump', this.skinId);
+                this._pose('dinoJump');
             }
         }
 

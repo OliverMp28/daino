@@ -47,6 +47,8 @@ import {
 import { requestCatalogPlay, requestPrefetch } from './playRequests.js';
 import { canOpenFilePicker, pickFileViaInput, uploadMaxMb, validateMp3 } from './upload.js';
 import { myBests } from './myBests.js';
+import { fossilRow, fossilSlots } from './fossilRow.js';
+import { myFossils } from './myDino.js';
 import { ownSongs } from '../storage/ownSongs.js';
 import { cardView, catalogSections, emptyView, sceneChoiceView, tabsFor, PLAY_MODE, formatPoints } from './catalogModel.js';
 import { button, closeButton, confirmButton, el, labelOf, px, pxWords, setLabel, setTag, stars, tag } from './kit.js';
@@ -709,6 +711,7 @@ function openDetail(level, fromButton, opts = {}) {
     addStat(stats, 'Duración', view.duration);
     // Un nivel tuyo lo enseña (y lo cambia) en su selector, más abajo.
     if (level.is_mine !== true) addStat(stats, 'Escenario', view.scene);
+    addStat(stats, 'Fósiles', [fossilRow(fossilSlots(myFossils.get(level.id)))]);
     if (level.is_public === true) addStat(stats, 'Jugadores', level.players > 0 ? String(level.players) : '—');
     info.appendChild(stats);
 

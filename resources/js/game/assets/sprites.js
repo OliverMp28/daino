@@ -5,6 +5,7 @@
 // comparan la silueta de cada dibujo con su caja de colisión (tests/js/hitboxes.test.mjs:
 // nadie debe morir sin que se vea el choque).
 
+import { FOSSIL_SPRITES } from './fossilArt.js';
 import { rockWall, wallSprites } from './wallArt.js';
 import { CACTUS_ROW_CELLS, CORRIDOR_HEIGHT_PX, GATE, PINCH, PIXEL_SCALE } from '../config.js';
 
@@ -665,6 +666,7 @@ export const SPRITES = Object.freeze(withLazy({
     cloud, cloudB, cloudRimTop, cloudRimBottom, cloudBRimTop, cloudBRimBottom,
     crystal, crystalSharp, ceiling, ceilingFly, portalA, portalB, chevronUp, chevronDown,
     orbA, orbB, orbLit,
+    ...FOSSIL_SPRITES,
 }, lazySprites));
 
 /** Añade a `sprites` los dibujos perezosos: cada uno se genera al leerlo por primera vez. */

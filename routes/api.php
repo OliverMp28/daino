@@ -67,6 +67,8 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
         $r->get('/me', 'Api\\MeApiController@show');
 
         $r->post('/progress', 'Api\\ProgressApiController@store');
+        // Los fósiles encontrados (T14): se guardan con la partida y aquí se leen.
+        $r->get('/fossils', 'Api\\FossilApiController@index');
 
         $r->post('/levels',                  'Api\\LevelApiController@store');
         $r->post('/levels/{id}/upload',      'Api\\LevelApiController@upload');

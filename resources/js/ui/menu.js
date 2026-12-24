@@ -11,13 +11,14 @@
 // Esquina sup-der: chip de identidad (auth.js → #auth-anchor), no se toca aquí.
 //
 // API:
-//   - mount({ root, onPlay, onUpload, onRanking, onProfile, onSettings })
+//   - mount({ root, onPlay, onUpload, onDino, onRanking, onProfile, onSettings })
 //     Monta el menú en `root` y registra los callbacks. Idempotente.
 //   - setVisible(boolean)  Muestra/oculta con CSS, sin recrear el DOM.
 //   - dispose()            Quita el menú + listeners.
 
 import { openRankingModal, openProfileModal, openSettingsModal } from './modals.js';
 import { openCatalog, openUploadSong } from './catalog.js';
+import { openDinoModal } from './dinoPanel.js';
 import { prefetchLevels } from '../api/levelsCache.js';
 import { pixelText } from './pixel/text.js';
 
@@ -33,6 +34,7 @@ export function mount(opts = {}) {
     callbacks = {
         onPlay: opts.onPlay ?? (() => openCatalog()),
         onUpload: opts.onUpload ?? openUploadSong,
+        onDino: opts.onDino ?? openDinoModal,
         onRanking: opts.onRanking ?? openRankingModal,
         onProfile: opts.onProfile ?? openProfileModal,
         onSettings: opts.onSettings ?? (() => openSettingsModal()),
@@ -73,6 +75,7 @@ export function mount(opts = {}) {
     const secondary = document.createElement('div');
     secondary.className = 'daino-menu__secondary';
     for (const action of [
+        { label: 'TU DINO', key: 'dino' },
         { label: 'RANKING', key: 'ranking' },
         { label: 'PERFIL', key: 'profile' },
         { label: 'AJUSTES', key: 'settings' },
@@ -107,6 +110,7 @@ function handleAction(key) {
     switch (key) {
         case 'play':     callbacks.onPlay(); return;
         case 'upload':   callbacks.onUpload(); return;
+        case 'dino':     callbacks.onDino(); return;
         case 'ranking':  callbacks.onRanking(); return;
         case 'profile':  callbacks.onProfile(); return;
         case 'settings': callbacks.onSettings(); return;

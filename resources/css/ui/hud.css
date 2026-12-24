@@ -55,6 +55,9 @@
 .daino-hud__score[data-practice="true"] .daino-hud__label { --cell: var(--u2); }
 .daino-hud__score[data-practice="true"] .daino-hud__value { display: none; }
 
+/* Los fósiles del nivel, bajo los puntos (T14). */
+.daino-hud__score .daino-fossils { --cell: var(--u2); margin-top: 0.2rem; }
+
 /* ----- Tiempo, marchas y mapa de la canción ----- */
 
 .daino-hud__progress {
@@ -478,6 +481,7 @@ body[data-app-state="PAUSED"] .daino-hud__caption {
         gap: 1rem;
     }
     .daino-hud__score { gap: 0.3rem; }
+    .daino-hud__score .daino-fossils { --cell: var(--u1); margin-top: 0; }
     .daino-hud__value { --cell: var(--u2); }
     .daino-hud__song { font-size: 0.75rem; }
     .daino-hud__progress { gap: 0.35rem; }

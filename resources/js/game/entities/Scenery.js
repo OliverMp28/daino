@@ -52,14 +52,18 @@ export function createScenery(viewport, scene, opts = {}) {
     // ---------- Dino ambiente (solo menú) ----------
     // Corre en el MISMO sitio donde la GameSession montará el Dino real: la
     // transición menú→partida se siente continua. AppController lo muestra u
-    // oculta según el estado; el skin lo empuja la UI cuando cambia en AJUSTES.
+    // oculta según el estado; su color y su ropa los empuja la UI («Tu Dino»).
     const ambientDino = new Sprite(getTexture('dinoRunA'));
     ambientDino.anchor.set(0.5, 1);
     ambientDino.scale.set(PIXEL_SCALE);
-    let ambientSkin = 'classic';
+    let ambientLook = { skin: 'classic', outfit: null };
     let ambientFrame = 0;
     let ambientT = 0;
     container.addChild(ambientDino);
+
+    function paintAmbientDino() {
+        ambientDino.texture = getTexture(ambientFrame === 0 ? 'dinoRunA' : 'dinoRunB', ambientLook.skin, ambientLook.outfit);
+    }
 
     function layoutAmbientDino() {
         ambientDino.position.set(DINO_X + DINO_SIZE.w / 2, groundY);
@@ -104,7 +108,7 @@ export function createScenery(viewport, scene, opts = {}) {
                 if (ambientT >= AMBIENT_RUN_PERIOD_S) {
                     ambientT -= AMBIENT_RUN_PERIOD_S;
                     ambientFrame = 1 - ambientFrame;
-                    ambientDino.texture = getTexture(ambientFrame === 0 ? 'dinoRunA' : 'dinoRunB', ambientSkin);
+                    paintAmbientDino();
                 }
             }
         },
@@ -157,15 +161,16 @@ export function createScenery(viewport, scene, opts = {}) {
         /** Muestra/oculta el dino ambiente (AppController: visible solo en MENU). */
         setAmbientDinoVisible(visible) {
             ambientDino.visible = visible;
-            // Refresca la textura al mostrarse por si el skin cambió mientras
-            // estaba oculto (partida en curso, por ejemplo).
-            if (visible) ambientDino.texture = getTexture(ambientFrame === 0 ? 'dinoRunA' : 'dinoRunB', ambientSkin);
+            if (visible) paintAmbientDino();
         },
 
-        /** Cambia el skin del dino ambiente en vivo. */
-        setAmbientDinoSkin(skinId) {
-            ambientSkin = normalizeSkinId(skinId);
-            ambientDino.texture = getTexture(ambientFrame === 0 ? 'dinoRunA' : 'dinoRunB', ambientSkin);
+        /**
+         * Cambia el color y la ropa del dino ambiente en vivo.
+         * @param {{ skin: string, outfit: string | null }} look
+         */
+        setAmbientDinoLook({ skin, outfit }) {
+            ambientLook = { skin: normalizeSkinId(skin), outfit };
+            paintAmbientDino();
         },
 
         /**

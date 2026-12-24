@@ -113,7 +113,7 @@
 
 .daino-menu__secondary {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 0.5rem;
 }
 
@@ -121,7 +121,7 @@
     padding-inline: 0.25rem;
 }
 
-/* En los tres pequeños no cabe el cursor: basta el marco. */
+/* En los pequeños no cabe el cursor: basta el marco. */
 .daino-menu__secondary .daino-menu__cursor {
     display: none;
 }
@@ -146,6 +146,12 @@
     .daino-menu__action--primary { min-height: 2.75rem; --cell: var(--u2); }
     .daino-menu__action--upload { min-height: 2.75rem; margin-top: 0.25rem; gap: 0.3rem; }
     .daino-menu__secondary { gap: 0.35rem; }
+}
+
+/* Apaisado y bajo: los cuatro pequeños en una fila, con sitio para sus rótulos. */
+@media (max-height: 480px) and (min-width: 30rem) {
+    .daino-menu__main { max-width: 27rem; }
+    .daino-menu__secondary { grid-template-columns: repeat(4, 1fr); }
 }
 
 @media (max-height: 340px) {

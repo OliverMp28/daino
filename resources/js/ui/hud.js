@@ -9,6 +9,7 @@
 //   createHud()                       → { update, setBanner, dispose, … }
 //   update(score, currentSec, total)  Llamado cada frame por GameSession.
 //   setPractice(on)                   "Práctica" en vez del marcador.
+//   setFossils(slots) / setFossil     Los fósiles del nivel, bajo los puntos (T14).
 //   setBanner(text)                   Rótulo bajo la barra ("¡Superado!", "Intento 3").
 //   setCaption(text)                  Rótulo de una historia de autor (T02.6), '' para ocultar.
 //   setRoadmap / setGear / bumpGear   Mapa de la canción y marchas de velocidad.
@@ -26,12 +27,15 @@
 
 import { Input } from '../game/systems/input.js';
 import { keycap } from './kit.js';
+import { fossilRow, setFossilSlot } from './fossilRow.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 
 let rootEl = null;
 let scoreEl = null;
 let scoreBoxEl = null;
 let scoreLabelEl = null;
+let fossilsEl = null;
+let fossilSlots = [];
 let timerEl = null;
 let progressBarEl = null;
 let progressFgEl = null;
@@ -295,6 +299,22 @@ const api = {
         if (on) scoreBoxEl.dataset.practice = 'true';
         else delete scoreBoxEl.dataset.practice;
     },
+    /**
+     * Los fósiles del nivel (T14), bajo los puntos: en silueta los que faltan. Vacío, nada.
+     * @param {import('./fossilRow.js').FossilSlot[]} slots
+     */
+    setFossils(slots) {
+        fossilsEl?.remove();
+        fossilsEl = null;
+        fossilSlots = [...slots];
+        if (!scoreBoxEl || slots.length === 0) return;
+        fossilsEl = fossilRow(fossilSlots);
+        scoreBoxEl.appendChild(fossilsEl);
+    },
+    /** Uno cogido. Solo se toca el DOM entonces: ni un repintado de más en partida. */
+    setFossil(id, state) {
+        if (fossilsEl) setFossilSlot(fossilsEl, fossilSlots, id, state);
+    },
     /** Setea el nombre de la canción mostrado arriba-derecha. */
     setSong(name) {
         if (songEl) songEl.textContent = name ?? '';
@@ -445,6 +465,7 @@ const api = {
             rootEl.remove();
             rootEl = null;
             scoreEl = null;
+            fossilsEl = null;
             timerEl = null;
             progressFgEl = null;
             bannerEl = null;

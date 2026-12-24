@@ -8,6 +8,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\ValidationException;
 use App\Core\Validator;
+use App\Models\Fossil;
 use App\Models\Level;
 use App\Models\Progress;
 use App\Models\Ranking;
@@ -25,6 +26,9 @@ use App\Services\Scoring;
  * el nivel puede dar, o contada con otra escala (una pestaña abierta desde antes de
  * cambiarla), no se guarda (`Scoring`, T09).
  *
+ * Con la partida llegan también los fósiles que quien juega tiene de ese nivel (T14.1):
+ * se suman a los suyos. Un cliente anterior no los manda.
+ *
  * Auth: Bearer obligatorio (rutas en grupo `AuthMiddleware`). El user lo
  * lee de AuthContext, no del JWT directamente.
  */
@@ -37,6 +41,7 @@ final class ProgressApiController
         $levelId   = Validator::int($req->input('level_id'),   ['min' => 1,   'field' => 'level_id']);
         $percentage = Validator::int($req->input('percentage'), ['min' => 0,   'max' => 100,        'field' => 'percentage']);
         $points    = Validator::int($req->input('points'),     ['min' => 0,   'max' => 100_000_000, 'field' => 'points']);
+        $fossils   = Validator::int($req->input('fossils', 0), ['min' => 0,   'max' => Fossil::ALL, 'field' => 'fossils']);
         Validator::int($req->input('scoring'), ['min' => Scoring::VERSION, 'max' => Scoring::VERSION, 'field' => 'scoring']);
 
         // Solo de un nivel que quien juega puede ver: uno retirado o el privado de
@@ -61,6 +66,7 @@ final class ProgressApiController
 
         $progress = Progress::upsert($user->id, $levelId, $percentage, $points);
         $ranking  = Ranking::recompute($user->id);
+        Fossil::add($user->id, $levelId, $fossils);
 
         return Response::json([
             'progress' => [

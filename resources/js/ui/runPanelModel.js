@@ -45,6 +45,11 @@ export const RUN_ACTION = Object.freeze({
  * @property {boolean} [counts]                `false`: no deja marca (práctica, o "Sin colisiones").
  * @property {{ hits: number, cleared: number } | null} [onBeat]
  *           Obstáculos superados y cuántos de ellos en el golpe (systems/scoring.js).
+ * @property {{ had: number, found: number } | null} [fossils]
+ *           Fósiles del nivel (máscaras, systems/fossils.js): los de antes y los de esta partida.
+ * @property {{ id: string, label: string } | null} [reward]   Ropa que se acaba de conseguir.
+ * @property {{ label: string, text: string } | null} [lesson]
+ *           Por qué se chocó, si es algo que se aprende y aún toca explicarlo.
  * @property {{ presses: number, biasMs: number, sigmaMs: number } | null} [timing]
  *           Precisión de las pulsaciones de la partida (systems/timingLog.js); solo en desarrollo.
  * @property {object | null} [perf]
@@ -98,6 +103,10 @@ export function runPanelView(run) {
         else if (prevPct > 0) note = `Tu mejor marca: ${prevPct} %.`;
     }
 
+    // Por qué se chocó (T14) es lo único que hay que leer: sin otra frase al lado.
+    const lesson = results && !win ? (run.lesson ?? null) : null;
+    if (lesson !== null && !newBest && !run.rotate && counts) note = null;
+
     // Invitado del portal (VOUT_GUEST): su marca se queda en este navegador. Se le
     // dice cuando hay algo que guardar (la primera marca, una mejor o completarlo),
     // no en cada caída. El botón "Entrar" lo pone el portal encima del juego.
@@ -136,6 +145,9 @@ export function runPanelView(run) {
         percentLabel: `${pct} %`,
         newBest,
         note,
+        /** Lo primero que se lee tras chocar con algo que no se conoce (T14). */
+        lesson,
+        reward: results ? (run.reward ?? null) : null,
         signInHint,
         /** Móvil en vertical: el panel ofrece ponerlo en horizontal (ui/screenLock.js). */
         rotate: run.rotate === true,
@@ -150,6 +162,7 @@ export function runPanelView(run) {
             ...(practice ? [] : [{ label: 'Puntos', value: formatPoints(run.points) }]),
             // De dónde salen: cuánto de lo superado fue justo en el golpe.
             ...(results && !practice && run.onBeat?.cleared > 0 ? [{ label: 'En el golpe', value: `${run.onBeat.hits} de ${run.onBeat.cleared}` }] : []),
+            ...(results && run.fossils ? [{ label: 'Fósiles', value: '', fossils: run.fossils }] : []),
             { label: 'Tiempo', value: `${formatDuration(run.reachedSec)} / ${formatDuration(run.durationSec)}` },
             ...(practice ? [] : [{ label: 'Intento', value: String(Math.max(1, Math.floor(run.attempt || 1))) }]),
             ...(run.timing ? [{ label: 'Precisión', value: `±${run.timing.sigmaMs} ms (${run.timing.biasMs >= 0 ? '+' : ''}${run.timing.biasMs})` }] : []),

@@ -849,9 +849,9 @@ export function setAmbientDinoVisible(visible) {
     if (scenery) scenery.setAmbientDinoVisible(visible);
 }
 
-/** Cambia el skin del dino ambiente (lo empuja la UI al cambiar AJUSTES). */
-export function setAmbientDinoSkin(skinId) {
-    if (scenery) scenery.setAmbientDinoSkin(skinId);
+/** Cambia el color y la ropa del dino ambiente (los empuja la UI: «Tu Dino»). */
+export function setAmbientDinoLook(look) {
+    if (scenery) scenery.setAmbientDinoLook(look);
 }
 
 /**
@@ -902,7 +902,7 @@ function getApi() {
         getPerf,
         setSkyOverride,
         setAmbientDinoVisible,
-        setAmbientDinoSkin,
+        setAmbientDinoLook,
         setSkyHour,
         loadScene,
         setScene,

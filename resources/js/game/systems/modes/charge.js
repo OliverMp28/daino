@@ -19,7 +19,7 @@
 // El chart dice `charge`, no "mamut": qué lleva al Dino es cosa del dibujo
 // (entities/Mount.js), como lo que rompe (assets/wardrobes/).
 
-import { CHARGE_MODE, DINO_SIZE, GRAVITY, JUMP_BUFFER_S, MODE_COLORS, PHYSICS_STEP_S } from '../../config.js';
+import { CHARGE_MODE, DINO_SIZE, GRAVITY, JUMP_BUFFER_S, MODE_COLORS, PHYSICS_STEP_S, WALL } from '../../config.js';
 import { DINO_CENTER_X, FIGURE } from '../geometry.js';
 import { BODY_EVENT } from './body.js';
 
@@ -153,6 +153,30 @@ export const CHARGE_MODE_DEF = Object.freeze({
         };
     },
 });
+
+/**
+ * Cuánto le falta a un muro para ceder: 0 lejos, sube a 1 en los últimos `WALL.warnS`
+ * segundos y se queda en 1 mientras una embestida lanzada AHORA lo rompería. Es la misma
+ * cuenta que hace `strike`: lo que se enseña es lo que pasa. Por eso, si quien va montado
+ * ya ha fallado y no llega a tiempo de embestir otra vez, vuelve a 0: el muro se apaga en
+ * el momento del error, y nadie se estrella contra uno que ardía.
+ *
+ * @param {{ smash: { freshS: number, reachPx: number } }} def
+ * @param {number} toCrossS   Segundos hasta que su cara llegue a la frente del mamut.
+ * @param {number} speedPxS
+ * @param {{ chargeT: number, restT: number } | null} [rider]  Quien embiste, si este muro es el siguiente.
+ */
+export function smashReadiness(def, toCrossS, speedPxS, rider = null) {
+    const reachS = def.smash.reachPx / speedPxS;
+    const opensS = def.smash.freshS + reachS;
+    if (rider !== null) {
+        const charging = rider.chargeT >= 0;
+        if (charging && rider.chargeT + Math.max(0, toCrossS - reachS) <= def.smash.freshS) return 1;
+        const waitS = charging ? CHARGE_MODE.activeS - rider.chargeT + CHARGE_MODE.recoverS : rider.restT;
+        if (toCrossS < waitS) return 0;
+    }
+    return toCrossS <= opensS ? 1 : Math.max(0, 1 - (toCrossS - opensS) / WALL.warnS);
+}
 
 /** Sale la embestida guardada, si la hay. */
 function again(body) {

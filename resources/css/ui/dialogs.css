@@ -183,7 +183,49 @@ label.daino-field__label { cursor: pointer; }
     color: var(--d-mute);
 }
 
-/* Personaje: los tres Dinos, tal como se juegan. */
+/* ----- TU DINO (T14) ----- */
+
+/* Trotando sobre un trozo de suelo, tal como va a jugar. */
+.daino-dressing__stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 10.5rem;
+}
+
+.daino-dressing__dino { --cell: var(--u5); }
+
+.daino-dressing__ground {
+    width: 100%;
+    height: var(--u4);
+    background: var(--d-edge);
+}
+
+.daino-dressing__fossils {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+}
+
+.daino-dressing__fossil { --cell: var(--u2); grid-row: span 2; }
+.daino-dressing__count { --cell: var(--u2); color: var(--d-bone); }
+
+/* Los Dinos de cada opción, con los pies a la misma altura lleven lo que lleven. */
+.daino-dressing .daino-seg {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+}
+
+.daino-dressing .daino-seg[aria-label="Color"] { grid-template-columns: repeat(3, 1fr); }
+
+.daino-dressing .daino-skin { justify-content: flex-end; }
+
+/* La que falta se lee: dice cuántos fósiles pide. */
+.daino-dressing .daino-skin:disabled { opacity: 0.85; }
+
+/* Los personajes, tal como se juegan. */
 .daino-skin {
     --cell: var(--u2);
     flex-direction: column;

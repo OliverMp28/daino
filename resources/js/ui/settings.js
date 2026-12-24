@@ -16,10 +16,13 @@ const KEY_VOLUME = 'daino:volume';
 const KEY_REDUCE_EFFECTS = 'daino:reduce_effects';
 const KEY_FX_LEVEL = 'daino:fx_level';
 const KEY_SKIN = 'daino:skin';
+const KEY_OUTFIT = 'daino:outfit';
 const KEY_QUALITY = 'daino:quality';
 const KEY_QUALITY_AUTO = 'daino:quality:auto';
 const KEY_AUTO_RETRY = 'daino:auto_retry';
 const KEY_RUNS_STARTED = 'daino:runs_started';
+/** Prefijo por lección del panel de resultados: `daino:lesson:hardWall` (T14). */
+const KEY_LESSON = 'daino:lesson:';
 /** Prefijo por modo de movimiento: `daino:mode_seen:flip` (Ola 6a). */
 const KEY_MODE_SEEN = 'daino:mode_seen:';
 /** Prefijo por mecánica que no es un modo: `daino:mechanic_seen:RING_JUMP` (Ola 6c). */
@@ -98,13 +101,26 @@ export function getSkin() {
 }
 
 /**
- * Persiste el skin y avisa a los interesados (el dino ambiente del menú se
- * actualiza en vivo vía AppController; la próxima partida lo usa al montar
- * el Dino real).
+ * Persiste el skin y avisa a los interesados (el dino del menú cambia al momento;
+ * la próxima partida lo usa al montar el Dino real). Quien quiera saber cómo va el
+ * Dino lo pregunta en ui/myDino.js, que junta el color, la ropa y los fósiles.
  */
 export function setSkin(skinId) {
     localStorage.setItem(KEY_SKIN, skinId);
-    window.dispatchEvent(new CustomEvent('daino:skinchange', { detail: { skinId } }));
+    window.dispatchEvent(new CustomEvent('daino:dinochange'));
+}
+
+/**
+ * La ropa elegida: un id de game/assets/outfits.js, 'none' (sin nada, a propósito) o
+ * null si nunca se ha elegido, y entonces lleva la de la temporada.
+ */
+export function getOutfit() {
+    return safeGet(KEY_OUTFIT);
+}
+
+export function setOutfit(outfitId) {
+    safeSet(KEY_OUTFIT, outfitId);
+    window.dispatchEvent(new CustomEvent('daino:dinochange'));
 }
 
 /**
@@ -215,6 +231,22 @@ export function countMechanicSeen(mechanicId) {
     const seen = (Number.isFinite(n) && n >= 0 ? n : 0) + 1;
     safeSet(key, String(seen));
     return seen;
+}
+
+/** Veces que se explica por qué se chocó con lo mismo. */
+export const LESSON_TIMES = 3;
+
+/**
+ * ¿Toca explicar en el panel de resultados esta manera de chocar (T14)? Las primeras
+ * veces, sí; después ya se sabe. Cuenta esta.
+ * @param {string} lessonId
+ */
+export function countLesson(lessonId) {
+    const key = `${KEY_LESSON}${lessonId}`;
+    const n = Number.parseInt(safeGet(key) ?? '0', 10) || 0;
+    if (n >= LESSON_TIMES) return false;
+    safeSet(key, String(n + 1));
+    return true;
 }
 
 function safeGet(key) {

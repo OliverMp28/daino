@@ -119,6 +119,12 @@ export function createScore(targets) {
             return false;
         },
 
+        /** ¿Se pulsó en su golpe la acción del instante `t`? */
+        onBeatAt(t) {
+            const i = targets.findIndex((x) => Math.abs(x.t - t) < 1e-6);
+            return i >= 0 && bonus[i] > 0;
+        },
+
         /** Cobra lo que ya se ha superado en `songTime`. Solo mientras el Dino siga vivo. */
         advance(songTime) {
             while (doneCursor < targets.length && targets[doneCursor].doneAt <= songTime) settle(doneCursor++);

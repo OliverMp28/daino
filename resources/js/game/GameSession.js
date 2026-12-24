@@ -81,6 +81,8 @@ import { createBurstEmitter } from './entities/ParticleLayer.js';
 import { createModeGates } from './entities/ModeGates.js';
 import { createFlightTunnel } from './entities/FlightTunnel.js';
 import { createMount } from './entities/Mount.js';
+import { createFossils } from './entities/Fossils.js';
+import { fossilsOf } from './systems/fossils.js';
 import { createFlightCourse } from './systems/flightCourse.js';
 import { createHud } from '../ui/hud.js';
 import { Input } from './systems/input.js';
@@ -104,6 +106,12 @@ import { Graphics } from 'pixi.js';
 /** Niveles de los efectos si el engine no tiene director (pruebas con un engine de mentira). */
 const FX_ON = new Proxy({}, { get: () => 1 });
 
+/** Cómo se coge un fósil, por dónde está (systems/fossils.js). */
+const FOSSIL_HINTS = Object.freeze({
+    high: Object.freeze({ label: 'Fósil', hint: 'Salta y mantén pulsado: llegas más alto', color: 0xffd9a0 }),
+    wall: Object.freeze({ label: 'Fósil', hint: 'Rompe su muro justo en el golpe y saldrá entero', color: 0xffd9a0 }),
+});
+
 export class GameSession {
     /**
      * @param {object} cfg
@@ -118,6 +126,10 @@ export class GameSession {
      * @param {number} [cfg.startAt]          Modo práctica: instante de canción en el que se
      *        empieza. `chart` llega ya sin los obstáculos anteriores (checkpoints.chartFrom).
      * @param {boolean} [cfg.practice]        Partida de práctica: no se guarda.
+     * @param {string | null} [cfg.outfitId]  La prenda que lleva el Dino (assets/outfits.js).
+     * @param {number | null} [cfg.fossils]   Los fósiles de este nivel que ya se tenían (máscara,
+     *        systems/fossils.js); null: aquí no se cuentan, así que no hay.
+     * @param {(id: number) => void} [cfg.onFossil]  Uno nuevo, en el momento de cogerlo.
      * @param {() => void} [cfg.onGameOver]   Callback cuando el run termina (lose/win).
      */
     constructor(cfg) {
@@ -128,6 +140,14 @@ export class GameSession {
         this.title = cfg.title ?? '';
         this.levelId = cfg.levelId ?? null;
         this.skinId = cfg.skinId ?? 'classic';
+        this.outfitId = cfg.outfitId ?? null;
+        /** Fósiles (T14): los de antes, los de esta partida y a quién se le dice. */
+        this._fossilsHad = cfg.fossils ?? null;
+        this._fossilsFound = 0;
+        this._onFossilFound = cfg.onFossil ?? (() => {});
+        this._fossils = null;
+        /** Con qué chocó (el kind del obstáculo; null, el túnel del vuelo): lo explica el panel. */
+        this._hitKind = null;
         this.onGameOver = cfg.onGameOver ?? (() => {});
         this.startAt = Math.max(0, cfg.startAt ?? 0);
         this.practice = cfg.practice === true;
@@ -289,10 +309,11 @@ export class GameSession {
         const groundY = this._view().groundY;
         this._groundY = groundY;
 
-        // Dino (con el skin elegido por el user en AJUSTES).
+        // Dino, con el color y la ropa que lleva («Tu Dino»).
         // El aspecto de la época (T12): otro dibujo para lo mismo.
         const look = this.engine.getLook?.() ?? BASE_LOOK;
-        this.dino = new Dino({ skinId: this.skinId, reducedMotion: this.engine.reducedMotion, look });
+        this._look = look;
+        this.dino = new Dino({ skinId: this.skinId, outfitId: this.outfitId, reducedMotion: this.engine.reducedMotion, look });
         this.dino.y = groundY - DINO_SIZE.h;
         layers.gameLayer.addChild(this.dino);
         const startMode = this.startAt > 0 ? this._modes.modeAt(this.startAt) : DEFAULT_MODE;
@@ -317,6 +338,12 @@ export class GameSession {
             layers.gameLayer.addChildAt(this._mount.container, layers.gameLayer.getChildIndex(this.dino));
         }
 
+        // Los fósiles (T14): ni en práctica ni en una canción que el catálogo no conoce.
+        const fossils = this._fossilsHad === null || this.practice ? [] : fossilsOf(this.chart, this._playEndSec);
+        if (fossils.length > 0) {
+            this._fossils = createFossils({ fossils, had: this._fossilsHad, speed: this._speed, layer: layers.gameLayer, reducedMotion: this.engine.reducedMotion === true });
+        }
+
         // Portales y techo de los modos, POR DETRÁS del Dino y los obstáculos:
         // el Dino atraviesa el portal, no pasa por delante.
         this._gates = createModeGates({ changes: this._modes.changes, speed: this._speed });
@@ -331,6 +358,7 @@ export class GameSession {
         // HUD DOM (#hud-root). El hudLayer del canvas queda para el flash.
         this.hud = createHud();
         this.hud.setPractice?.(this.practice);
+        this.hud.setFossils?.(fossils.map((f) => ({ id: f.id, state: this._fossilsHad & (1 << f.id) ? 'had' : 'missing' })));
         this.hud.update(0, this.startAt, this._playEndSec);
         if (this.title) this.hud.setSong(this.title);
         // Reintento: "Intento N" al arrancar (se retira solo en `_tick`).
@@ -365,6 +393,12 @@ export class GameSession {
         for (const [id, { t, hint }] of firstOf) {
             if (countMechanicSeen(id) > MODE_FX.hintRuns) continue;
             this._mechanicCues.push({ t, label: hint.label, hint: touch ? hint.touch : hint.keys, color: hint.color });
+        }
+        // Y con los fósiles: cómo se coge el primero que falta de cada clase.
+        for (const how of ['high', 'wall']) {
+            const f = fossils.find((x) => x.how === how && !(this._fossilsHad & (1 << x.id)));
+            if (f === undefined || countMechanicSeen(`fossil:${how}`) > MODE_FX.hintRuns) continue;
+            this._mechanicCues.push({ t: f.t, ...FOSSIL_HINTS[how] });
         }
         this._mechanicCues.sort((a, b) => a.t - b.t);
         this.hud.setRoadmap?.({
@@ -418,7 +452,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._tunnel.container, this._gates.container, this._mount?.container, this.dino, ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._tunnel.container, this._gates.container, this._mount?.container, this.dino, ...(this._fossils?.nodes ?? []), ...this.spawner.prewarm()]);
         }
 
         // Ticker.
@@ -450,6 +484,7 @@ export class GameSession {
             this._bursts?.tick(dt);
             this.dino?.tickVisual(dt, SCENERY.menuSpeed * 2);
             this._tickMount(this._finalSongTime, dt, SCENERY.menuSpeed * 2);
+            this._fossils?.tick(this._finalSongTime, dt, this._view());
             this._tickSkyEpilogue(dt);
             return;
         }
@@ -529,7 +564,8 @@ export class GameSession {
         // del fotograma el obstáculo salía hasta un fotograma más allá (más, si
         // hubo un tirón) y parecía que no se habían tocado.
         const worldT = collided ? this._physics.time : songTime;
-        this.spawner.tick(worldT, dt, { width: view.width, groundY });
+        this.spawner.tick(worldT, dt, { width: view.width, groundY, rider: this.dino.mode === 'charge' ? this.dino : null });
+        this._fossils?.tick(worldT, dt, { width: view.width, groundY });
         this._gates.tick(worldT, dt, { width: view.width, groundY });
         this._tunnel.tick(worldT, { width: view.width, groundY });
         // El orbe al alcance del Dino en el aire se ilumina: "pulsa ahora".
@@ -727,9 +763,10 @@ export class GameSession {
             shown = next.mode;
         }
         // Sin cambio de reglas a la vista, el primer anillo de alguien que aún no
-        // lo conoce se anuncia igual, un par de compases antes.
+        // lo conoce se anuncia igual, un par de compases antes. También dentro de un
+        // modo: hasta el T14 solo corriendo, y ni el muro duro ni la pinza se explicaban nunca.
         let mechanic = null;
-        if (state === '') {
+        if (state !== 'warn') {
             const ahead = Math.max(MODE_FX.warnMinS, MODE_FX.warnBeats * beat);
             mechanic = this._mechanicCues.find((c) => shownTime >= c.t - ahead && shownTime <= c.t + 0.3) ?? null;
         }
@@ -859,6 +896,36 @@ export class GameSession {
                 upBias: 0.3,
             });
         }
+    }
+
+    /** Un fósil cogido (T14): se anota al momento, así que chocar después no lo quita. */
+    _onFossil({ id, x, y, owned }) {
+        if (!owned && !this._assisted) {
+            this._fossilsFound |= 1 << id;
+            this.hud.setFossil?.(id, 'new');
+            this._onFossilFound(id);
+        }
+        if (this.engine.reducedMotion) return;
+        for (const [count, color] of owned ? [[5, 0xd9bd92]] : [[12, 0xffd9a0], [6, 0xffffff]]) {
+            this._bursts.burst({ x, y, count, color, speedMin: 90, speedMax: 260, gravity: 380, lifeS: 0.55, upBias: 0.3 });
+        }
+    }
+
+    /**
+     * Por qué se ha chocado, si es algo que se aprende: lo que mató cuando el
+     * obstáculo tiene explicación, o cómo se juega el modo. El HUD ya lo dijo antes,
+     * pero en plena carrera no se lee; aquí sí.
+     * @returns {{ id: string, label: string, text: string } | null}
+     */
+    _lesson() {
+        const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+        const hint = this._hitKind === null ? undefined : this._look.hint(this._hitKind);
+        if (hint !== undefined) {
+            const early = hint.early !== undefined && (this.dino.chargeT >= 0 || this.dino.restT > 0);
+            return { id: hint.id ?? this._hitKind, label: hint.label, text: early ? hint.early : touch ? hint.touch : hint.keys };
+        }
+        const mode = MOVEMENT_MODES[this.dino.mode];
+        return mode.id === DEFAULT_MODE ? null : { id: `mode:${mode.id}`, label: mode.label, text: touch ? mode.hint.touch : mode.hint.keys };
     }
 
     /** Pasado el último obstáculo: rótulo y estallido de celebración. */
@@ -1024,7 +1091,16 @@ export class GameSession {
         // Muro de la embestida (T13): roto en este paso, ya no se choca.
         const smashed = dino.mode === 'charge' ? this.spawner.strikeAt(dino, t) : null;
         if (smashed !== null) this._onSmash(smashed, groundY);
-        const hit = this.spawner.collisionAt(box, t, groundY, bodyFigure(dino)) !== null
+        // Fósiles (T14): el alto lo coge el cuerpo; el de un muro, romperlo en el golpe. No
+        // tocan nada de lo que se juega: por eso el simulador no los tiene.
+        if (this._fossils !== null) {
+            const found = smashed !== null
+                ? this._fossils.smash(smashed.t, t, groundY, this._scoring.onBeatAt(smashed.t))
+                : dino.mode === DEFAULT_MODE ? this._fossils.touch(box, t, groundY) : null;
+            if (found !== null) this._onFossil(found);
+        }
+        this._hitKind = this.spawner.collisionAt(box, t, groundY, bodyFigure(dino));
+        const hit = this._hitKind !== null
             // Muros del túnel del vuelo, con la anchura del hitbox (flightCourse.js).
             || (!this._course.empty && this._course.collisionAt(box, t, groundY, this._speed.speedAt(t)));
         // Herramienta de dev (ui/devTools.js, solo en `import.meta.env.DEV`): con
@@ -1225,6 +1301,8 @@ export class GameSession {
                     percentage,
                     points: this.score,
                     scoring: SCORE_VERSION,
+                    // Los que se tienen de este nivel: el servidor los suma a los suyos.
+                    ...(this._fossilsHad !== null ? { fossils: this._fossilsHad | this._fossilsFound } : {}),
                 },
             }).then((res) => {
                 if (!res.ok) {
@@ -1256,6 +1334,8 @@ export class GameSession {
                 practice: this.practice,
                 counts: this.counts,
                 timing,
+                fossils: this._fossils === null ? null : { had: this._fossilsHad, found: this._fossilsFound },
+                lesson: reason === 'collision' ? this._lesson() : null,
                 // Rendimiento del intento (T05.4): fotogramas, tardíos, JS y calidad.
                 perf: this.engine.getPerf?.() ?? null,
             },
@@ -1343,6 +1423,8 @@ export class GameSession {
         if (this.spawner) this.spawner.dispose();
         if (this._gates) this._gates.dispose();
         if (this._tunnel) this._tunnel.dispose();
+        if (this._fossils) this._fossils.dispose();
+        this._fossils = null;
         if (this._mount) this._mount.dispose();
         if (this._bursts) this._bursts.dispose();
         if (this.hud) this.hud.dispose();
