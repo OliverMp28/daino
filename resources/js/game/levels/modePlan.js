@@ -57,6 +57,7 @@ import { OBSTACLE_KIND } from '../config.js';
 import { actionLeadS } from '../systems/physics.js';
 import { pickupTime } from './speedPlan.js';
 import { describeSegments } from './songCharacter.js';
+import { echoFit } from './echoCharter.js';
 
 /**
  * Reglas del plan de modos. Cambiar cualquiera altera los charts: sube
@@ -140,6 +141,9 @@ export const MODE_RULES = Object.freeze({
  *   offbeatFrom   Un contratiempo con un golpe de al menos esto se juega aunque no sea una
  *                 síncopa (si la dificultad ya tiene contratiempos).
  *   plainDebut    Sus primeras acciones (`introActions`) no llevan acento.
+ *   riff          Mide `c.riff` en el tramo: cuánto se repite su ritmo de una frase a otra.
+ *   maxS          Lo más que dura, si es menos que `MODE_RULES.maxS`.
+ *   ownCharter    Sus acciones las pone su propio charter: el de correr no entra en el tramo.
  *   moreApm       Acciones por minuto de más que corriendo: sin saltos de por medio, los
  *                 golpes que al correr hay que callar se tocan. Suma, y no multiplica: a
  *                 las dificultades bajas es a las que más golpes les callaba el salto.
@@ -169,6 +173,18 @@ export const MODE_CASTING = Object.freeze({
         climaxBonus: 0.05,
         moreApm: 40,
         offbeatFrom: 0.4,
+        plainDebut: true,
+    }),
+    // El duelo pide una conversación: un ritmo que la canción toca y vuelve a tocar igual.
+    // No pide contraste ni fuerza, así que da un momento a las estrofas con groove, donde
+    // los otros modos no tenían nada que hacer. Nunca es el clímax: la mitad es escuchar.
+    echo: Object.freeze({
+        event: (c) => (c.riff ?? 0) * c.rhythmic,
+        affinity: (c) => 0.4 * (c.riff ?? 0) + 0.2 * c.rhythmic + 0.12 * (1 - c.epic),
+        minDensity: 0.35,
+        riff: true,
+        maxS: 30,
+        ownCharter: true,
         plainDebut: true,
     }),
 });
@@ -223,8 +239,9 @@ export function planModes({ arc, model, profile, tMax }) {
     const changesAt = (bar) => arc.changes?.at(bar) != null;
 
     const candidates = [];
+    const listens = allowed.some(([id]) => MODE_CASTING[id].riff === true);
     for (const seg of arc.segments) {
-        const c = characters[seg.index];
+        const c = listens ? { ...characters[seg.index], riff: round3(echoFit(model, seg).fit) } : characters[seg.index];
         if (seg.index === 0 || seg.level < 1 || seg.t0 < from - 1e-6) continue;
         const next = arc.segments[seg.index + 1];
         if (!changesAt(seg.bar0) || (next !== undefined && !changesAt(next.bar0) && !seg.climax && !next.climax)) continue;
@@ -233,6 +250,7 @@ export function planModes({ arc, model, profile, tMax }) {
         for (const [modeId, rule] of allowed) {
             const cast = MODE_CASTING[modeId];
             if (span.open && cast.finale !== true) continue;
+            if (cast.maxS !== undefined && seg.t1 - seg.t0 > cast.maxS) continue;
             if (seg.climax && !rule.climax) continue;
             if (cast.event(c) < (seg.climax ? R.climaxMinContrast : R.minContrast)) continue;
             if (c.density < cast.minDensity) continue;
@@ -375,7 +393,8 @@ export function createModeGuide(plan, beatPeriodS) {
     const spanAt = (t) => plan.find((s) => t >= s.tIn && t < s.tOut) ?? null;
     // Un modo sin obstáculos en el registro (el vuelo: sus muros son el túnel) no
     // recibe acciones del charter de correr; lo juega su propio charter.
-    const freeSpans = plan.filter((s) => maxLead[s.mode] === undefined);
+    // El del duelo sí los tiene, y también los pone el suyo (echoCharter.js).
+    const freeSpans = plan.filter((s) => maxLead[s.mode] === undefined || MODE_CASTING[s.mode]?.ownCharter === true);
 
     return {
         plan,

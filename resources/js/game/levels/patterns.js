@@ -79,6 +79,8 @@ export const PAIR_GAP = Object.freeze({
     ringDuck: (speed, tol) => 0.2 + 110 / speed + tol,
     // Romper un muro no cansa: solo hay que poder soltar y volver a pulsar (T13).
     chargeCharge: (_speed, tol) => 0.12 + 2 * tol,
+    // Devolver una astilla tampoco (T16).
+    echoEcho: (_speed, tol) => 0.12 + 2 * tol,
 });
 
 /**
@@ -104,6 +106,7 @@ export const RING_RULES = Object.freeze({
 const SOLE_GAPS = Object.freeze({
     flip: Object.freeze({ gap: PAIR_GAP.flipFlip, calmS: 0.48, minGapK: 1 }),
     charge: Object.freeze({ gap: PAIR_GAP.chargeCharge, calmS: 0.4, minGapK: 0.55 }),
+    echo: Object.freeze({ gap: PAIR_GAP.echoEcho, calmS: 0, minGapK: 0 }),
 });
 
 /**

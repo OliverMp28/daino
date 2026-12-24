@@ -37,7 +37,7 @@ export const SCORE_RULES = Object.freeze({
 /**
  * @typedef {Object} ScoreTarget
  * @property {number} t           Instante de la acción.
- * @property {string} action      'jump' | 'duck' | 'flip' | 'charge' | 'hold'.
+ * @property {string} action      'jump' | 'duck' | 'flip' | 'charge' | 'echo' | 'hold'.
  * @property {number} doneAt      Instante en que ya se ha superado: su obstáculo ha pasado entero (o la nota termina).
  */
 
@@ -92,8 +92,8 @@ export function createScore(targets) {
     let onBeat = 0;
     let hitT = 0;
 
-    // En antigravedad cualquier botón invierte, en vuelo cualquiera sube y montado cualquiera embiste.
-    const anyButton = new Set(['flip', 'hold', 'charge']);
+    // En antigravedad cualquier botón invierte, en vuelo cualquiera sube, montado cualquiera embiste y en el duelo cualquiera ruge.
+    const anyButton = new Set(['flip', 'hold', 'charge', 'echo']);
     const matches = (action, input) => (anyButton.has(action) ? true : action === (input === 'duckStart' ? 'duck' : 'jump'));
 
     /** @returns {number} 1 si se superó sin clavarla. */

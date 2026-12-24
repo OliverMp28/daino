@@ -242,5 +242,6 @@ test('charter: anillos solo desde Normal y desde su etapa, tras un salto, necesa
             assert.deepEqual(normalizeChart(chart).warnings, [], `${label}: sin avisos`);
         }
     }
-    assert.ok(total >= 20, `anillos en los tres oficiales: ${total}`);
+    // Eran 20 hasta que el duelo de ecos (T16) ocupó dos de los tramos en que se corría.
+    assert.ok(total >= 15, `anillos en los tres oficiales: ${total}`);
 });

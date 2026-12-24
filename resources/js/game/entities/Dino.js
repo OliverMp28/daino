@@ -28,6 +28,9 @@ const FLY_TILT = Object.freeze({ climb: -0.24, dive: 0.18, rate: 16 });
 /** Montado (T13): cuánto se echa hacia delante al embestir (radianes). */
 const CHARGE_TILT = 0.16;
 
+/** Lo que se queda con la boca abierta al rugir (T16). */
+const ROAR_POSE_S = 0.17;
+
 /**
  * Mochila propulsora (Ola 6c): velocidad (1/s) con la que aparece al cruzar el
  * portal del vuelo y desaparece al salir, y cada cuánto parpadea la llama.
@@ -97,6 +100,8 @@ export class Dino extends Container {
         this._flameFrame = 0;
         /** Segundos desde que empezó la voltereta del doble salto (∞ = ninguna). */
         this._spinT = Infinity;
+        /** Segundos desde el último rugido (∞ = ninguno a la vista). */
+        this._roarT = Infinity;
     }
 
     /** Una capa del dibujo: mismo ancla (los pies) y misma rejilla que el cuerpo. */
@@ -152,6 +157,12 @@ export class Dino extends Container {
                 // Se agacha sobre el lomo y empuja: la estocada la da el mamut (Mount.js).
                 this._squashX = 1.14;
                 this._squashY = 0.86;
+                break;
+            case 'roar':
+                // Planta los pies y echa la cabeza adelante, con la boca abierta.
+                this._squashX = 1.12;
+                this._squashY = 0.94;
+                this._roarT = 0;
                 break;
             case 'climb':
                 // Impulso al empezar a subir; la inclinación la lleva `_tilt`.
@@ -242,7 +253,9 @@ export class Dino extends Container {
                 if (this.ducking) {
                     this._pose(this._runFrame === 0 ? 'dinoDuckA' : 'dinoDuckB');
                 } else {
-                    this._pose(this._runFrame === 0 ? 'dinoRunA' : 'dinoRunB');
+                    this._roarT += dt;
+                    const pose = this.mode === 'echo' && this._roarT < ROAR_POSE_S ? 'dinoRoar' : 'dinoRun';
+                    this._pose(`${pose}${this._runFrame === 0 ? 'A' : 'B'}`);
                 }
             } else {
                 // En el aire, o a lomos del mamut (con las patas recogidas).

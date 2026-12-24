@@ -310,13 +310,16 @@ test('reparto: cada modo va al momento que suena como él — antigravedad en el
         const analysis = contrastSong(bpm);
         const { report } = buildChart(analysis, { seed: 1, difficulty: 5 });
         const beat = 60 / bpm;
-        assert.deepEqual(report.modes.map((m) => m.mode), ['flip', 'fly', 'charge'], `${bpm} BPM`);
+        // El duelo de ecos (T16) no compite con ellos: si cabe, va a una estrofa que repite su ritmo.
+        const modes = report.modes.filter((m) => m.mode !== 'echo');
+        assert.deepEqual(modes.map((m) => m.mode), ['flip', 'fly', 'charge'], `${bpm} BPM`);
+        for (const m of report.modes) if (m.mode === 'echo') assert.ok(m.t1 <= report.climax.t0, `${bpm} BPM: el duelo no es el clímax`);
         // El portal va en la anacrusa: como mucho un beat antes del primer tiempo del tramo.
         const opens = (m, role) => m.t0 < startOf(analysis, role) && startOf(analysis, role) - m.t0 <= beat + 1e-6;
-        assert.ok(opens(report.modes[0], 'break'), `${bpm} BPM: la antigravedad abre el break`);
-        assert.ok(opens(report.modes[1], 'bridge'), `${bpm} BPM: el vuelo abre el puente`);
-        assert.equal(report.modes[2].t0, report.modes[1].t1, `${bpm} BPM: del túnel al mamut, por el mismo portal`);
-        assert.ok(report.modes[2].t0 < report.climax.t0 && report.modes[2].t1 > report.climax.t0, `${bpm} BPM: el mamut es el clímax`);
+        assert.ok(opens(modes[0], 'break'), `${bpm} BPM: la antigravedad abre el break`);
+        assert.ok(opens(modes[1], 'bridge'), `${bpm} BPM: el vuelo abre el puente`);
+        assert.equal(modes[2].t0, modes[1].t1, `${bpm} BPM: del túnel al mamut, por el mismo portal`);
+        assert.ok(modes[2].t0 < report.climax.t0 && modes[2].t1 > report.climax.t0, `${bpm} BPM: el mamut es el clímax`);
         for (const m of report.modes) assert.ok(m.score >= MODE_RULES.minScore, `${bpm} BPM: encaje ${m.score}`);
     }
 });
@@ -337,8 +340,8 @@ test('dificultad: Relajado solo embiste; Fácil, además, antigravedad; Normal y
     assert.ok(hard.modes[0].t0 < hard.climax.t0 && hard.modes[0].t1 > hard.climax.t0, 'Difícil cambia de modo en el clímax');
 
     assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[1].modes), ['charge']);
-    assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[2].modes).sort(), ['charge', 'flip']);
-    for (const d of [3, 4, 5]) assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[d].modes).sort(), ['charge', 'flip', 'fly']);
+    assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[2].modes).sort(), ['charge', 'echo', 'flip']);
+    for (const d of [3, 4, 5]) assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[d].modes).sort(), ['charge', 'echo', 'flip', 'fly']);
 });
 
 test('una canción que suena igual de principio a fin no tiene momentos; cada modo, como mucho una vez; el presupuesto crece con la duración', () => {
@@ -429,7 +432,7 @@ test('alrededor de un portal no hay acciones; el estreno espera y va espaciado (
             const label = `${bpm} BPM d${d}`;
             const beat = 60 / bpm;
             const runLead = actionLeadS(OBSTACLE_KIND.CACTUS_SMALL);
-            const leadOf = { flip: actionLeadS(OBSTACLE_KIND.CRYSTAL_FLOOR), charge: actionLeadS(OBSTACLE_KIND.WALL) };
+            const leadOf = { flip: actionLeadS(OBSTACLE_KIND.CRYSTAL_FLOOR), charge: actionLeadS(OBSTACLE_KIND.WALL), echo: actionLeadS(OBSTACLE_KIND.SHARD) };
             for (const m of report.modes) {
                 const inside = obstacles(chart).filter((e) => e.t >= m.t0 && e.t < m.t1);
                 const before = obstacles(chart).filter((e) => e.t < m.t0).at(-1);
@@ -442,6 +445,12 @@ test('alrededor de un portal no hay acciones; el estreno espera y va espaciado (
                 }
                 assert.ok(inside.length >= 4, `${label}: ${inside.length} acciones`);
                 assert.ok(inside.every((e) => OBSTACLE_KIND[e.kind].mode === m.mode), `${label}: dentro, solo lo suyo`);
+                assert.ok(m.t1 - inside.at(-1).t >= leadOf[m.mode] + MODE_RULES.exitClearS - 1e-3, `${label}: última acción pegada a la salida`);
+                if (m.mode === 'echo') {
+                    // Su estreno es una frase entera del gigante: hasta que acaba no hay nada que pulsar.
+                    assert.ok(inside[0].call >= m.t0 && inside[0].t - m.t0 >= 1.3, `${label}: la primera respuesta, tras una llamada entera`);
+                    continue;
+                }
                 if (m.mode === 'charge') assert.ok(inside.slice(0, MODE_RULES.introActions).every((e) => OBSTACLE_KIND[e.kind].accentOf === undefined), `${label}: estreno sin acentos`);
                 // Un cristal afilado (acento) está en la superficie que le toca, como uno normal.
                 if (m.mode === 'flip') inside.forEach((e, k) => assert.equal(OBSTACLE_KIND[e.kind].surface, k % 2 === 0 ? 'floor' : 'ceiling', `${label}: alternan en ${e.t}`));
@@ -523,8 +532,8 @@ test('los oficiales × 5 dificultades: jugables, con momentos contados y distint
             }
             if (report.difficulty === 5 || (report.difficulty === 4 && d === 5)) signatures.add(ids.join('+') || 'ninguno');
             // El playtest de la 6a: tres antigravedades en What's Up Danger se hacían repetitivas.
-            // Con tres modos distintos puede haber tres momentos, pero ninguno se repite (arriba).
-            if (file.startsWith('whats-up-danger')) assert.ok(ids.length <= 3, `${label}: ${ids.length} momentos`);
+            // Con cuatro modos distintos puede haber cuatro momentos, pero ninguno se repite (arriba).
+            if (file.startsWith('whats-up-danger')) assert.ok(ids.length <= 4, `${label}: ${ids.length} momentos`);
         }
     }
     // Cada canción es un mundo: en la dificultad máxima, los tres modos y varios repartos distintos.
@@ -550,8 +559,9 @@ test('playtest de la 6b: en What\'s Up Danger, Time y Dawn of Faith los modos y 
     // clímax empezaban a las 2:52, donde la música no cambia.
     const wud = await plan('whats-up-danger');
     // Desde el T13, además, el mamut entra con el estribillo de 1:41.6: los otros dos no se mueven.
-    assert.deepEqual(wud.modes, ['charge', 'fly', 'flip']);
-    const [charge, fly, flip] = wud.report.modes;
+    // Y desde el T16, antes que ninguno, un duelo de ecos en la estrofa que repite su ritmo.
+    assert.deepEqual(wud.modes, ['echo', 'charge', 'fly', 'flip']);
+    const [, charge, fly, flip] = wud.report.modes;
     near(charge.at, 101.6, 'embestida: entra con el estribillo (1:41.6)');
     near(wud.exitAt(charge), 119.3, 'embestida: sale con él (1:59.3)');
     near(fly.at, 131.9, 'vuelo: entra en la calma (2:11.9)');

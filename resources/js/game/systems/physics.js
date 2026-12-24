@@ -13,7 +13,7 @@
 // "Cuerpo" = cualquier objeto con los campos de `modes/body.js` (la entidad
 // Dino o el jugador virtual del simulador).
 
-import { CHARGE_MODE, GRAVITY, JUMP_VELOCITY } from '../config.js';
+import { GRAVITY, JUMP_VELOCITY } from '../config.js';
 import { MOVEMENT_MODES, movementMode } from './modes/index.js';
 import { DINO_CENTER_X, FIGURE } from './geometry.js';
 
@@ -84,11 +84,13 @@ export function applyTrigger(body, def) {
  * @param {object} body
  * @param {{ smash?: { faceX: number } }} def  Entrada de OBSTACLE_KIND.
  * @param {number} x
+ * @param {number} speedPxS  Velocidad del mundo en este instante.
  * @returns {string | null}  'smash' o null.
  */
-export function strikeObstacle(body, def, x) {
+export function strikeObstacle(body, def, x, speedPxS) {
     if (def.smash === undefined) return null;
-    return movementMode(body.mode).strike?.(body, def, x + def.smash.faceX - (DINO_CENTER_X + CHARGE_MODE.frontPx)) ?? null;
+    const mode = movementMode(body.mode);
+    return mode.strike?.(body, def, x + def.smash.faceX - (DINO_CENTER_X + mode.frontPx), speedPxS) ?? null;
 }
 
 /**

@@ -112,7 +112,8 @@ function spotsOf(chart) {
     const out = [];
     for (const e of chart.events) {
         const def = e.type === 'obstacle' ? OBSTACLE_KIND[e.kind] : undefined;
-        if (def === undefined || e.t < R.firstS) continue;
+        // (Lo de un duelo vuela: ahí no se esconde nada.)
+        if (def === undefined || def.timed === true || e.t < R.firstS) continue;
         if (def.smash !== undefined) {
             const ride = timeline.segments.findIndex((s) => e.t >= s.t0 && e.t < s.t1);
             const nth = (ridden.get(ride) ?? 0) + 1;

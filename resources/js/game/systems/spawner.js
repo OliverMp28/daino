@@ -257,13 +257,14 @@ export function createSpawner(cfg) {
          */
         strikeAt(body, songTime) {
             const nowD = profile.constant ? 0 : profile.distanceAt(songTime);
+            const speed = profile.speedAt(songTime);
             for (let i = 0; i < activeData.length; i++) {
                 const data = activeData[i];
                 if (data.def.smash === undefined || data.broken) continue;
                 const x = leftX(data, songTime, nowD);
-                if (strikeObstacle(body, data.def, x) === null) continue;
+                if (strikeObstacle(body, data.def, x, speed) === null) continue;
                 data.broken = true;
-                active[i].onSmashed?.(profile.speedAt(songTime));
+                active[i].onSmashed?.(speed);
                 return { kind: data.kind, def: data.def, x, t: data.t };
             }
             return null;

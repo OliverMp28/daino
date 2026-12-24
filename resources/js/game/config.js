@@ -288,6 +288,25 @@ export const CHARGE_MODE = Object.freeze({
 });
 
 /**
+ * Duelo de ecos (T16, modes/echo.js): el Dino ruge en cada golpe y devuelve una astilla.
+ *
+ *   frontPx     Dónde choca una astilla, por delante del centro del Dino: su morro.
+ *   leadS       Cuándo llega, tras su golpe: lo que se perdona al que pulsa tarde. Antes
+ *               del golpe se perdona lo mismo.
+ *   restS       Lo que tarda en volver a rugir quien ha rugido al aire. Más que la ventana
+ *               de una astilla: aporreando, alguna pasa entre dos rugidos.
+ *   doubleTapS  Como en la embestida: el mismo dedo que rebota no cuenta.
+ *   hardMs      Lo que perdonan, por cada lado, las astillas que hacen de acento.
+ */
+export const ECHO_MODE = Object.freeze({
+    frontPx: 46,
+    leadS: 0.15,
+    restS: 0.42,
+    doubleTapS: 0.1,
+    hardMs: Object.freeze([120, 105, 95, 85, 75, 68, 62, 56, 51, 47, 43]),
+});
+
+/**
  * Los muros de la embestida, en celdas del arte. Los tres tamaños se rompen igual: el
  * tamaño dice lo fuerte que suena ese golpe (levels/charter.js). Los DUROS son sus
  * acentos: solo ceden a una embestida recién lanzada, así que castigan lo mismo pulsar
@@ -350,7 +369,7 @@ export const MOUNT = Object.freeze({
 });
 
 /** Color de cada modo: su portal, su franja en el mapa de la canción y su aviso. */
-export const MODE_COLORS = Object.freeze({ run: 0x7fe6ff, flip: 0xc08bff, fly: 0xffd166, charge: 0x7dffb2 });
+export const MODE_COLORS = Object.freeze({ run: 0x7fe6ff, flip: 0xc08bff, fly: 0xffd166, charge: 0x7dffb2, echo: 0xff8434 });
 
 /**
  * Lo que rodea a un cambio de modo en la partida (solo visual).
@@ -528,6 +547,7 @@ const CRYSTAL_HIT_PARTS = Object.freeze([[6, 32, 6, 28], [16, 6, 16, 54], [36, 2
  *                              contratiempos;
  *                    'flip'    invertir la gravedad (el charter alterna suelo y techo);
  *                    'charge'  embestir; 'size', el mismo muro más bajo o más alto;
+ *                    'echo'    devolver una astilla del gigante (T16);
  *                    'accent'  variante de acento de otro kind (ver `accentOf`):
  *                              nunca se elige por papel, solo como acento.
  *   weight         Peso relativo entre kinds del MISMO papel (variedad
@@ -602,6 +622,7 @@ export const OBSTACLE_KIND = Object.freeze({
     ...sharpCrystals(),
     ...pinches(),
     ...walls(),
+    ...shards(),
 });
 
 /**
@@ -731,6 +752,25 @@ function walls() {
             },
         });
     }
+    return out;
+}
+
+/**
+ * Las astillas del duelo de ecos (T16). No van con el suelo: `timed` dice que vuelan por
+ * tiempo, y quien las dibuja es entities/Duel.js. Su cara llega al Dino `actionLeadS`
+ * después del golpe y un rugido la devuelve desde `smash.windowS` antes de eso.
+ */
+function shards() {
+    const thick = 8 * PIXEL_SCALE;
+    const w = 2 * (ECHO_MODE.frontPx + thick);
+    const faceX = w - thick;
+    const h = 24 * PIXEL_SCALE;
+    const shard = (ms, extra) => ({
+        w, h, altitude: 0, sprites: [], body: 'P', drawn: [[40, 270]], mode: 'echo', surface: 'floor', action: 'echo', weight: 1, timed: true,
+        actionLeadS: ms / 1000, smash: { faceX, windowS: (2 * ms) / 1000 }, hitParts: [[faceX, 0, thick, h]], ...extra,
+    });
+    const out = { SHARD: shard(ECHO_MODE.leadS * 1000, { role: 'echo' }) };
+    for (const ms of ECHO_MODE.hardMs) out[`SHARD_HARD_${ms}`] = shard(ms, { role: 'accent', accentOf: 'SHARD', precision: true });
     return out;
 }
 

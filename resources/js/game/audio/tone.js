@@ -82,3 +82,6 @@ export function streakStep(n, level) {
     const i = Math.max(0, n - 1);
     return MELODY[i % MELODY.length] + Math.min(level, 3);
 }
+
+/** Qué escalón toca cada golpe de un duelo de ecos (T16): una melodía por frase, y cada ronda más arriba. */
+export const duelStep = ({ nth, round }) => streakStep(nth + 1, Math.min(3, round));

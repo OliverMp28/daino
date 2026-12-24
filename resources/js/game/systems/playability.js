@@ -295,7 +295,7 @@ export function simulateRun(obstacles, speed, opts = {}) {
             const ahead = profile.constant ? (o.cross - tau) * profile.base : crossD[i] - nowD;
             const x = DINO_CENTER_X + ahead - o.def.w / 2;
             if (broken !== null) {
-                if (broken[i] === 0 && strikeObstacle(body, o.def, x) !== null) broken[i] = 1;
+                if (broken[i] === 0 && strikeObstacle(body, o.def, x, profile.speedAt(tau)) !== null) broken[i] = 1;
                 if (broken[i] === 1) continue;
             }
             if (obstacleHit(figure, dh, o.def, x, obstacleTopY(o.def, SIM_GROUND_Y), oh)) {
@@ -383,7 +383,8 @@ export function validatePlayability(obstacles, speed, opts = {}) {
     const runs = [...patterns];
     if (!profile.constant) {
         const adaptS = opts.adaptS ?? READER_ADAPT_S;
-        const reader = obstacles.map((o) => readerOffsetS(profile, o.t, o.cross - o.t, adaptS));
+        // Lo que vuela por tiempo (T16) no engaña a la vista cuando el mundo acelera.
+        const reader = obstacles.map((o) => (o.def.timed === true ? 0 : readerOffsetS(profile, o.t, o.cross - o.t, adaptS)));
         // Solo si la vista se equivoca en algún obstáculo añade algo jugarlo así.
         if (reader.some((e) => Math.abs(e) > 1e-4)) {
             for (const [name, offset] of patterns) runs.push([`vista-${name}`, (i) => (reader[i] ?? 0) + offset(i)]);

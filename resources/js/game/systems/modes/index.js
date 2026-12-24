@@ -51,14 +51,20 @@
 //           con `trigger`, como el anillo de salto). Decide si se activa y aplica su
 //           efecto; devuelve el gesto ('ring') o null. Un modo sin este gancho
 //           ignora los activadores.
-// @property {(body: object, def: object, gapPx: number) => string | null} [strike]
+// @property {(body: object, def: object, gapPx: number, speedPxS: number) => string | null} [strike]
 //           Opcional (T13): un kind que se rompe (con `smash`) está a `gapPx` de donde
 //           golpea el cuerpo. Decide si lo rompe; devuelve el gesto ('smash') o null.
+//           Recibe también la velocidad del mundo: lo que vuela por tiempo la necesita.
+// @property {(body: object) => boolean} [tooSoon]
+//           Tras chocar: ¿fue por pulsar antes de tiempo? Elige `hint.early` para el panel.
+// @property {number} [frontPx]
+//           Con `strike`: dónde golpea, por delante del centro del Dino.
 
 import { RUN_MODE } from './run.js';
 import { FLIP_MODE_DEF } from './flip.js';
 import { FLY_MODE_DEF } from './fly.js';
 import { CHARGE_MODE_DEF } from './charge.js';
+import { ECHO_MODE_DEF } from './echo.js';
 
 export { BODY_EVENT, bodyState } from './body.js';
 
@@ -67,6 +73,7 @@ export const MOVEMENT_MODES = Object.freeze({
     flip: FLIP_MODE_DEF,
     fly: FLY_MODE_DEF,
     charge: CHARGE_MODE_DEF,
+    echo: ECHO_MODE_DEF,
 });
 
 /** Modo con el que empieza todo nivel. */

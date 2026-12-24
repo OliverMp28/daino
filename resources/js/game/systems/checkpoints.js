@@ -10,7 +10,8 @@
 // segundos. Nunca dentro de un modo en el que importe lo de antes: en antigravedad, por
 // qué lado se corre depende de todo lo que se ha pulsado, y en el vuelo la altura
 // también. A lomos del mamut (T13) se va siempre igual (`steady`): ahí sí, y hacen falta,
-// porque puede entrar encadenado con otro modo y sumar un minuto.
+// porque puede entrar encadenado con otro modo y sumar un minuto. En un duelo de ecos (T16)
+// también, pero solo donde el gigante empieza a tocar: sin su llamada no hay qué devolver.
 //
 // Cómo se empieza: un compás antes (se oye el pulso y se ve venir lo primero), en el
 // suelo (o ya montado) y sin nada encima. Lo que quedaba antes del punto de control no se coloca;
@@ -33,6 +34,8 @@ export const CHECKPOINT_RULES = Object.freeze({
     leadBeats: 4,
     leadMinS: 1.6,
     leadMaxS: 2.4,
+    /** Ante la llamada de un duelo basta con esto: la llamada entera ya es la espera. */
+    callLeadS: 1.2,
     /** La acción de un primer tiempo puede ir unas centésimas antes que él. */
     slackS: 0.05,
     /** Con menos de esto por jugar no merece un punto de control. */
@@ -72,6 +75,7 @@ export function checkpointsOf(chart, rules = CHECKPOINT_RULES) {
         // La entrada de un modo: se empieza corriendo, un compás antes del portal.
         const fromRun = seg.mode !== 'run' && before?.mode === 'run';
         if (fromRun) out.push({ at: seg.t0, t: Math.max(before.t0, seg.t0 - lead), from: seg.t0 });
+        for (const r of callsIn(chart.events, seg, rules.minGapS)) out.push({ at: r.callT, t: r.callT - Math.min(lead, rules.callLeadS), from: r.from });
         if (movementMode(seg.mode).steady !== true) return;
         // La salida de un modo (a correr, o al mamut): ya en el siguiente, con el compás
         // limpio después del portal.
@@ -96,6 +100,25 @@ export function checkpointsOf(chart, rules = CHECKPOINT_RULES) {
     return out
         .filter((c) => c.at >= rules.firstS && lastAction - c.from >= rules.tailS)
         .sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Las llamadas de un duelo desde las que se puede empezar: cuándo suena su primer golpe y
+ * cuál es la primera respuesta. La primera no: ya está la entrada del modo.
+ */
+function callsIn(events, seg, minGapS) {
+    const out = [];
+    let answered = -Infinity;
+    let mark = seg.t0;
+    for (const e of events) {
+        if (e.call === undefined || e.t < seg.t0 || e.t >= seg.t1) continue;
+        if (e.call > answered && e.call - mark >= minGapS) {
+            out.push({ callT: e.call, from: e.t });
+            mark = e.call;
+        }
+        answered = e.t;
+    }
+    return out;
 }
 
 /**

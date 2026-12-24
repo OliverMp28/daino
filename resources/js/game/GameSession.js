@@ -78,7 +78,8 @@ import { createSpeedCues } from './systems/speedCues.js';
 import { playEndSec } from './systems/runEnd.js';
 import { SCORE_VERSION, createScore, scoreTargets } from './systems/scoring.js';
 import { createStreak } from './systems/streak.js';
-import { createSongTone, streakStep } from './audio/tone.js';
+import { callOver } from './audio/motif.js';
+import { createSongTone, duelStep, streakStep } from './audio/tone.js';
 import { createWake } from './entities/Wake.js';
 import { createTimingLog } from './systems/timingLog.js';
 import { planSky } from './scenes/skyClock.js';
@@ -89,6 +90,8 @@ import { createBurstEmitter } from './entities/ParticleLayer.js';
 import { createModeGates } from './entities/ModeGates.js';
 import { createFlightTunnel } from './entities/FlightTunnel.js';
 import { createMount } from './entities/Mount.js';
+import { UnseenObstacle, createDuel } from './entities/Duel.js';
+import { DUEL, duelsOf, turnAt } from './systems/duelPath.js';
 import { createFossils } from './entities/Fossils.js';
 import { fossilsOf } from './systems/fossils.js';
 import { createFlightCourse } from './systems/flightCourse.js';
@@ -105,7 +108,7 @@ import {
     DT_CAP_S, DINO_SIZE, MODE_COLORS,
     SHAKE, HITSTOP_S, DEATH_FLASH, SCENERY, RUN_DUST,
     PHYSICS_STEP_S, MAX_PHYSICS_CATCHUP_S, DROP_FX, ON_BEAT, GEAR_FX, MODE_FX, FLY_JET, JUMP_RING_FX, DOUBLE_JUMP_FX,
-    CHARGE_MODE, MOUNT, SMASH_FX, WALL, PIXEL_SCALE,
+    CHARGE_MODE, ECHO_MODE, MOUNT, OBSTACLE_KIND, SMASH_FX, WALL, PIXEL_SCALE,
 } from './config.js';
 import { request as apiRequest } from '../api/client.js';
 import { rgbToNumber } from './scenes/color.js';
@@ -113,6 +116,9 @@ import { Graphics } from 'pixi.js';
 
 /** Niveles de los efectos si el engine no tiene director (pruebas con un engine de mentira). */
 const FX_ON = new Proxy({}, { get: () => 1 });
+
+/** En un duelo (T16), a quién le toca: lo dice el HUD. */
+const DUEL_TURNS = Object.freeze({ call: 'Escucha', answer: 'Devuélveselo' });
 
 /** Cómo se coge un fósil, por dónde está (systems/fossils.js). */
 const FOSSIL_HINTS = Object.freeze({
@@ -275,6 +281,9 @@ export class GameSession {
         this._tunnel = null;
         /** El mamut de la embestida (T13), si el nivel la tiene. */
         this._mount = null;
+        /** El gigante de los duelos de ecos (T16) y sus tramos. */
+        this._duel = null;
+        this._duels = [];
         /** Golpe de cámara del último muro roto: cuánto y desde hace cuánto. */
         this._smashKick = 0;
         this._smashT = Infinity;
@@ -343,7 +352,10 @@ export class GameSession {
             events: this.chart.events,
             speed: this._speed,
             layer: layers.gameLayer,
-            createObstacle: (kind) => new Obstacle(kind, look, { still: this.engine.reducedMotion === true }),
+            // Las astillas de un duelo las pinta el duelo: van por tiempo y no con el suelo.
+            createObstacle: (kind) => (OBSTACLE_KIND[kind].timed === true
+                ? new UnseenObstacle()
+                : new Obstacle(kind, look, { still: this.engine.reducedMotion === true })),
         });
 
         // El mamut (T13), justo detrás del Dino.
@@ -351,6 +363,24 @@ export class GameSession {
         if (rides.length > 0) {
             this._mount = createMount({ rides, reducedMotion: this.engine.reducedMotion === true });
             layers.gameLayer.addChildAt(this._mount.container, layers.gameLayer.getChildIndex(this.dino));
+        }
+
+        // El gigante del duelo (T16), detrás del Dino; lo que vuela, por delante de todo.
+        this._duels = duelsOf(this.chart, this._modes.segmentsOf('echo'));
+        if (this._duels.length > 0) {
+            this._duel = createDuel({
+                duels: this._duels,
+                difficulty: this.chart.difficulty?.level ?? 3,
+                reducedMotion: this.engine.reducedMotion === true,
+                on: {
+                    blow: (hit, x, y) => this._onBlow(hit, x, y),
+                    land: (x) => this._onGiantLands(x),
+                    home: (x, y, healed) => this._onShardHome(x, y, healed),
+                    sing: (duel, x, y) => this._onGiantSings(duel, x, y),
+                },
+            });
+            layers.gameLayer.addChildAt(this._duel.back, layers.gameLayer.getChildIndex(this.dino));
+            layers.gameLayer.addChild(this._duel.front);
         }
 
         // Los fósiles (T14): ni en práctica ni en una canción que el catálogo no conoce.
@@ -468,7 +498,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._tunnel.container, this._gates.container, this._mount?.container, this.dino, ...(this._fossils?.nodes ?? []), ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...this.spawner.prewarm()]);
         }
 
         // Ticker.
@@ -605,6 +635,7 @@ export class GameSession {
         // Visual del Dino (frames de carrera, squash) y bursts vivos.
         this.dino.tickVisual(dt, this._speedPxS);
         this._tickMount(songTime, dt, this._speedPxS);
+        this._duel?.tick(songTime, dt, { width: view.width, groundY, rider: this.dino.mode === 'echo' ? this.dino : null });
         const cool = this.engine.getFxColors?.()?.cool;
         this._wake?.tick(dt, { level: this._streak.level, speed: this._speedPxS, tint: cool ? rgbToNumber(cool) : ON_BEAT.color });
         this._bursts.tick(dt);
@@ -781,7 +812,10 @@ export class GameSession {
         let state = mode === 'run' ? '' : 'on';
         let shown = mode;
         const warnS = next?.mode === 'run' ? Math.max(1.5, 3 * beat) : Math.max(MODE_FX.warnMinS, MODE_FX.warnBeats * beat);
-        if (next !== null && next.t - shownTime <= warnS) {
+        // En un duelo, a quién le toca: es lo único que hay que saber hasta la última astilla,
+        // aunque ya asome la salida.
+        const turn = mode === 'echo' ? turnAt(this._duels.find((d) => shownTime < d.t1) ?? this._duels[0], shownTime) : null;
+        if (turn === null && next !== null && next.t - shownTime <= warnS) {
             state = 'warn';
             shown = next.mode;
         }
@@ -789,11 +823,11 @@ export class GameSession {
         // lo conoce se anuncia igual, un par de compases antes. También dentro de un
         // modo: hasta el T14 solo corriendo, y ni el muro duro ni la pinza se explicaban nunca.
         let mechanic = null;
-        if (state !== 'warn') {
+        if (state !== 'warn' && turn === null) {
             const ahead = Math.max(MODE_FX.warnMinS, MODE_FX.warnBeats * beat);
             mechanic = this._mechanicCues.find((c) => shownTime >= c.t - ahead && shownTime <= c.t + 0.3) ?? null;
         }
-        const cue = mechanic !== null ? `mechanic:${mechanic.label}` : `${state}:${shown}`;
+        const cue = mechanic !== null ? `mechanic:${mechanic.label}` : `${state}:${shown}:${turn ?? ''}`;
         if (cue === this._modeCue) return;
         this._modeCue = cue;
         if (mechanic !== null) {
@@ -802,7 +836,7 @@ export class GameSession {
         }
         this.hud.setMode?.({
             state,
-            label: state === '' ? '' : MOVEMENT_MODES[shown].label,
+            label: turn !== null ? DUEL_TURNS[turn] : state === '' ? '' : MOVEMENT_MODES[shown].label,
             color: MODE_COLORS[shown] ?? MODE_COLORS.run,
             hint: state === 'warn' && shown !== 'run' ? (this._modeHints[shown] ?? '') : '',
         });
@@ -923,6 +957,62 @@ export class GameSession {
         }
     }
 
+    /** Una astilla devuelta (T16): el rugido ya ha sonado; aquí, la chispa donde se cruzan. */
+    _onReturn({ t }, songTime) {
+        this._duel?.giveBack(t, songTime);
+        if (this.engine.reducedMotion) return;
+        this._bursts.burst({
+            x: DINO_CENTER_X + ECHO_MODE.frontPx + 60,
+            y: this._groundY - DUEL.mouthPx - 10,
+            count: 9,
+            color: 0xffd24a,
+            speedMin: 140,
+            speedMax: 380,
+            gravity: 260,
+            lifeS: 0.32,
+            upBias: 0.25,
+        });
+    }
+
+    /** Un golpe de la llamada: el gigante da en el suelo y suena la nota que habrá que devolver. */
+    _onBlow(hit, x, y) {
+        const freq = this._tone?.noteAt(hit.call, duelStep(hit)) ?? null;
+        this._sound('blow', { songT: hit.call, freq });
+        if (this.engine.reducedMotion) return;
+        this._smashT = 0;
+        this._smashKick = SMASH_FX.kickPx * 0.5;
+        this._bursts.burst({ x, y: y - 4, count: 8, color: 0x9d98b8, speedMin: 70, speedMax: 240, gravity: 520, lifeS: 0.4, upBias: 0.55 });
+    }
+
+    /** El gigante ha caído del cielo: el suelo lo nota. */
+    _onGiantLands(x) {
+        this._sound('land');
+        if (this.engine.reducedMotion) return;
+        this._smashT = 0;
+        this._smashKick = SMASH_FX.kickPx * 2.2;
+        for (const dx of [-90, -30, 30, 90]) {
+            this._bursts.burst({ x: x + dx, y: this._groundY - 4, count: 9, color: dx % 60 === 0 ? 0xf2f5ff : 0x9d98b8, speedMin: 90, speedMax: 360, gravity: 560, lifeS: 0.55, upBias: 0.6 });
+        }
+    }
+
+    /** Una astilla ha vuelto a su grieta, que se cierra en oro. */
+    _onShardHome(x, y, healed) {
+        this._sound('mend', { freq: this._tone?.noteAt(this._physics.time ?? 0, 5 + healed) ?? null });
+        if (this.engine.reducedMotion) return;
+        this._bursts.burst({ x, y, count: 10, color: 0xffd24a, speedMin: 80, speedMax: 260, gravity: 420, lifeS: 0.45, upBias: 0.3 });
+    }
+
+    /** Ya no le queda ninguna grieta: canta, y el mundo le contesta. */
+    _onGiantSings({ singT }, x, y) {
+        const beat = this.chart.music.beatPeriodS || 0.5;
+        if (this._tone !== null) this._sound('sing', { songT: singT, notes: callOver(this._tone.noteAt(singT, 0) / 2), gapS: beat > 0.4 ? beat / 2 : beat });
+        this.engine.answerWorld?.(4);
+        if (this.engine.reducedMotion) return;
+        for (const [count, color] of [[16, 0xffd24a], [8, 0xffffff]]) {
+            this._bursts.burst({ x, y, count, color, speedMin: 90, speedMax: 320, gravity: 120, lifeS: 0.9, upBias: 0.5 });
+        }
+    }
+
     /** Un fósil cogido (T14): se anota al momento, así que chocar después no lo quita. */
     _onFossil({ id, x, y, owned }) {
         if (!owned && !this._assisted) {
@@ -952,7 +1042,9 @@ export class GameSession {
             return { id: hint.id ?? this._hitKind, label: hint.label, text: early ? hint.early : touch ? hint.touch : hint.keys };
         }
         const mode = MOVEMENT_MODES[this.dino.mode];
-        return mode.id === DEFAULT_MODE ? null : { id: `mode:${mode.id}`, label: mode.label, text: touch ? mode.hint.touch : mode.hint.keys };
+        if (mode.id === DEFAULT_MODE) return null;
+        const early = mode.hint.early !== undefined && (mode.tooSoon?.(this.dino) ?? this.dino.restT > 0);
+        return { id: `mode:${mode.id}`, label: mode.label, text: early ? mode.hint.early : touch ? mode.hint.touch : mode.hint.keys };
     }
 
     /** Pasado el último obstáculo: rótulo y estallido de celebración. */
@@ -997,7 +1089,9 @@ export class GameSession {
     _onHit(t) {
         const { count, level, up, answer } = this._streak.hit();
         const note = (step) => this._tone?.noteAt(t, step) ?? null;
-        this._sound('beat', { songT: t, freq: note(streakStep(count, level)), level });
+        // En un duelo se contesta con la misma melodía que tocó el gigante.
+        const asked = this._duel?.hitAt(t) ?? null;
+        this._sound('beat', { songT: t, freq: note(asked !== null ? duelStep(asked) : streakStep(count, level)), level });
         if (up && this._tone !== null) this._sound('rise', { notes: [note(3), note(5), note(7)] });
         if (answer) this.engine.answerWorld?.(level);
     }
@@ -1011,6 +1105,10 @@ export class GameSession {
     _soundGesture(gesture) {
         if (gesture === 'jump' || gesture === 'flip' || gesture === 'climb') this._sound('jump');
         else if (gesture === 'duck' || gesture === 'ring') this._sound(gesture);
+        else if (gesture === 'roar') {
+            this._sound('roar');
+            this._duel?.roar();
+        }
     }
 
     /** Puntos de la partida hasta ahora. */
@@ -1141,9 +1239,16 @@ export class GameSession {
                 box = bodyHitbox(dino, this._hitbox);
             }
         }
-        // Muro de la embestida (T13): roto en este paso, ya no se choca.
+        // El rugido que esperaba a que descansara (T16).
+        if (dino.mode === 'echo' && events & BODY_EVENT.BUFFERED) {
+            dino.onGesture('roar');
+            this._soundGesture('roar');
+        }
+        // Muro de la embestida (T13): roto en este paso, ya no se choca. Una astilla, devuelta.
         const smashed = dino.mode === 'charge' ? this.spawner.strikeAt(dino, t) : null;
         if (smashed !== null) this._onSmash(smashed, groundY);
+        const given = dino.mode === 'echo' ? this.spawner.strikeAt(dino, t) : null;
+        if (given !== null) this._onReturn(given, t);
         // Fósiles (T14): el alto lo coge el cuerpo; el de un muro, romperlo en el golpe. No
         // tocan nada de lo que se juega: por eso el simulador no los tiene.
         if (this._fossils !== null) {
@@ -1485,6 +1590,8 @@ export class GameSession {
         if (this._fossils) this._fossils.dispose();
         this._fossils = null;
         if (this._mount) this._mount.dispose();
+        this._duel?.dispose();
+        this._duel = null;
         this._wake?.dispose();
         this._wake = null;
         if (this._bursts) this._bursts.dispose();

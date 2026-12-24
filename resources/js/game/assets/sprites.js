@@ -57,6 +57,20 @@ const dinoJump = [
     '.....................',
 ];
 
+// Rugiendo (T16): el hocico arriba y la mandíbula abajo.
+const DINO_ROAR_HEAD = [
+    '...........WWWWWWWWWW',
+    '...........WWKKWWWWWW',
+    '...........WWWWWWWWWW',
+    '...........WWWWWwwww.',
+    '...........WWWWKK....',
+    '...........WWWWWKKww.',
+    '..........CWWWWWwww..',
+    ...DINO_HEAD.slice(7),
+];
+const dinoRoarA = [...DINO_ROAR_HEAD, ...dinoRunA.slice(17)];
+const dinoRoarB = [...DINO_ROAR_HEAD, ...dinoRunB.slice(17)];
+
 // Muerto: ojo en X (hueco) y las dos patas plantadas.
 const dinoDead = [
     '...........WWWWWWWWW.',
@@ -658,7 +672,7 @@ const chevronDown = chevronUp.slice().reverse();
  * pruebas de colisión los leen tal cual para comparar lo que se ve con lo que choca.
  */
 export const SPRITES = Object.freeze(withLazy({
-    dinoRunA, dinoRunB, dinoJump, dinoDead, dinoJumpDead, dinoDuckA, dinoDuckB, dinoDuckDead,
+    dinoRunA, dinoRunB, dinoRoarA, dinoRoarB, dinoJump, dinoDead, dinoJumpDead, dinoDuckA, dinoDuckB, dinoDuckDead,
     jetpack, jetFlameA, jetFlameB, jetFlameIdle,
     cactusSmall, cactusWide, ...cactusRows,
     pteroA, pteroM, pteroB, jellyA, jellyB,

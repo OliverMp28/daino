@@ -5,7 +5,7 @@
 // ese número (con ±25 ms un Extremo se pasa una de cada dos veces; con ±35, una de
 // cada cien), así que conviene poder MEDIRLO en quien juega en vez de suponerlo.
 //
-// Cada salto o inversión se empareja con la acción de su tipo más cercana del
+// Cada salto, inversión, golpe o rugido se empareja con la acción de su tipo más cercana del
 // chart y se anota la diferencia. Los agachados no cuentan (agacharse antes es
 // gratis y lo normal es adelantarse mucho) ni las notas del vuelo (se corrigen
 // mirando el túnel). Puro: sin Pixi ni audio.
@@ -17,7 +17,7 @@ const MATCH_WINDOW_S = 0.2;
  * @param {Array<{ t: number, action: string }>} targets  Acciones del chart, ordenadas por instante.
  */
 export function createTimingLog(targets) {
-    const list = targets.filter((x) => x.action === 'jump' || x.action === 'flip' || x.action === 'charge');
+    const list = targets.filter((x) => x.action === 'jump' || x.action === 'flip' || x.action === 'charge' || x.action === 'echo');
     const used = new Uint8Array(list.length);
     let cursor = 0;
     let n = 0;

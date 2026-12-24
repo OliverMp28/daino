@@ -172,7 +172,7 @@ export const ACCENT_RULES = Object.freeze({
      * muro duro cabe en cualquier golpe, y sin tope el tramo entero salía de muros duros
      * (29 de 34 en What's Up Danger): si todo es un acento, nada lo es.
      */
-    maxShare: Object.freeze({ charge: 0.4 }),
+    maxShare: Object.freeze({ charge: 0.4, echo: 0.4 }),
     /** Presupuesto mínimo de los acentos, en fracción del de la dificultad. */
     minBudgetShare: 0.15,
     /** Por debajo de esta fracción del presupuesto, se prueba la cuota siguiente. */

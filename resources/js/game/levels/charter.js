@@ -21,6 +21,8 @@
 //   modePlan     qué momentos de la canción cambian las reglas del cuerpo y con
 //                qué modo (antigravedad, vuelo), según cómo suena cada tramo (Ola 6)
 //   flightCharter  las notas mantenidas de cada tramo de vuelo (Ola 6b)
+//   echoCharter  las frases de un duelo de ecos: qué toca el gigante y qué se le
+//                devuelve (T16)
 //   patterns     compás a compás: dónde va cada acción y cuál, con memoria de
 //                frases (un riff que vuelve es un patrón que vuelve)
 //   accents      qué golpes fuertes llevan una variante que exige precisión y
@@ -40,7 +42,7 @@
 // volver a frenar hasta el clímax, y el clímax es lo más denso y lo más rápido
 // antes de soltar en la outro.
 
-import { OBSTACLE_KIND, speedFromBpm } from '../config.js';
+import { ECHO_MODE, OBSTACLE_KIND, speedFromBpm } from '../config.js';
 import { actionLeadS } from '../systems/physics.js';
 import { toSimHolds, toSimModes, toSimObstacles, toSimTriggers, validatePlayability, readerOffsetS } from '../systems/playability.js';
 import { createFlightCourse, flightMargin } from '../systems/flightCourse.js';
@@ -51,6 +53,7 @@ import { accentVariant, assignAccents } from './accents.js';
 import { createContextMargins, createReferenceOdds, hazardOf, referencePassRate } from './challenge.js';
 import { MODE_CASTING, MODE_RULES, createModeGuide, modeEvents, planModes } from './modePlan.js';
 import { chartHolds } from './flightCharter.js';
+import { chartEchoes } from './echoCharter.js';
 import { assignRingKinds } from './rings.js';
 import { planFx } from './fxPlan.js';
 import { Seeded } from './Seed.js';
@@ -155,6 +158,8 @@ export function gameplayTempo(bpm) {
  * @property {Array<{ t0: number, notes: number, chained: number, melody: boolean }>} flights
  *           Cada tramo de vuelo: sus notas, cuántas se encadenan por el aire y si
  *           sus alturas siguieron a la melodía (antes de reparar).
+ * @property {Array<{ t0: number, rounds: Array<{ callT: number, answerT: number, endT: number, hits: number }> }>} duels
+ *           Cada duelo de ecos y sus rondas (antes de reparar).
  * @property {number} rings           Anillos de salto.
  * @property {import('./accents.js').AccentSummary} accents  Saltos con acento y su exigencia (antes de reparar).
  */
@@ -227,12 +232,19 @@ export function buildChart(analysis, opts = {}) {
     let repaired = 0;
     let accents = { accents: 0, hazard: 0, budget: 0, scale: 0, share: 0, rest: 0 };
     const flights = [];
+    const duels = [];
     if (tMax > tMin && model.bars.length > 0) {
         actions = chartActions(ctx);
         const before = actions.length;
         actions = fillLongRests(actions, ctx);
         fillers = actions.length - before;
         relieved = applyRelief(actions, ctx);
+        for (const span of plan) {
+            if (span.mode !== 'echo') continue;
+            const duel = chartEchoes({ span, model, profile, unlocked, lastT: span.tOut - ECHO_MODE.leadS - MODE_RULES.exitClearS });
+            actions = [...actions, ...duel.actions].sort((a, b) => a.t - b.t);
+            duels.push({ t0: span.tIn, rounds: duel.rounds });
+        }
         assignKinds(actions, ctx);
         assignRingKinds(actions, ctx);
         for (const span of plan) {
@@ -264,7 +276,9 @@ export function buildChart(analysis, opts = {}) {
     const events = [
         ...structure,
         ...holds.map((h) => ({ t: h.t, type: 'hold', until: h.until })),
-        ...actions.map((a) => ({ t: round3(a.t), type: 'obstacle', kind: a.kind })),
+        ...actions.map((a) => (a.call === undefined
+            ? { t: round3(a.t), type: 'obstacle', kind: a.kind }
+            : { t: round3(a.t), type: 'obstacle', kind: a.kind, call: round3(a.call) })),
         // El aro de cada anillo, en el mismo instante que su obstáculo (Ola 6c).
         ...actions.filter((a) => a.type === 'ring').map((a) => ({ t: round3(a.t), type: 'obstacle', kind: a.ring })),
     ].sort((a, b) => (a.t - b.t) || (EVENT_ORDER[a.type] - EVENT_ORDER[b.type]));
@@ -306,6 +320,7 @@ export function buildChart(analysis, opts = {}) {
             modes: plan.map((s) => ({ mode: s.mode, t0: s.tIn, t1: s.tOut, at: s.at, score: s.score })),
             holds: holds.length,
             flights,
+            duels,
             rings: actions.filter((a) => a.type === 'ring').length,
             accents,
         },

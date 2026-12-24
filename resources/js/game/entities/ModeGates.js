@@ -29,18 +29,19 @@ const MARGIN_PX = 200;
 /**
  * Flechas de cada portal, de arriba abajo: qué hace el modo que empieza. Invertir
  * la gravedad (arriba y abajo), subir (arriba, arriba), ir de frente (adelante,
- * adelante: tumbadas, una tras otra) o volver a correr (abajo). Un modo nuevo sin
- * entrada usa las de la antigravedad.
+ * adelante: tumbadas, una tras otra), lo que viene y vuelve (una a cada lado) o volver a
+ * correr (abajo). Un modo nuevo sin entrada usa las de la antigravedad.
  */
 const PORTAL_MARKS = Object.freeze({
     run: Object.freeze(['chevronDown']),
     flip: Object.freeze(['chevronUp', 'chevronDown']),
     fly: Object.freeze(['chevronUp', 'chevronUp']),
     charge: Object.freeze(['chevronUp', 'chevronUp']),
+    echo: Object.freeze(['chevronUp', 'chevronUp']),
 });
 
-/** Los portales cuyas flechas van tumbadas, hacia delante. */
-const FORWARD_MARKS = Object.freeze({ charge: true });
+/** Los portales cuyas flechas van tumbadas: hacia dónde cada una (1, adelante). */
+const SIDE_MARKS = Object.freeze({ charge: Object.freeze([1, 1]), echo: Object.freeze([-1, 1]) });
 
 /** Textura del techo del pasillo de cada modo (la línea en su color). */
 const CEILING_TEXTURE = Object.freeze({ flip: 'ceiling', fly: 'ceilingFly' });
@@ -152,7 +153,7 @@ export function createModeGates({ changes, speed }) {
                 p.ring.scale.set(PIXEL_SCALE, PIXEL_SCALE * (1 + 0.03 * pulse));
                 // Flechas centradas en la mitad del aro, separadas 52 unidades.
                 const marks = PORTAL_MARKS[gate.mode] ?? PORTAL_MARKS.flip;
-                const forward = FORWARD_MARKS[gate.mode] === true;
+                const sides = SIDE_MARKS[gate.mode];
                 const mid = -p.height * 0.5;
                 p.marks.forEach((m, k) => {
                     m.visible = k < marks.length;
@@ -160,8 +161,8 @@ export function createModeGates({ changes, speed }) {
                     m.texture = getTexture(marks[k]);
                     m.tint = color;
                     const step = k - (marks.length - 1) / 2;
-                    m.rotation = forward ? Math.PI / 2 : 0;
-                    m.position.set(forward ? step * 34 : 0, mid + (forward ? 0 : step * 52));
+                    m.rotation = sides !== undefined ? (sides[k] * Math.PI) / 2 : 0;
+                    m.position.set(sides !== undefined ? step * 34 : 0, mid + (sides !== undefined ? 0 : step * 52));
                 });
             }
             for (let i = slot; i < portals.length; i++) portals[i].box.visible = false;

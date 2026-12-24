@@ -48,7 +48,9 @@ test('se empieza corriendo o montado, con un compás limpio antes de la primera 
     for (const { slug, chart } of OFFICIALS) {
         const timeline = createModeTimeline(chart.events);
         for (const c of checkpointsOf(chart)) {
-            assert.equal(MOVEMENT_MODES[timeline.modeAt(c.t)].steady, true, `${slug}: ${c.t} dentro de ${timeline.modeAt(c.t)}`);
+            // En un duelo de ecos (T16) solo donde el gigante empieza a tocar: sin su llamada no hay qué devolver.
+            const calls = chart.events.some((e) => e.call === c.at);
+            assert.ok(MOVEMENT_MODES[timeline.modeAt(c.t)].steady === true || calls, `${slug}: ${c.t} dentro de ${timeline.modeAt(c.t)}`);
             assert.ok(c.t >= 0 && c.t <= c.at);
             const first = playedFrom(chart, c).events.filter((e) => e.type === 'obstacle' || e.type === 'hold').map((e) => e.t).sort((a, b) => a - b)[0];
             assert.ok(first - c.t >= 1, `${slug}: solo ${(first - c.t).toFixed(2)} s hasta la primera acción desde ${c.t.toFixed(1)}`);

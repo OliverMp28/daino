@@ -124,6 +124,43 @@ const VOICES = {
         puff(k, at, { from: 3400, to: 500, q: 0.7, type: 'lowpass', peak: 0.24, attack: 0.001, decay: 0.13 });
     },
 
+    /** El gigante golpea (T16): piedra contra el suelo, con la nota que habrá que devolverle, una octava por debajo. */
+    blow: (k, at, { freq = null }) => {
+        tone(k, at, { freq: 128, to: 44, type: 'sine', peak: 0.3, attack: 0.002, decay: 0.2 });
+        puff(k, at, { from: 1500, to: 240, q: 0.7, type: 'lowpass', peak: 0.24, attack: 0.001, decay: 0.12 });
+        if (freq === null) return;
+        tone(k, at, { freq: freq / 2, type: 'triangle', peak: 0.25, attack: 0.004, decay: 0.42 });
+        tone(k, at, { freq, type: 'square', peak: 0.036, attack: 0.004, decay: 0.2 });
+    },
+
+    /** El Dino ruge: corto y ronco. La nota la pone el golpe clavado. */
+    roar: (k, at) => {
+        tone(k, at, { freq: 230, to: 128, type: 'sawtooth', peak: 0.07, attack: 0.008, decay: 0.13 });
+        puff(k, at, { from: 1700, to: 620, q: 1.8, peak: 0.42, attack: 0.006, decay: 0.12 });
+    },
+
+    /** Cae del cielo. */
+    land: (k, at) => {
+        tone(k, at, { freq: 96, to: 28, type: 'sine', peak: 0.55, attack: 0.002, decay: 0.5 });
+        puff(k, at, { from: 1400, to: 110, q: 0.6, type: 'lowpass', peak: 0.34, attack: 0.001, decay: 0.38 });
+    },
+
+    /** Una grieta se cierra. */
+    mend: (k, at, { freq = null }) => {
+        tone(k, at, { freq: freq ?? 1320, type: 'sine', peak: 0.06, attack: 0.003, decay: 0.32 });
+        tone(k, at, { freq: (freq ?? 1320) * 2, type: 'sine', peak: 0.022, attack: 0.003, decay: 0.22 });
+    },
+
+    /** El gigante canta: la misma piedra, ya sin golpear. Una nota cada `gapS`, y la última se queda. */
+    sing: (k, at, { notes = [], gapS = 0.28 }) => {
+        notes.forEach((freq, i) => {
+            const decay = i === notes.length - 1 ? 1.2 : gapS * 1.3;
+            tone(k, at + i * gapS, { freq, type: 'triangle', peak: 0.2, attack: 0.02, decay });
+            tone(k, at + i * gapS, { freq: freq / 2, type: 'triangle', peak: 0.13, attack: 0.03, decay });
+            tone(k, at + i * gapS, { freq, type: 'sawtooth', peak: 0.022, attack: 0.04, decay: decay * 0.8, detune: 5 });
+        });
+    },
+
     /** Un fósil: dos notas altas, como una moneda. */
     fossil: (k, at, { notes = [988, 1319] }) => {
         notes.forEach((freq, i) => {
@@ -171,7 +208,7 @@ const VOICES = {
 };
 
 /** Lo que va con el ritmo: con retraso de salida, se calla. */
-const RHYTHMIC = new Set(['jump', 'duck', 'ring', 'beat', 'smash']);
+const RHYTHMIC = new Set(['jump', 'duck', 'ring', 'beat', 'smash', 'blow', 'roar', 'mend', 'sing']);
 
 export const SOUND_NAMES = Object.freeze(Object.keys(VOICES));
 

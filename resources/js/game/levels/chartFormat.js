@@ -82,6 +82,13 @@
 // el golpe en vez de esquivarse. El tramo puede llegar hasta el final de la canción, sin
 // portal de salida. Un cliente de formato 5 no conoce el modo y ya se negaría a cargarlo;
 // la versión sube para que lo diga por lo que es.
+//
+// Formato 7 (T16)
+// ---------------
+// El modo `echo` (duelo de ecos) y sus astillas (SHARD…): obstáculos que se DEVUELVEN
+// pulsando en el golpe. Cada uno lleva `call`, el instante en que el gigante tocó ese golpe
+// una frase antes; es solo lo que se enseña y se oye. Una astilla sin `call`, o con uno que
+// no va antes que ella, se juega igual: aparece sin llamada, con aviso.
 
 import { OBSTACLE_KIND } from '../config.js';
 import { isMovementMode } from '../systems/modes/index.js';
@@ -89,7 +96,7 @@ import { createModeTimeline } from '../systems/modeTimeline.js';
 import { FLY_MARGIN_RANGE } from '../systems/flightCourse.js';
 
 /** Versión mayor del formato que este cliente sabe interpretar (y la que genera). */
-export const CHART_FORMAT_VERSION = 6;
+export const CHART_FORMAT_VERSION = 7;
 
 /**
  * Versión del algoritmo de charting de este cliente. Súbela cuando cambie
@@ -145,9 +152,11 @@ export const CHART_FORMAT_VERSION = 6;
  * 71 saltos seguidos). Ni la densidad ni la exigencia cambian. 17: la embestida (T13):
  * en el tramo más a golpes y más grande de la canción el Dino va montado en un mamut,
  * más deprisa, y rompe un muro en cada golpe. La tienen todas las dificultades (es el
- * primer modo de Relajado), puede ser el clímax y puede acabar con la canción.
+ * primer modo de Relajado), puede ser el clímax y puede acabar con la canción. 18: el
+ * duelo de ecos (T16): donde la canción repite un ritmo de una frase a otra, un gigante lo
+ * toca y hay que devolvérselo (echoCharter.js). De Fácil en adelante, y nunca el clímax.
  */
-export const CHARTER_VERSION = 17;
+export const CHARTER_VERSION = 18;
 export const CHARTER_NAME = 'daino-charter';
 
 /** Techo defensivo de eventos: ~20 min de canción a 16 eventos/s. */
@@ -171,6 +180,7 @@ const TIME_DECIMALS = 3;
  * @property {number} t     Segundos de canción en los que el jugador actúa.
  * @property {string} type  'obstacle', 'section', 'fx'; otros se conservan sin interpretar.
  * @property {string} [kind] Clave de OBSTACLE_KIND cuando `type === 'obstacle'`.
+ * @property {number} [call] En las astillas de un duelo: cuándo la tocó el gigante.
  */
 
 /**
@@ -241,6 +251,7 @@ export function normalizeChart(raw) {
     let droppedKinds = 0;
     let droppedMalformed = 0;
     let clampedMargins = 0;
+    let lostCalls = 0;
     for (const e of raw.events) {
         if (e === null || typeof e !== 'object' || !isFiniteNumber(e.t) || typeof e.type !== 'string') {
             droppedMalformed++;
@@ -255,7 +266,12 @@ export function normalizeChart(raw) {
                 droppedKinds++;
                 continue;
             }
-            events.push({ t: e.t, type: 'obstacle', kind: e.kind });
+            const obstacle = { t: e.t, type: 'obstacle', kind: e.kind };
+            if (OBSTACLE_KIND[e.kind].timed === true) {
+                if (isFiniteNumber(e.call) && e.call >= 0 && e.call < e.t) obstacle.call = e.call;
+                else lostCalls++;
+            }
+            events.push(obstacle);
         } else if (e.type === 'mode') {
             if (!isMovementMode(e.mode)) {
                 throw new ChartError(`Modo de movimiento desconocido en t=${e.t}: ${String(e.mode)}.`);
@@ -285,6 +301,7 @@ export function normalizeChart(raw) {
     }
     if (droppedKinds > 0) warnings.push(`${droppedKinds} obstáculo(s) de tipo desconocido descartados.`);
     if (droppedMalformed > 0) warnings.push(`${droppedMalformed} evento(s) mal formados descartados.`);
+    if (lostCalls > 0) warnings.push(`${lostCalls} astilla(s) de un duelo sin su llamada.`);
     if (clampedMargins > 0) warnings.push(`${clampedMargins} holgura(s) de túnel fuera de rango ajustadas.`);
 
     // Orden estable por t: `Array.prototype.sort` es estable desde ES2019,

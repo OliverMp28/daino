@@ -257,7 +257,8 @@ test('silencio: donde la música calla no hay acciones', () => {
  */
 function playedRests(analysis, chart, profile) {
     const model = buildMusicModel(analysis);
-    const acts = chart.events.filter((e) => e.type === 'obstacle').map((e) => e.t);
+    // En un duelo de ecos (T16) la llamada también cuenta: hay algo que mirar y escuchar.
+    const acts = chart.events.filter((e) => e.type === 'obstacle').flatMap((e) => (e.call === undefined ? [e.t] : [e.call, e.t])).sort((a, b) => a - b);
     const portals = chart.events.filter((e) => e.type === 'mode');
     const secs = sections(chart);
     const speedChanges = chart.world.speedChanges.map((c) => c.t);

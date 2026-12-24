@@ -99,6 +99,9 @@ export const STAGE = Object.freeze({ START: 0, FIRST_GROOVE: 1, FIRST_DRIVE: 2, 
  *           se encadenan por el aire antes de volver al suelo (0: vuelta al suelo
  *           tras cada nota, como en la 6b) y holgura del túnel por encima de la
  *           justa (flightCourse.flightMargin).
+ * @property {{ rate: [number, number], maxHits: number, minGapS: number }} [echo]
+ *           Duelo de ecos (T16, echoCharter.js): golpes por segundo de una respuesta, en la
+ *           primera ronda y en la última; cuántos como mucho y a qué distancia.
  * @property {Record<string, { climax: boolean }>} modes
  *           Modos de movimiento que existen en esta dificultad y si el clímax
  *           puede ser uno de sus momentos (levels/modePlan.js).
@@ -179,8 +182,9 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 6, debuts: Object.freeze(['duck', 'wide']) }),
         ring: null,
         fly: Object.freeze({ chainBars: 0, comfortPx: 38 }),
+        echo: Object.freeze({ rate: Object.freeze([0.9, 1.4]), maxHits: 4, minGapS: 0.42 }),
         // Fácil: lo que se juega pulsando (el vuelo pide mantener).
-        modes: Object.freeze({ flip: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }) }),
+        modes: Object.freeze({ flip: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }), echo: Object.freeze({ climax: false }) }),
         moments: Object.freeze([36, 120]),
     }),
     3: Object.freeze({
@@ -203,9 +207,10 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 8, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.1, strength: 0.4 }),
         fly: Object.freeze({ chainBars: 2, comfortPx: 34 }),
+        echo: Object.freeze({ rate: Object.freeze([1.2, 2.1]), maxHits: 5, minGapS: 0.32 }),
         // Normal: todos, pero el clímax se corre a toda velocidad (o en mamut).
-        modes: Object.freeze({ flip: Object.freeze({ climax: false }), fly: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }) }),
-        moments: Object.freeze([36, 90, 150]),
+        modes: Object.freeze({ flip: Object.freeze({ climax: false }), fly: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }), echo: Object.freeze({ climax: false }) }),
+        moments: Object.freeze([36, 90, 150, 200]),
     }),
     4: Object.freeze({
         level: 4,
@@ -227,8 +232,9 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 8, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.16, strength: 0.35 }),
         fly: Object.freeze({ chainBars: 4, comfortPx: 30 }),
-        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }), charge: Object.freeze({ climax: true }) }),
-        moments: Object.freeze([36, 90, 130]),
+        echo: Object.freeze({ rate: Object.freeze([1.5, 2.8]), maxHits: 7, minGapS: 0.25 }),
+        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }), charge: Object.freeze({ climax: true }), echo: Object.freeze({ climax: false }) }),
+        moments: Object.freeze([36, 90, 130, 190]),
     }),
     5: Object.freeze({
         level: 5,
@@ -250,8 +256,9 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 9, debuts: Object.freeze(['duck', 'accent', 'gate']) }),
         ring: Object.freeze({ share: 0.22, strength: 0.3 }),
         fly: Object.freeze({ chainBars: 8, comfortPx: 24 }),
-        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }), charge: Object.freeze({ climax: true }) }),
-        moments: Object.freeze([36, 90, 130]),
+        echo: Object.freeze({ rate: Object.freeze([1.8, 3.4]), maxHits: 9, minGapS: 0.21 }),
+        modes: Object.freeze({ flip: Object.freeze({ climax: true }), fly: Object.freeze({ climax: true }), charge: Object.freeze({ climax: true }), echo: Object.freeze({ climax: false }) }),
+        moments: Object.freeze([36, 90, 130, 190]),
     }),
 });
 

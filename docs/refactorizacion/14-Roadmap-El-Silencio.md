@@ -52,7 +52,16 @@ Explica lo que el juego ya hacía: el cielo avanza con la música, chocar es que
 
 ### T16 — Duelo de ecos
 
-Un gigante toca un ritmo de la canción y en el compás siguiente se lo devuelves. Compás de llamada, compás de respuesta. Antes de dibujar nada, medir en cuántas canciones hay compases seguidos con el mismo ritmo, y si es justo para quien juega de oído y de vista. Cambia los niveles (formato y charter nuevos): por eso va pronto, para reiniciar marcas una sola vez.
+Un gigante de piedra cae del cielo y golpea el suelo con un ritmo de la canción. En la frase siguiente le toca al Dino: las astillas que soltó llegan en ese mismo ritmo, y cada pulsación en su golpe es un rugido que se la devuelve. Formato de chart 7, charter 18.
+
+- [x] **T16.1 Medirlo antes.** En once canciones, casi todas las parejas de compases de las que tienen ritmo comparten tres golpes o más; en las de cuerdas y pianos (One Day, Time, HOPE), ninguna. Donde no hay, no hay duelo.
+- [x] **T16.2 Las reglas** (`systems/modes/echo.js`). Cualquier botón ruge, y el rugido es un instante: devolver no cansa y rugir al aire sí, así que ni mantener ni aporrear sirve. Las astillas vuelan por tiempo y no con el suelo: el margen es el mismo a cualquier velocidad y castiga igual pronto que tarde.
+- [x] **T16.3 El ritmo es de la canción** (`levels/echoCharter.js`). Rondas de dos frases iguales de unos dos segundos. De los golpes que suenan en las dos se escogen los más fuertes; la primera ronda va en el pulso, cada una pide algo más y ninguna repite la anterior. Entre su último golpe y la primera respuesta pasa siempre medio segundo: el turno se tiene que notar. Desde Fácil, una vez por nivel como mucho y nunca en el clímax (la mitad es escuchar).
+- [x] **T16.4 Cómo se entiende.** Con los ojos encendidos toca él; apagados, escucha. Cada golpe suyo deja una astilla en el aire, separadas como sus golpes: el ritmo se ve escrito. Una astilla arde en blanco justo mientras un rugido la devuelve. Más dificultad, menos rato para mirarlas. Lo que toca y lo que se contesta es la misma melodía, en la tonalidad de la canción.
+- [x] **T16.5 No se le mata.** Cada astilla devuelta es de oro y cierra una de sus grietas; sin ninguna, canta y se va, y el mundo le contesta. Es el mismo en todas las eras, como el mamut.
+- [ ] **T16.6 Con el user.** ¿Se entiende a la primera a quién le toca? ¿Se juega de oído o solo mirando? ¿Apetece que salga en más canciones?
+
+**Lo que cambió respecto al plan:** la frase no es siempre un compás (medio, uno o dos, lo que quede cerca de dos segundos: más corto no da tiempo a escuchar y más largo no se recuerda), y las canciones largas admiten ahora un cuarto momento, para que el duelo no le quite el sitio a nadie. En los oficiales sale en Mi Fiesta (0:50) y en What's Up Danger (0:53); en las demás no cabe o no hay ritmo que repetir.
 
 ### T17 — Grietas
 

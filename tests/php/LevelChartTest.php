@@ -140,6 +140,22 @@ test('ChartValidator acepta el formato 5 (Ola 6c) con anillos de salto y efectos
     assertSame(6, $decoded['formatVersion']);
     assertSame(['charge', 'WALL_HARD_80'], array_map(fn (array $e): string => $e['mode'] ?? $e['kind'], array_slice($decoded['events'], -2)));
 
+    // Formato 7 (T16): las astillas de un duelo, cada una con el instante en que el gigante la tocó.
+    $duel = $ride;
+    $duel['formatVersion'] = 7;
+    $duel['events'][] = ['t' => 57.5, 'type' => 'mode', 'mode' => 'echo'];
+    $duel['events'][] = ['t' => 59.5, 'type' => 'obstacle', 'kind' => 'SHARD_HARD_95', 'call' => 57.8];
+    $decoded = json_decode(ChartValidator::validateChart($duel, $s)['json'], true);
+    assertSame(7, $decoded['formatVersion']);
+    assertSame(['t' => 59.5, 'type' => 'obstacle', 'kind' => 'SHARD_HARD_95', 'call' => 57.8], array_slice($decoded['events'], -1)[0]);
+    foreach (['después de su golpe' => 59.5, 'antes de la canción' => -1, 'no numérica' => 'pronto'] as $label => $call) {
+        $bad = $duel;
+        $bad['events'][count($bad['events']) - 1]['call'] = $call;
+        assertThrows(ValidationException::class, fn () => ChartValidator::validateChart($bad, $s), fn ($e) => assertTrue(isset($e->fields['chart']), "llamada {$label}"));
+    }
+    $duel['formatVersion'] = 6;
+    assertThrows(ValidationException::class, fn () => ChartValidator::validateChart($duel, $s));
+
     $future = $raw;
     $future['formatVersion'] = ChartValidator::CHART_FORMAT_VERSION + 1;
     assertThrows(ValidationException::class, fn () => ChartValidator::validateChart($future, $s));

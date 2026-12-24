@@ -31,8 +31,8 @@ use App\Core\ValidationException;
  */
 final class ChartValidator
 {
-    /** Formato que genera el charter actual (T13). */
-    public const CHART_FORMAT_VERSION = 6;
+    /** Formato que genera el charter actual (T16). */
+    public const CHART_FORMAT_VERSION = 7;
 
     /**
      * 1 = charter de las Olas 3-4 (velocidad constante). 2 = charter musical
@@ -42,8 +42,10 @@ final class ChartValidator
      * 5 = activadores (Ola 6c): kinds como el anillo de salto. Estructuralmente es un
      *     obstáculo más (el registro de kinds vive en el frontend); cambia la semántica.
      * 6 = embestida (T13): el modo `charge` y sus muros. La misma estructura.
+     * 7 = duelo de ecos (T16): el modo `echo` y sus astillas, cada una con `call`, el
+     *     instante en que la canción toca el golpe que hay que devolver.
      */
-    public const CHART_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6];
+    public const CHART_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6, 7];
 
     /** Holgura del túnel del vuelo en unidades de mundo (`flightCourse.js::FLY_MARGIN_RANGE`). */
     private const FLY_MARGIN_MIN = 12;
@@ -189,6 +191,16 @@ final class ChartValidator
                     self::fail($f, "events[{$i}].kind inválido.");
                 }
                 $clean['kind'] = $kind;
+                if (array_key_exists('call', $e)) {
+                    if ($formatVersion < 7) {
+                        self::fail($f, "events[{$i}]: llamadas de un duelo solo desde el formato 7.");
+                    }
+                    $call = self::number($e['call'], $f, "events[{$i}].call", 0, $durationSec);
+                    if ($call >= $t) {
+                        self::fail($f, "events[{$i}].call debe ser anterior a t.");
+                    }
+                    $clean['call'] = $call;
+                }
             } elseif ($type === 'mode') {
                 $mode = $e['mode'] ?? null;
                 if ($formatVersion < 3 || !is_string($mode) || preg_match(self::MODE_PATTERN, $mode) !== 1) {

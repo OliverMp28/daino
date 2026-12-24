@@ -39,6 +39,7 @@ export const CHARGE_MODE_DEF = Object.freeze({
     actions: Object.freeze(['charge']),
     /** Tras el portal, lo que tarda en estar montado. */
     settleS: 0.45,
+    frontPx: CHARGE_MODE.frontPx,
 
     enter(body) {
         body.flyHeld = 0;
