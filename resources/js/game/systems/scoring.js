@@ -90,14 +90,18 @@ export function createScore(targets) {
     let doneCursor = 0;
     let points = 0;
     let onBeat = 0;
+    let hitT = 0;
 
     // En antigravedad cualquier botón invierte, en vuelo cualquiera sube y montado cualquiera embiste.
     const anyButton = new Set(['flip', 'hold', 'charge']);
     const matches = (action, input) => (anyButton.has(action) ? true : action === (input === 'duckStart' ? 'duck' : 'jump'));
 
+    /** @returns {number} 1 si se superó sin clavarla. */
     const settle = (i) => {
         points += SCORE_RULES.action + Math.max(0, bonus[i]);
-        if (bonus[i] > 0) onBeat++;
+        if (bonus[i] <= 0) return 1;
+        onBeat++;
+        return 0;
     };
 
     return {
@@ -114,6 +118,7 @@ export function createScore(targets) {
             for (let i = pressCursor; i < targets.length && targets[i].t <= at + ON_BEAT.windowS; i++) {
                 if (bonus[i] >= 0 || !matches(targets[i].action, input)) continue;
                 bonus[i] = precisionPoints(at - targets[i].t);
+                hitT = targets[i].t;
                 return true;
             }
             return false;
@@ -125,9 +130,19 @@ export function createScore(targets) {
             return i >= 0 && bonus[i] > 0;
         },
 
-        /** Cobra lo que ya se ha superado en `songTime`. Solo mientras el Dino siga vivo. */
+        /** El instante del golpe que acertó la última pulsación que lo hizo. */
+        get hitT() {
+            return hitT;
+        },
+
+        /**
+         * Cobra lo que ya se ha superado en `songTime`. Solo mientras el Dino siga vivo.
+         * @returns {number} Cuántas de ellas, sin clavarlas (con ellas baja la racha).
+         */
         advance(songTime) {
-            while (doneCursor < targets.length && targets[doneCursor].doneAt <= songTime) settle(doneCursor++);
+            let loose = 0;
+            while (doneCursor < targets.length && targets[doneCursor].doneAt <= songTime) loose += settle(doneCursor++);
+            return loose;
         },
 
         /** El nivel se ha superado: no queda nada por pasar. */

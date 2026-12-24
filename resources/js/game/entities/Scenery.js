@@ -173,6 +173,11 @@ export function createScenery(viewport, scene, opts = {}) {
             paintAmbientDino();
         },
 
+        /** El fondo contesta a la racha (T15.3). @param {number} level  El de la racha. */
+        answer(level) {
+            for (let i = 0; i < layers.length; i++) layers[i].answer?.(level);
+        },
+
         /**
          * (efectos, T03.1) El fotograma de los efectos para las capas que pintan
          * alguno: el pulso del suelo, el espectro en la silueta o en el mar. Cada

@@ -125,6 +125,8 @@ const NEAR_RIDGE = { type: 'ridge', id: 'mountainsNear', label: 'Montañas cerca
 // guardián comprueba que queda por encima.
 const CLOUDS = { type: 'clouds', id: 'clouds', label: 'Nubes',
     params: { count: 6, band: [0.04, 0.24], scale: [0.7, 1.35], parallax: 0.25, driftPxS: 8, clearancePx: 380 } };
+/** Los pájaros que levantan el vuelo con la racha (T15.3): sin ella no se ven. */
+const FLOCK = { type: 'flock', id: 'flock', label: 'Bandada' };
 /** Con el cielo cubierto hacen falta más nubes para taparlo. */
 const STORM_CLOUDS = { ...CLOUDS, params: { ...CLOUDS.params, count: 10 } };
 
@@ -212,7 +214,7 @@ export const SCENES = deepFreeze({
         menuHour: 18.2,
         horizonRise: 0,
         ...SKY,
-        layers: [RIDGE_SPECTRUM, FAR_RIDGE, NEAR_RIDGE, CLOUDS, GROUND],
+        layers: [RIDGE_SPECTRUM, FAR_RIDGE, NEAR_RIDGE, CLOUDS, FLOCK, GROUND],
     },
     // La Costa (T02.2): el mar hasta un horizonte despejado. Sin cordillera
     // delante, el sol se pone en el agua a la vista y deja su reflejo; la luna

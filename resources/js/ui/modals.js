@@ -16,10 +16,12 @@
 // y los resultados de una partida, en `runPanel.js`.
 
 import { getUser, init as whenIdentityKnown, logout, isAuthenticated, request as apiRequest } from '../api/client.js';
+import { getAudioEngine, unlockAudio } from '../game/audio/sharedEngine.js';
 import { isBridgeEmbedded, postToParent } from '../iframe/bridge.js';
 import { renderAvatar } from './avatar.js';
 import {
     getVolume, setVolume,
+    getSfxVolume, setSfxVolume,
     getFxLevel, setFxLevel,
     getQuality, setQuality, getAutoQuality,
     getAutoRetry, setAutoRetry,
@@ -280,7 +282,24 @@ export function openSettingsModal(opts = {}) {
             setPixelText(volValue, percent(v));
         },
     });
-    body.appendChild(field({ label: 'Volumen', labelFor: volSlider.id, aside: volValue, control: volSlider }));
+    body.appendChild(field({ label: 'Música', labelFor: volSlider.id, aside: volValue, control: volSlider }));
+
+    // ----- Sonidos del juego (T15.2): los golpes, el choque… -----
+    const sfxValue = px(percent(getSfxVolume()), 'daino-field__value');
+    const sfxSlider = range({
+        id: 'daino-settings-sfx',
+        value: getSfxVolume(),
+        onInput: (v) => {
+            setSfxVolume(v, getAudioEngine());
+            setPixelText(sfxValue, percent(v));
+        },
+    });
+    // Al soltarlo suena uno: un volumen no se elige a ciegas.
+    sfxSlider.addEventListener('change', () => {
+        unlockAudio();
+        getAudioEngine().sound('fossil');
+    });
+    body.appendChild(field({ label: 'Sonidos del juego', labelFor: sfxSlider.id, aside: sfxValue, control: sfxSlider }));
 
     // ----- Calidad gráfica (Ola 1) -----
     body.appendChild(field({
@@ -329,6 +348,13 @@ export function openSettingsModal(opts = {}) {
         aside: retryToggle,
         hint: 'Sin panel de resultados: el nivel vuelve a empezar solo. La pausa (Esc o el botón de arriba) sigue dejando salir.',
     }));
+
+    // ----- El principio, otra vez (T15.5) -----
+    if (typeof opts.replayOpening === 'function') {
+        const again = button('Ver', 'daino-btn daino-btn--sm');
+        again.addEventListener('click', () => { void opts.replayOpening(); });
+        body.appendChild(field({ label: 'El principio', aside: again, hint: 'El desierto con el que empieza Daino, otra vez.' }));
+    }
 
     // ----- Borrar datos locales -----
     const stored = 'Volumen, preferencias, las marcas y los fósiles que conseguiste sin sesión y las canciones de tus niveles, guardados en este navegador.';

@@ -81,6 +81,8 @@ export class Dino extends Container {
         this._pack.visible = false;
         this._flame.visible = false;
 
+        this._figure = { texture: this._sprite.texture, x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
+
         this._runT = 0;        // acumulador del ciclo de carrera
         this._runFrame = 0;    // 0 = A, 1 = B
         this._squashX = 1;     // squash & stretch actual (converge a 1)
@@ -185,6 +187,19 @@ export class Dino extends Container {
         out.x = this.x + this._rig.x + sx * c - sy * s;
         out.y = this.y + this._rig.y + sx * s + sy * c;
         return out;
+    }
+
+    /** Su dibujo en este fotograma, en coordenadas de su caja: lo copia la estela (Wake.js). */
+    get figure() {
+        const rig = this._rig;
+        const f = this._figure;
+        f.texture = this._sprite.texture;
+        f.x = rig.x;
+        f.y = rig.y;
+        f.rotation = rig.rotation;
+        f.scaleX = rig.scale.x;
+        f.scaleY = rig.scale.y;
+        return f;
     }
 
     /** Se mueve con quien lo lleva (T13): solo el dibujo, no la caja. */

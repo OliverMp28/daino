@@ -87,6 +87,7 @@ export const BALLOON_CAST = Object.freeze({
     id: 'balloon',
     footing: null,
     lift: 80,
+    greet: Object.freeze({ balloon: Object.freeze({ hop: 26 }) }),
     body: 'belly',
     reach: 398,
     actors: Object.freeze([Object.freeze({

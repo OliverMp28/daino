@@ -50,7 +50,7 @@
  */
 
 /**
- * @typedef {'MENU'|'LOADING'|'PLAYING'|'PAUSED'|'RESULTS'|'GAME_OVER'} ProfileName
+ * @typedef {'MENU'|'OPENING'|'LOADING'|'PLAYING'|'PAUSED'|'RESULTS'|'GAME_OVER'} ProfileName
  */
 
 /**
@@ -86,6 +86,15 @@ export const RENDER_PROFILES = Object.freeze({
         maxFPS: 0,
         skyHz: 30,
         particleRatio: 1,
+        sceneryAnimated: true,
+    }),
+
+    // El principio del juego (T15.5): se juega, así que va a los fotogramas de la
+    // pantalla; dura unos segundos y sin música: el cielo está quieto.
+    OPENING: Object.freeze({
+        maxFPS: 0,
+        skyHz: 10,
+        particleRatio: 0.3,
         sceneryAnimated: true,
     }),
 

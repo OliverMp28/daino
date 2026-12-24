@@ -70,6 +70,7 @@ import { createScenery } from './entities/Scenery.js';
 import { loadLook, lookOf, lookReady } from './assets/look.js';
 import { layerTypesReady, loadLayerTypes } from './entities/scenery/index.js';
 import { createSpeedLines } from './entities/SpeedLines.js';
+import { createWorldVeil } from './entities/WorldVeil.js';
 import { SCENERY, DT_CAP_S, WORLD_VIEW, WORLD_VIEW_PORTRAIT_MENU } from './config.js';
 import { resolveBudget } from './RenderProfile.js';
 import { createFrameGovernor } from './systems/frameGovernor.js';
@@ -102,6 +103,9 @@ let skyShader = null;      // resultado de createSkyShader() (null con reduced m
 let skyBuffer = null;      // donde se pinta: shaders/skyBuffer.js
 let scenery = null;        // resultado de createScenery()
 let speedLines = null;     // líneas de velocidad (null con reduced motion)
+let veil = null;           // el velo (T15.1): la ceniza del choque y el color que vuelve (null con reduced motion)
+/** El color que está por volver: se hace la foto en cuanto el mundo del nivel esté pintado. */
+let pendingOpen = null;
 let isPaused = false;
 let timeAccum = 0;         // segundos desde init — siempre avanza salvo pausa
 let worldSpeed = SCENERY.menuSpeed;  // px/s del scroll del scenery
@@ -156,15 +160,18 @@ let worldRoot = null;      // escala de la vista: todo lo de dentro, en unidades
 let sceneryLayer = null;
 let gameLayer = null;
 let particleLayer = null;
+/** Chispas y polvo de la partida: en unidades de mundo, por encima del velo. */
+let burstLayer = null;
+let burstRoot = null;
 let hudLayer = null;
 /** @type {import('./systems/worldView.js').WorldView | null} */
 let view = null;
 /** Recalcula la vista y la aplica si cambió (lo monta startEngine). */
 let refitView = () => {};
 
-/** Reglas de la vista: las de partida, salvo el menú en una pantalla vertical. */
+/** Reglas de la vista: las de partida, salvo el menú (y el principio, que acaba en él) en una pantalla vertical. */
 function viewRules() {
-    return profileName === 'MENU' && window.innerHeight > window.innerWidth ? WORLD_VIEW_PORTRAIT_MENU : WORLD_VIEW;
+    return (profileName === 'MENU' || profileName === 'OPENING') && window.innerHeight > window.innerWidth ? WORLD_VIEW_PORTRAIT_MENU : WORLD_VIEW;
 }
 
 /**
@@ -225,7 +232,12 @@ export async function startEngine(mountTarget = document.body) {
     worldRoot.addChild(sceneryLayer);
     if (speedLines) worldRoot.addChild(speedLines.container);
     worldRoot.addChild(gameLayer, particleLayer);
-    app.stage.addChild(bgLayer, worldRoot, hudLayer);
+    burstLayer = new Container({ label: 'burst' });
+    burstRoot = new Container({ label: 'burstRoot' });
+    burstRoot.scale.set(view.scale);
+    burstRoot.addChild(burstLayer);
+    app.stage.addChild(bgLayer, worldRoot, burstRoot, hudLayer);
+    if (!REDUCED_MOTION) veil = createWorldVeil();
 
     // Si el user pidió reducir movimiento, no hay shader — el body muestra el
     // degradado CSS estático que ya define main.css. El canvas pinta scenery +
@@ -264,11 +276,13 @@ export async function startEngine(mountTarget = document.body) {
         // Un cambio de tamaño da tirones que no dicen nada del equipo.
         governor.hold();
         worldRoot.scale.set(next.scale);
+        burstRoot.scale.set(next.scale);
         scenery.resize(next.width, next.height);
         skyDirty = true;
         skyStale = true;
         particleLayer.resize(next.width, next.height);
         speedLines?.resize(next.width, next.height, next.groundY);
+        refitVeil();
         // La vista también la usa el CSS: el HUD y los paneles pueden alinearse
         // con el suelo del mundo sin preguntar al engine.
         document.documentElement.style.setProperty('--daino-ground-offset', `${(h - next.screenGroundY).toFixed(1)}px`);
@@ -603,9 +617,11 @@ function tick(ticker) {
         // avanzan con la música); el shader las recibe cuando empieza una imagen.
         advanceSkyClocks(fxClocks, levels, fxSignals, dt);
         skyAmounts(levels, fxSignals, fxAmounts, fxClocks);
-        drawSky();
+        // Tras un choque el cielo está en la foto del velo: no se pinta otro debajo.
+        if (veil?.kind !== 'ashen') drawSky();
     }
     scenery.setFx(fxFrame);
+    tickVeil(dt);
     speedLines?.setLevel(fxSignals.speed.lines * levels.speedLines);
     speedLines?.setColors(fxDirector.colors);
 
@@ -617,6 +633,156 @@ function tick(ticker) {
         particleLayer.visible = levels.motes > 0.004;
         if (particleLayer.visible) particleLayer.tick(dt, fxSignals.live.rms * (0.6 + 0.9 * fxSignals.song.intensity));
     }
+}
+
+// --------------------------- El velo (T15.1) ---------------------------
+
+/** Lo que tarda el color en volver al empezar, y lo que espera (el fundido a negro se está yendo). */
+const OPEN = Object.freeze({ delayS: 0.3, lengthS: 0.55 });
+/** Lo que tarda la ceniza en comerse la pantalla entera: sigue bajo el panel de resultados. */
+const ASHEN_S = 1.15;
+
+/** Lo de debajo del velo se pinta o no (tapado entero, no hace falta). */
+function showWorld(on) {
+    bgLayer.visible = on;
+    worldRoot.visible = on;
+}
+
+/** Foto del mundo: con lo que se juega (`all`) o solo el cielo y el escenario. */
+function photograph(all) {
+    const hidden = [burstRoot, hudLayer, veil.view, ...(all ? [] : [gameLayer, particleLayer])].filter((c) => c.visible);
+    showWorld(true);
+    for (const c of hidden) c.visible = false;
+    veil.capture(app.renderer, app.stage, view);
+    for (const c of hidden) c.visible = true;
+    veil.view.visible = false;
+}
+
+/** La foto del choque: el mundo entero y, aparte, dónde está lo que se juega (ahí se busca lo que mató). */
+function photographCrash() {
+    photograph(true);
+    const hidden = [bgLayer, burstRoot, hudLayer, ...worldRoot.children.filter((c) => c !== gameLayer)].filter((c) => c.visible);
+    for (const c of hidden) c.visible = false;
+    veil.capturePlay(app.renderer, app.stage, view);
+    for (const c of hidden) c.visible = true;
+}
+
+/** El origen de un frente, de unidades de mundo a fracción de la pantalla. */
+const onScreen = (x, y) => ({ x: (x * view.scale) / view.screenWidth, y: (y * view.scale) / view.screenHeight });
+
+/**
+ * El Silencio se come el mundo desde un punto (en unidades de mundo). Lo que se juega se
+ * queda en la foto; las chispas y el HUD siguen por encima.
+ * @returns {boolean} false si aquí no hay velo (movimiento reducido).
+ */
+export function silenceWorld(x, y) {
+    if (veil === null || view === null) return false;
+    pendingOpen = null;
+    veil.clear();
+    photographCrash();
+    app.stage.addChildAt(veil.view, app.stage.getChildIndex(burstRoot));
+    veil.view.position.set(0, 0);
+    veil.start({ kind: 'ashen', ...onScreen(x, y), lengthS: ASHEN_S });
+    showWorld(false);
+    return true;
+}
+
+/**
+ * El color vuelve al mundo desde un punto (en unidades de mundo): el cielo y el
+ * escenario se quedan en ceniza y se abren. Lo que se juega va por delante, siempre a la
+ * vista. La foto se hace en el próximo fotograma, con la escena ya en su hora.
+ *
+ * @param {number} x
+ * @param {number} y
+ * @param {{ delayS?: number, lengthS?: number, all?: boolean, done?: () => void }} [opts]
+ *        `all`: también lo que se juega estaba en ceniza (el mundo mudo).
+ */
+export function openWorld(x, y, opts = {}) {
+    if (veil === null) {
+        opts.done?.();
+        return;
+    }
+    // El mundo mudo sigue mudo hasta que la foto esté hecha: sin un fotograma de color por en medio.
+    if (veil.kind !== 'mute') {
+        veil.clear();
+        showWorld(true);
+    }
+    pendingOpen = { x, y, ...OPEN, ...opts };
+}
+
+/**
+ * El mundo, mudo: en ceniza y en marcha, con lo que se juega dentro (el principio del
+ * juego). `openWorld` le devuelve el color.
+ * @returns {boolean} false si aquí no hay velo (movimiento reducido).
+ */
+export function muteWorld() {
+    if (veil === null || view === null) return false;
+    pendingOpen = null;
+    veil.clear();
+    showWorld(true);
+    photograph(true);
+    app.stage.addChildAt(veil.view, app.stage.getChildIndex(burstRoot));
+    veil.mute();
+    return true;
+}
+
+/** Un claro de color en el mundo mudo. `reach`: hasta dónde llega, en fracción del ancho. */
+export function pulseWorld(x, y, reach, lengthS) {
+    veil?.pulse({ ...onScreen(x, y), reach, lengthS });
+}
+
+/** Quita el velo, esté como esté. */
+export function clearVeil() {
+    pendingOpen = null;
+    if (veil === null || app === null) return;
+    veil.release();
+    showWorld(true);
+}
+
+/** El golpe de cámara, con el mundo ya en la foto (px de mundo). */
+export function shakeVeil(dx, dy) {
+    if (veil?.active) veil.shake((-dx * view.scale) / view.screenWidth, (-dy * view.scale) / view.screenHeight);
+}
+
+function tickVeil(dt) {
+    if (veil === null) return;
+    if (veil.kind === 'mute') {
+        // La foto, en vivo: el mundo mudo también corre.
+        photograph(true);
+        veil.view.visible = true;
+    }
+    if (pendingOpen !== null) {
+        const o = pendingOpen;
+        pendingOpen = null;
+        photograph(o.all === true);
+        if (o.all === true) {
+            app.stage.addChildAt(veil.view, app.stage.getChildIndex(burstRoot));
+        } else {
+            // Entre el escenario y lo que se juega: dentro del mundo, deshaciendo su escala.
+            worldRoot.addChildAt(veil.view, worldRoot.getChildIndex(gameLayer));
+            veil.view.scale.set(view.width, view.height);
+        }
+        veil.start({ kind: 'open', ...onScreen(o.x, o.y), lengthS: o.lengthS, delayS: o.delayS, done: o.done });
+        return;
+    }
+    if (veil.active) veil.tick(dt);
+}
+
+/** Cambio de tamaño con el velo puesto: la foto ya no vale. */
+function refitVeil() {
+    if (veil === null || !veil.active) return;
+    // El mudo se fotografía solo en el próximo fotograma.
+    if (veil.kind === 'mute') return;
+    if (veil.kind === 'open') {
+        veil.clear();
+        return;
+    }
+    // Se rehace con lo que hay debajo (la partida sigue ahí, quieta) y ya en ceniza.
+    drawSky();
+    photographCrash();
+    veil.view.visible = true;
+    veil.finish();
+    showWorld(false);
 }
 
 // --------------------------- Escenario (T01) ---------------------------
@@ -873,6 +1039,11 @@ export function setMusic(frame) {
     if (frame.clearAbove !== undefined) speedLines?.setClearance(frame.clearAbove);
 }
 
+/** El fondo contesta a quien va clavando la canción (T15.3): cada capa, a su manera. */
+export function answerWorld(level) {
+    if (!REDUCED_MOTION && budget.sceneryAnimated) scenery?.answer(level);
+}
+
 /** Ráfaga de líneas de velocidad en un acelerón, si el efecto se está viendo. */
 export function speedBurst() {
     if (fxDirector.levels.speedLines > 0.5) speedLines?.burst();
@@ -886,6 +1057,13 @@ function getApi() {
         setWorldSpeed,
         setMusic,
         speedBurst,
+        answerWorld,
+        silenceWorld,
+        muteWorld,
+        pulseWorld,
+        openWorld,
+        clearVeil,
+        shakeVeil,
         setFxPref,
         setFxIdentity,
         setFxOverrides,
@@ -923,7 +1101,7 @@ function getApi() {
         // Devolvemos refs vivas — no copiamos para evitar el foot-gun de
         // "monté en una copia y nada se ve". scenery, game y particles están en
         // unidades de mundo; bg y hud, en píxeles de pantalla.
-        getLayers: () => ({ bgLayer, worldRoot, sceneryLayer, gameLayer, particleLayer, hudLayer }),
+        getLayers: () => ({ bgLayer, worldRoot, sceneryLayer, gameLayer, particleLayer, burstLayer, hudLayer }),
         // Passthrough del ticker. La GameSession registra su tick aquí; no
         // creamos un rAF propio (un solo loop, ya pausa con audio:pause).
         getTicker: () => app?.ticker ?? null,

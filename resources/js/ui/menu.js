@@ -131,6 +131,13 @@ export function setVisible(visible) {
     rootEl.inert = !visible;
 }
 
+/** La primera vez que se ve (tras el principio del juego, T15.5): el rótulo cae y lo demás va entrando. */
+export function playEntrance() {
+    if (rootEl === null) return;
+    rootEl.dataset.entrance = 'true';
+    window.setTimeout(() => { if (rootEl !== null) delete rootEl.dataset.entrance; }, 2200);
+}
+
 export function isMounted() {
     return rootEl !== null;
 }

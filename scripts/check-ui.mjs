@@ -147,6 +147,7 @@ async function hud({ page, look, vite }) {
         window.__hud.setSong('Una canción con un título verdaderamente largo');
         window.__hud.setFossils([{ id: 0, state: 'had' }, { id: 1, state: 'missing' }, { id: 2, state: 'had' }]);
         window.__hud.setGear(4);
+        window.__hud.setStreak(188, 4);
         window.__hud.update(123456, 91, 216);
         window.__hud.setBanner('Mares piratas');
         window.__hud.setCaption('Un día en tierra, diez años en el mar.');
@@ -180,7 +181,23 @@ async function hud({ page, look, vite }) {
     await sleep(1300);
 }
 
-const PARTS = { menu: menus, ficha: details, panel: panels, hud };
+/** El principio del juego: la tecla encima del Dino y "Omitir". */
+async function opening({ page, look, vite }) {
+    await page.run(async (from) => {
+        for (const el of document.querySelectorAll('.daino-menu, #auth-anchor')) el.style.display = 'none';
+        const { playOpening } = await import(`${from}ui/opening.js`);
+        window.__opening = playOpening({ engine: window.__daino.engine, look: { skin: 'classic', outfit: null }, onBloom() {} });
+    }, vite);
+    await page.until(() => document.querySelector('.daino-opening__hint')?.dataset.shown === 'true', 15000);
+    await look('el principio', '.daino-opening');
+    await page.run(async () => {
+        document.querySelector('.daino-opening__skip').click();
+        await window.__opening;
+        for (const el of document.querySelectorAll('.daino-menu, #auth-anchor')) el.style.display = '';
+    });
+}
+
+const PARTS = { menu: menus, ficha: details, panel: panels, hud, principio: opening };
 /** Lo que cambia con una sesión. */
 const SIGNED_PARTS = ['menu', 'ficha'];
 
@@ -195,6 +212,8 @@ async function work({ parts, signedIn, sizes: mine }, port, base) {
     const page = await openBrowser({ port });
     let at = 'al cargar';
     try {
+        // Sin el principio del juego por delante: tiene su propia parte.
+        await page.before(() => localStorage.setItem('daino:opening', '1'));
         if (signedIn) await page.before(fakeSession, base);
         await page.goto(APP);
         await page.until(() => Boolean(document.querySelector('[data-action="dino"]') && window.__daino?.engine), 60000);

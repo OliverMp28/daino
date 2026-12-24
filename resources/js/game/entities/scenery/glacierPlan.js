@@ -143,6 +143,8 @@ export const ICE_HERD = Object.freeze({
     poses: Object.freeze({ adult: MAMMOTH_POSES, calf: MAMMOTH_POSES }),
     /** Segundos por fotograma del paso: los grandes andan despacio; la cría, a pasitos. */
     stepS: Object.freeze({ adult: 0.3, calf: 0.2 }),
+    /** Con la trompa en alto, uno detrás de otro; la cría, además, brinca. */
+    greet: Object.freeze({ adult: Object.freeze({ pose: 'call' }), calf: Object.freeze({ pose: 'call', hop: 9 }) }),
     colors: (state) => herdColors(state),
     /** Para el guardián: su parte más clara que es masa y hasta dónde llegan. */
     body: 'lit',

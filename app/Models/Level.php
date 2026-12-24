@@ -33,7 +33,7 @@ final class Level
      * `analysis_json` aquí: de las variantes solo interesa si existen.
      */
     private const LIST_COLUMNS = 'id, user_id, title, artist, duration_sec, duration_ms, bpm, bpm_exact, game_speed,
-        difficulty, difficulty_requested, scene, scene_auto, fx_auto, file_path, audio_sha256, generator_seed, is_public, pending_public, review_pending, published_at, reviewed_at, chart_status, chart_version,
+        difficulty, difficulty_requested, scene, scene_auto, fx_auto, tone, file_path, audio_sha256, generator_seed, is_public, pending_public, review_pending, published_at, reviewed_at, chart_status, chart_version,
         chart_hash, difficulty_ceiling, (chart_variants_json IS NOT NULL) AS has_variants, is_official, official_slug, created_at, updated_at';
 
     /** Pestañas públicas del catálogo. */
@@ -103,6 +103,7 @@ final class Level
          * (Services\FxIdentity), o null: lo de siempre.
          */
         public ?string $fxAuto,
+        public ?string $tone,
         public ?string $filePath,
         public ?string $audioSha256,
         public string $generatorSeed,
@@ -721,6 +722,7 @@ final class Level
             scene:             $row['scene'] === null ? null : (string) $row['scene'],
             sceneAuto:         $row['scene_auto'] === null ? null : (string) $row['scene_auto'],
             fxAuto:            ($row['fx_auto'] ?? null) === null ? null : (string) $row['fx_auto'],
+            tone:              ($row['tone'] ?? null) === null ? null : (string) $row['tone'],
             filePath:          $row['file_path'] === null ? null : (string) $row['file_path'],
             audioSha256:       $row['audio_sha256'] === null ? null : (string) $row['audio_sha256'],
             generatorSeed:     (string) $row['generator_seed'],

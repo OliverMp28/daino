@@ -1,7 +1,8 @@
 // Las eras (T12, doc 13): el viaje de Daino, contado con los escenarios que ya hay.
 //
-// LA HISTORIA. La noche que cayó la Gran Roca, Daino echó a correr y no ha parado. Cada
-// canción lo lleva a otra era; él solo busca la suya. Por eso el orden no es el de los
+// LA HISTORIA. La noche que cayó la Gran Roca el mundo se quedó en silencio, y sin
+// sonido no corre el tiempo (T15, doc 14). Daino echó a correr y no ha parado. Cada
+// canción lo lleva a otra era; él busca la suya. Por eso el orden no es el de los
 // libros: empieza en el hielo que trajo la Roca y acaba en casa, que es lo más difícil.
 //
 // Una era es una propiedad de la ESCENA (`era` en scenes/registry.js): el nivel no guarda
@@ -17,7 +18,7 @@
 // Puro.
 
 /** Lo que se lee sobre el viaje entero, en el catálogo. */
-export const JOURNEY_LINE = 'La noche que cayó la Gran Roca, Daino echó a correr. Cada canción lo lleva a otra era; él busca la suya.';
+export const JOURNEY_LINE = 'La Gran Roca dejó el mundo en silencio. Mientras suena una canción, el tiempo corre y Daino corre con él: busca a los suyos.';
 
 /** En el orden del viaje. `label` va en la letra de celdas; `line`, una frase. */
 export const ERAS = Object.freeze([

@@ -151,7 +151,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (23 dic 2026): no se despliega hasta terminar T11-T14.** Ya están, con T08 (24 dic): falta que diga cuándo. Se sigue de arriba abajo y, al acabar, se vacía.
+> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21** ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08 y T11-T15. Se sigue de arriba abajo y, al acabar, se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 
@@ -168,6 +168,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - `018_points_reset.sql`: vacía marcas y ranking (los puntos cambian de escala). Copia en la tabla `progress_before_points`.
 - `019_level_runs.sql`: tabla del contador anónimo de partidas.
 - `020_fossils.sql`: tabla de los fósiles de cada persona. Vacía; no toca nada más.
+- `021_level_tone.sql` (T15): la tonalidad de cada canción, una columna que la base de datos saca sola del análisis que ya tiene. Nada que repartir; un nivel sin análisis del servidor se queda sin nota afinada y suena un toque sin altura.
 
 **A mano, en la Terminal de `daino-php` de Coolify, después de desplegar:**
 1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan).

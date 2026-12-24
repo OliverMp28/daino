@@ -55,6 +55,11 @@
 // decide. Para lo que pinta ella (el destello, el golpe de cámara y la ola de un
 // drop, el rebote de los obstáculos) lee el nivel de cada efecto.
 //
+// T15 — la partida suena y el mundo contesta: cada golpe clavado da una nota de la
+// tonalidad de la canción (audio/tone.js) y alimenta la racha (systems/streak.js), que
+// suma cosas a lo de siempre. Al chocar, la canción se ahoga y el mundo se queda en
+// ceniza (entities/WorldVeil.js); al empezar, el color vuelve con la música.
+//
 // T11.1 — modo práctica: la sesión puede empezar a mitad de canción (`startAt`, un
 // punto de control de systems/checkpoints.js). Todo lo que se lee del reloj de la
 // canción sigue igual; lo que lleva la cuenta de lo que ya pasó (modos, momentos,
@@ -72,6 +77,9 @@ import { createSongDirector } from './systems/songDirector.js';
 import { createSpeedCues } from './systems/speedCues.js';
 import { playEndSec } from './systems/runEnd.js';
 import { SCORE_VERSION, createScore, scoreTargets } from './systems/scoring.js';
+import { createStreak } from './systems/streak.js';
+import { createSongTone, streakStep } from './audio/tone.js';
+import { createWake } from './entities/Wake.js';
 import { createTimingLog } from './systems/timingLog.js';
 import { planSky } from './scenes/skyClock.js';
 import { resolveScene, sceneCycle } from './scenes/registry.js';
@@ -129,6 +137,8 @@ export class GameSession {
      * @param {string | null} [cfg.outfitId]  La prenda que lleva el Dino (assets/outfits.js).
      * @param {number | null} [cfg.fossils]   Los fósiles de este nivel que ya se tenían (máscara,
      *        systems/fossils.js); null: aquí no se cuentan, así que no hay.
+     * @param {object | null} [cfg.tone]      La tonalidad de la canción (`level.tone`): sin ella
+     *        los golpes suenan sin altura (audio/tone.js).
      * @param {(id: number) => void} [cfg.onFossil]  Uno nuevo, en el momento de cogerlo.
      * @param {() => void} [cfg.onGameOver]   Callback cuando el run termina (lose/win).
      */
@@ -146,6 +156,9 @@ export class GameSession {
         this._fossilsFound = 0;
         this._onFossilFound = cfg.onFossil ?? (() => {});
         this._fossils = null;
+        this._tone = createSongTone(cfg.tone ?? null);
+        /** La estela del Dino (T15.3). */
+        this._wake = null;
         /** Con qué chocó (el kind del obstáculo; null, el túnel del vuelo): lo explica el panel. */
         this._hitKind = null;
         this.onGameOver = cfg.onGameOver ?? (() => {});
@@ -279,6 +292,8 @@ export class GameSession {
         /** Las acciones del nivel: con ellas se cuentan los puntos y se reconocen las pulsaciones en el golpe. */
         this._targets = scoreTargets(this.chart, this._speed);
         this._scoring = createScore(this._targets);
+        /** Golpes clavados seguidos (T15.3): el mundo despierta con ellos. */
+        this._streak = createStreak(this._targets.length);
         /** Precisión de las pulsaciones de esta partida (para calibrar la dificultad). */
         this._timing = createTimingLog(this._targets);
         /** La canción sigue sonando bajo el panel tras superar el nivel antes de su final. */
@@ -353,7 +368,8 @@ export class GameSession {
         layers.gameLayer.addChildAt(this._tunnel.container, 0);
 
         // Bursts (polvo de aterrizaje, estallido de muerte) sobre el gameLayer.
-        this._bursts = createBurstEmitter(layers.gameLayer);
+        this._bursts = createBurstEmitter(layers.burstLayer ?? layers.gameLayer);
+        if (this.engine.reducedMotion !== true) this._wake = createWake(this.dino, layers.gameLayer);
 
         // HUD DOM (#hud-root). El hudLayer del canvas queda para el flash.
         this.hud = createHud();
@@ -463,6 +479,8 @@ export class GameSession {
         // trabajo previo (crear sprites, instalar listeners) queda fuera del
         // tiempo de canción en vez de comerse los primeros milisegundos.
         this.audioEngine.play(this.audioBuffer, { fromS: this.startAt });
+        // El mundo está en ceniza hasta que suena la canción: el color sale del Dino.
+        this.engine.openWorld?.(this.dino.x + DINO_SIZE.w / 2, this.dino.y + DINO_SIZE.h / 2);
     }
 
     /** Vista del mundo vigente (engine); sin engine con vista, la de la ventana a escala 1. */
@@ -513,10 +531,12 @@ export class GameSession {
                 const dy = (Math.random() * 2 - 1) * mag;
                 this._layers.gameLayer.position.set(dx, dy);
                 this._layers.sceneryLayer.position.set(dx * 0.6, dy * 0.6);
+                this.engine.shakeVeil?.(dx, dy);
 
                 if (shakeT >= SHAKE.durationS) {
                     this._layers.gameLayer.position.set(0, 0);
                     this._layers.sceneryLayer.position.set(0, 0);
+                    this.engine.shakeVeil?.(0, 0);
                     this._end('collision');
                 }
             }
@@ -585,6 +605,8 @@ export class GameSession {
         // Visual del Dino (frames de carrera, squash) y bursts vivos.
         this.dino.tickVisual(dt, this._speedPxS);
         this._tickMount(songTime, dt, this._speedPxS);
+        const cool = this.engine.getFxColors?.()?.cool;
+        this._wake?.tick(dt, { level: this._streak.level, speed: this._speedPxS, tint: cool ? rgbToNumber(cool) : ON_BEAT.color });
         this._bursts.tick(dt);
 
         this._tickStructure(songTime, shownTime, dt, groundY);
@@ -615,7 +637,8 @@ export class GameSession {
         this._tickJetpack(dt);
 
         // Lo que ya ha pasado entero, cobrado (systems/scoring.js).
-        this._scoring.advance(songTime);
+        for (let loose = this._scoring.advance(songTime); loose > 0; loose--) this._streak.miss();
+        this.hud.setStreak?.(this._streak.count, this._streak.level);
         this.hud.update(this.score, Math.min(shownTime, this._playEndSec), this._playEndSec);
 
         // Victoria: el nivel terminó (un momento después del último obstáculo, o al
@@ -796,6 +819,7 @@ export class GameSession {
 
     /** El Dino cruza un portal: cambian las reglas y se nota. */
     _onModeChange(change, groundY) {
+        this._sound('gate');
         const color = MODE_COLORS[change.mode] ?? MODE_COLORS.run;
         this._triggerMoment(groundY, MODE_FX.strength, color);
         if (this.engine.reducedMotion || this.dino === null) return;
@@ -880,6 +904,7 @@ export class GameSession {
      */
     _onSmash({ def, x }, groundY) {
         this._mount?.onSmash();
+        this._sound('smash');
         if (this.engine.reducedMotion) return;
         this._smashT = 0;
         this._smashKick = SMASH_FX.kickPx * (def.h / (WALL.heights.tall * PIXEL_SCALE)) ** 2;
@@ -904,6 +929,8 @@ export class GameSession {
             this._fossilsFound |= 1 << id;
             this.hud.setFossil?.(id, 'new');
             this._onFossilFound(id);
+            const t = this._physics.time ?? 0;
+            this._sound('fossil', this._tone === null ? {} : { notes: [this._tone.noteAt(t, 6), this._tone.noteAt(t, 9)] });
         }
         if (this.engine.reducedMotion) return;
         for (const [count, color] of owned ? [[5, 0xd9bd92]] : [[12, 0xffd9a0], [6, 0xffffff]]) {
@@ -932,6 +959,7 @@ export class GameSession {
     _onCleared() {
         this._cleared = true;
         this.hud.setBanner?.('¡Superado!');
+        if (this._tone !== null) this._sound('clear', { notes: [0, 2, 4, 5, 7].map((s) => this._tone.noteAt(this._playEndSec, s)) });
         if (this.engine.reducedMotion || this.dino === null) return;
         const x = this.dino.x + DINO_SIZE.w * 0.5;
         const y = this.dino.y + DINO_SIZE.h * 0.3;
@@ -948,6 +976,7 @@ export class GameSession {
      */
     _checkOnBeat(input, at) {
         if (!this._scoring.press(input, at)) return;
+        this._onHit(this._scoring.hitT);
         if (this.engine.reducedMotion || this.dino === null) return;
         // A los pies del Dino; montado, en la punta de los colmillos.
         const riding = this.dino.mode === 'charge';
@@ -962,6 +991,26 @@ export class GameSession {
             lifeS: 0.28,
             upBias: 0.05,
         });
+    }
+
+    /** Un golpe clavado (T15): suena con la canción, crece la racha y, con ella, el mundo. */
+    _onHit(t) {
+        const { count, level, up, answer } = this._streak.hit();
+        const note = (step) => this._tone?.noteAt(t, step) ?? null;
+        this._sound('beat', { songT: t, freq: note(streakStep(count, level)), level });
+        if (up && this._tone !== null) this._sound('rise', { notes: [note(3), note(5), note(7)] });
+        if (answer) this.engine.answerWorld?.(level);
+    }
+
+    /** Un sonido del juego (audio/SoundKit.js), si hay con qué. */
+    _sound(name, opts) {
+        this.audioEngine.sound?.(name, opts);
+    }
+
+    /** Lo que suena de cada gesto del Dino. */
+    _soundGesture(gesture) {
+        if (gesture === 'jump' || gesture === 'flip' || gesture === 'climb') this._sound('jump');
+        else if (gesture === 'duck' || gesture === 'ring') this._sound(gesture);
     }
 
     /** Puntos de la partida hasta ahora. */
@@ -1051,7 +1100,7 @@ export class GameSession {
             this._onModeChange(change, groundY);
         }
 
-        this._inputs.drainUntil(t, (action) => dino.input(action));
+        this._inputs.drainUntil(t, (action) => this._soundGesture(dino.input(action)));
         const events = integrateBody(dino, PHYSICS_STEP_S, groundY);
         // Postura: quien soltó ↓ se levanta cuando cabe, no debajo de un ptero.
         this._stepT = t;
@@ -1073,7 +1122,10 @@ export class GameSession {
                 lifeS: 0.35,
                 upBias: 0.4 * dir,
             });
-            if (events & BODY_EVENT.BUFFERED) dino.onGesture(dino.mode === 'flip' ? 'flip' : 'jump');
+            if (events & BODY_EVENT.BUFFERED) {
+                dino.onGesture(dino.mode === 'flip' ? 'flip' : 'jump');
+                this._soundGesture('jump');
+            }
         }
 
         let box = bodyHitbox(dino, this._hitbox);
@@ -1084,6 +1136,7 @@ export class GameSession {
             if (gesture !== null) {
                 this.spawner.markTriggerUsed(trigger);
                 dino.onGesture(gesture);
+                this._soundGesture(gesture);
                 this._onTriggerFired();
                 box = bodyHitbox(dino, this._hitbox);
             }
@@ -1209,10 +1262,15 @@ export class GameSession {
         if (this._dropOverlay) this._dropOverlay.alpha = 0;
         this.engine.setMusic?.({ pulse: 0, worldPulse: 0, accent: 0, lines: 0, flash: 0 });
 
-        // Silencio inmediato = el impacto se OYE (la canción muere contigo).
-        try {
-            if (this.audioEngine.source) this.audioEngine.source.stop();
-        } catch { /* idempotente */ }
+        // La canción muere contigo: se frena y se ahoga, y el Silencio se come el mundo
+        // desde donde caíste (T15.4). El panel sale igual de pronto que siempre.
+        this._sound('crash');
+        if (this.audioEngine.choke?.() !== true) {
+            try {
+                if (this.audioEngine.source) this.audioEngine.source.stop();
+            } catch { /* idempotente */ }
+        }
+        this.engine.silenceWorld?.(this.dino.x + DINO_SIZE.w, this.dino.y + DINO_SIZE.h / 2);
 
         // Estallido de partículas en el Dino.
         this._bursts.burst({
@@ -1254,7 +1312,7 @@ export class GameSession {
         // nivel antes del final de la canción, no: lo que le queda suena bajo el panel
         // de resultados (`stop` lo corta al salir o reintentar).
         this._tailAudio = reason === 'win' && this.audioEngine.getSongTime() < this._durationSec - 0.05;
-        if (!this._tailAudio) {
+        if (!this._tailAudio && reason !== 'collision') {
             try {
                 if (this.audioEngine.source) this.audioEngine.source.stop();
             } catch { /* idempotente */ }
@@ -1392,6 +1450,7 @@ export class GameSession {
         }
         this._ended = false;
         this._skyEpilogue = null;
+        this.engine.clearVeil?.();
         if (this._ticker && this._tickFn) {
             this._ticker.remove(this._tickFn);
             this._tickFn = null;
@@ -1426,6 +1485,8 @@ export class GameSession {
         if (this._fossils) this._fossils.dispose();
         this._fossils = null;
         if (this._mount) this._mount.dispose();
+        this._wake?.dispose();
+        this._wake = null;
         if (this._bursts) this._bursts.dispose();
         if (this.hud) this.hud.dispose();
         if (this.dino) {

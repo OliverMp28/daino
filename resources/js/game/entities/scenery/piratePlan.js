@@ -98,6 +98,7 @@ export const FLEET_CAST = Object.freeze({
     /** Posturas que son una animación: cuántos fotogramas tienen. */
     cycles: Object.freeze({ haunt: 2 }),
     stepS: Object.freeze({ galleon: 1, homeward: 1, ghost: 0.55, gull: 0.18 }),
+    greet: Object.freeze({ galleon: Object.freeze({ hop: 6 }), homeward: Object.freeze({ hop: 6 }), ghost: Object.freeze({ hop: 6 }), gull: Object.freeze({ hop: 24 }) }),
     colors: fleetColors,
     body: (state) => (state.elev < -6 ? 'ghostSail' : 'sail'),
     reach: 150,
@@ -139,6 +140,18 @@ const orca = (dx, phase, up) => Object.freeze({
     },
 });
 
+/** La que salta cuando se la despierta (T15.3): cada vez, en otro sitio del mar. */
+const ANSWER = Object.freeze({ lastsS: 2.1, at: Object.freeze([0.42, 0.66, 0.3, 0.56]) });
+const answeringWhale = Object.freeze({
+    who: 'whale', phase: 0,
+    at(hour, W, out, t = 0, since = Infinity, nth = 0) {
+        out.x = -9999;
+        out.up = 90;
+        out.pose = 'gone';
+        if (breach(since, 0, ANSWER.lastsS, out)) out.x = W * ANSWER.at[nth % ANSWER.at.length];
+    },
+});
+
 const SEA_LIFE = Object.freeze({
     footing: null,
     lift: 60,
@@ -160,6 +173,7 @@ export const COAST_SEA_LIFE = Object.freeze({
     actors: Object.freeze([
         whale(Object.freeze([[12.5, 0.34], [17.2, 0.5], [20, 0.5], [20.01, 0.4], [28, 0.56], [36, 0.62]]), 92, [[12.5, 17.2], [29.6, 40]], [[21.4, 0.42], [24.2, 0.42], [26.6, 0.42]]),
         orca(0, 0, 88), orca(-104, 0.36, 94), orca(-176, 0.7, 84),
+        answeringWhale,
     ]),
 });
 

@@ -73,7 +73,7 @@ import { fetchBinary, getUser, init as clientInit, request as apiRequest } from 
 import { invalidateLevels } from '../api/levelsCache.js';
 import {
     countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, countRunAndShouldHint,
-    getFxLevel, FX_LEVEL_EVENT,
+    getFxLevel, FX_LEVEL_EVENT, openingSeen,
 } from './settings.js';
 import { openRunPanel, closeRunPanel } from './runPanel.js';
 import { RUN_ACTION, runPanelView, createAttemptCounter } from './runPanelModel.js';
@@ -87,6 +87,8 @@ const STATE = Object.freeze({
     PAUSED: 'PAUSED',
     RESULTS: 'RESULTS',
     GAME_OVER: 'GAME_OVER',
+    /** El principio del juego (T15.5): el desierto mudo, antes del primer menú. */
+    OPENING: 'OPENING',
 });
 
 let state = STATE.MENU;
@@ -191,7 +193,7 @@ export function start(cfg) {
     // `onSettings` inyectado para pasar el getter del AudioEngine al modal: el
     // slider de volumen aplica en vivo cuando hay audio sonando.
     menu.mount({
-        onSettings: () => openSettingsModal({ getActiveAudioEngine }),
+        onSettings: () => openSettingsModal({ getActiveAudioEngine, replayOpening: engineApi.reducedMotion ? null : runOpening }),
     });
 
     setState(STATE.MENU);
@@ -250,7 +252,10 @@ export function start(cfg) {
     // Direcciones (T06). Incrustado en Vout el historial es el de su página: no se toca.
     router = createRouter({ place: currentPlace, navigate: handleNavigate, passive: isBridgeEmbedded() });
     offCatalogView = onCatalogView(() => router?.sync());
-    void openInitialPlace(router.start());
+    const place = router.start();
+    // Un enlace a un nivel va a ese nivel; el principio, la primera vez que se llega al menú.
+    if (place.route.name === 'menu' && !openingSeen() && !engineApi.reducedMotion) void runOpening();
+    else void openInitialPlace(place);
 }
 
 export function dispose() {
@@ -311,7 +316,7 @@ function currentPlace() {
     let play = null;
     if (state === STATE.LOADING) play = loadingPlay;
     else if (run !== null) play = { id: run.catalogLevelId, title: run.loaded.title ?? null, tab: run.catalogTab };
-    if (state !== STATE.MENU && play !== null) {
+    if (state !== STATE.MENU && state !== STATE.OPENING && play !== null) {
         return {
             route: play.id !== null ? { name: 'level', id: play.id, title: play.title, tab: play.tab } : MENU,
             playing: true,
@@ -363,6 +368,35 @@ function showPlace(place) {
     } else {
         closeAllModals();
     }
+}
+
+/** El principio del juego (T15.5): el mundo mudo, tres saltos y el color. Después, el menú. */
+async function runOpening() {
+    if (state !== STATE.MENU) return;
+    closeAllModals();
+    menu.setVisible(false);
+    engineApi.muteWorld();
+    setState(STATE.OPENING);
+    const showMenu = () => {
+        setState(STATE.MENU);
+        menu.setVisible(true);
+    };
+    try {
+        const { playOpening } = await import('./opening.js');
+        await playOpening({
+            engine: engineApi,
+            look: myDinoLook(),
+            onBloom: () => {
+                menu.playEntrance();
+                menu.setVisible(true);
+            },
+        });
+    } catch (err) {
+        // Sin su trozo de código (sin red), se entra al menú como siempre.
+        console.warn('[AppController] no se pudo enseñar el principio:', err);
+        engineApi.clearVeil();
+    }
+    showMenu();
 }
 
 /** La página se ha abierto en una dirección que no es la del menú: se enseña. */
@@ -550,6 +584,8 @@ async function handlePlayRequest(request) {
         // La identidad de los efectos de la canción (T03.3): su paleta y su firma,
         // repartidas por el servidor. Una canción local lleva lo de siempre.
         fx: resolveFxIdentity(levelMeta),
+        // Su tonalidad, para que los golpes suenen dentro de ella (T15.2).
+        tone: levelMeta?.tone ?? null,
     };
 
     await fadeOverlay({
@@ -608,6 +644,7 @@ function startAttempt() {
         startAt: practice ? run.checkpoint.t : 0,
         practice,
         title: run.loaded.title,
+        tone: run.tone,
         levelId: run.levelId,
         skinId: look.skin,
         outfitId: look.outfit,

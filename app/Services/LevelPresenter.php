@@ -101,6 +101,9 @@ final class LevelPresenter
             // T03.3: la identidad de los efectos de la canción (`{ palette?, signature? }`)
             // o null: lo de siempre. El juego ignora los ids que no conoce.
             'fx_auto'        => FxIdentity::decode($level->fxAuto),
+            // T15.2: en qué tonalidad va, para que lo que suena al jugar no desafine
+            // (columna generada: migración 021). null: sin análisis del servidor.
+            'tone'           => $level->tone === null ? null : json_decode($level->tone, true),
             'generator_seed' => $level->generatorSeed,
             'is_public'      => $level->isPublic,
             'is_official'    => $level->isOfficial,

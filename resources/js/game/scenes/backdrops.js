@@ -271,6 +271,8 @@ export const LAYER_BACKDROPS = Object.freeze({
     rock: () => null,
     /** Siempre por encima de lo que se juega (`clearancePx`, con su propio test). */
     clouds: () => null,
+    /** Silueta fina, del color de las montañas, que sale por encima de donde vuela el ptero. */
+    flock: () => null,
     /** Bajo la línea del suelo. */
     ground: () => null,
     /**

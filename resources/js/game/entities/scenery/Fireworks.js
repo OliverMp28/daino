@@ -169,6 +169,11 @@ export function createFireworksLayer(def, view) {
             });
             box.update();
         },
+        /** Uno más para quien va clavando la canción (T15.3), también antes de los fuegos. */
+        answer() {
+            const free = view.still === true ? undefined : shows.find((b) => b.t === Infinity);
+            if (free) launch(free);
+        },
         setFx(fx) {
             beat = fx.signals.playing ? fx.signals.beat.world : 0;
         },

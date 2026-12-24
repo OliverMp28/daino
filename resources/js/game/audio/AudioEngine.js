@@ -18,7 +18,9 @@
 //     modal Settings (Bloque 6). Lectura via ../ui/settings.js para no
 //     duplicar la key entre módulos.
 
-import { getVolume } from '../../ui/settings.js';
+import { getSfxVolume, getVolume } from '../../ui/settings.js';
+import { createOutput } from './output.js';
+import { createSoundKit } from './SoundKit.js';
 import { createSteadyClock } from './steadyClock.js';
 
 const FFT_SIZE = 2048;             // doc 07 §D.1 — pineado.
@@ -55,12 +57,22 @@ const LATENCY_SLEW_RATE = 0.05;
 /** Entrada del volumen al empezar a mitad de canción (modo práctica). */
 const MID_SONG_FADE_S = 0.35;
 
+/**
+ * Al chocar, la canción no se corta: se frena y se ahoga, como un disco al que le
+ * quitan la corriente (T15.4). Cuánto tarda, a qué velocidad acaba y hasta dónde se
+ * cierra el filtro que se la traga.
+ */
+const CHOKE = Object.freeze({ lengthS: 0.75, rate: 0.12, fromHz: 9000, toHz: 140 });
+
 export class AudioEngine {
     constructor() {
         this.ctx = null;
         this.analyser = null;
         this.source = null;
         this.gainNode = null;
+        /** Los sonidos del juego (T15.2): su volumen va aparte del de la música. */
+        this.sfxNode = null;
+        this.sounds = null;
         this._freqBuffer = null;     // Uint8Array(FFT_SIZE/2) — 1024 bins
         this._timeBuffer = null;     // Uint8Array(FFT_SIZE) — 2048 muestras
         this._downsampled = null;    // Uint8Array(targetBins) reusado por getFrequencyData
@@ -126,9 +138,16 @@ export class AudioEngine {
         // Volumen inicial desde localStorage (Bloque 6). Si nunca se tocó, 1.0.
         this.gainNode.gain.value = getVolume();
 
-        // analyser -> gain -> destination. El BufferSource va al analyser.
+        // analyser -> gain -> salida. El BufferSource va al analyser.
+        const output = createOutput(this.ctx);
         this.analyser.connect(this.gainNode);
-        this.gainNode.connect(this.ctx.destination);
+        this.gainNode.connect(output.song);
+
+        // Los sonidos del juego no pasan por el analizador: el espectro y los efectos
+        // bailan con la canción, no con los saltos.
+        this.sfxNode = output.sfx;
+        this.sfxNode.gain.value = getSfxVolume();
+        this.sounds = createSoundKit(this.ctx, this.sfxNode);
 
         this._freqBuffer = new Uint8Array(this.analyser.frequencyBinCount);
         this._timeBuffer = new Uint8Array(FFT_SIZE);
@@ -284,6 +303,51 @@ export class AudioEngine {
                 if (this.source === src) this.source = null;
             },
         };
+    }
+
+    /**
+     * Un sonido del juego (audio/SoundKit.js). `songT`: en qué instante de la canción
+     * tiene que oírse; sin él, ya. Una nota programada sale por el mismo camino que la
+     * canción, así que cae con ella tenga el retraso que tenga la salida.
+     *
+     * @param {string} name
+     * @param {{ songT?: number, [k: string]: unknown }} [o]
+     */
+    sound(name, { songT, ...o } = {}) {
+        if (this.sounds === null || this.ctx.state !== 'running' || this.sfxNode.gain.value <= 0) return;
+        const at = songT !== undefined && this.source !== null ? this._playStartedAt + songT : undefined;
+        this.sounds.play(name, { ...o, at, latencyS: this._measuredLatency(), rms: this.getRMS() });
+    }
+
+    /**
+     * La canción se frena y se ahoga (chocar). Después de esto no hay canción: para
+     * volver a oírla, `play`.
+     * @returns {boolean} false si no había nada sonando.
+     */
+    choke() {
+        const src = this.source;
+        if (src === null || this.ctx === null) return false;
+        const at = this.ctx.currentTime;
+        const end = at + CHOKE.lengthS;
+        try {
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(CHOKE.fromHz, at);
+            filter.frequency.exponentialRampToValueAtTime(CHOKE.toHz, end);
+            const fade = this.ctx.createGain();
+            fade.gain.setValueAtTime(1, at);
+            fade.gain.setValueAtTime(1, at + CHOKE.lengthS * 0.45);
+            fade.gain.linearRampToValueAtTime(0, end);
+            src.disconnect();
+            src.connect(filter).connect(fade).connect(this.analyser);
+            src.playbackRate.setValueAtTime(1, at);
+            src.playbackRate.exponentialRampToValueAtTime(CHOKE.rate, end);
+            src.stop(end + 0.02);
+        } catch {
+            // Sin esos nodos, el silencio de siempre.
+            try { src.stop(); } catch { /* ya parada */ }
+        }
+        return true;
     }
 
     /**

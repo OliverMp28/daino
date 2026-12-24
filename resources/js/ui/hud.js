@@ -34,6 +34,9 @@ let rootEl = null;
 let scoreEl = null;
 let scoreBoxEl = null;
 let scoreLabelEl = null;
+let streakEl = null;
+let lastStreak = 0;
+let lastStreakLevel = 0;
 let fossilsEl = null;
 let fossilSlots = [];
 let timerEl = null;
@@ -105,7 +108,13 @@ export function createHud(_unused) {
     scoreBoxEl = scoreBox;
     scoreLabelEl = pixelText('Puntos', { className: 'daino-hud__label', shadow: true });
     scoreEl = pixelText('000000', { className: 'daino-hud__value', shadow: true });
-    scoreBox.appendChild(scoreLabelEl);
+    // La racha (T15.3), en el renglón del rótulo: golpes clavados seguidos.
+    const labelRow = document.createElement('div');
+    labelRow.className = 'daino-hud__label-row';
+    streakEl = pixelText('', { className: 'daino-hud__streak', shadow: true });
+    streakEl.setAttribute('aria-hidden', 'true');
+    labelRow.append(scoreLabelEl, streakEl);
+    scoreBox.appendChild(labelRow);
     scoreBox.appendChild(scoreEl);
 
     const centerBox = document.createElement('div');
@@ -232,6 +241,12 @@ function buildControls() {
 }
 
 function resetState() {
+    lastStreak = 0;
+    lastStreakLevel = 0;
+    if (streakEl) {
+        streakEl.dataset.level = '0';
+        delete streakEl.dataset.up;
+    }
     lastScore = -1;
     lastScoreAt = -Infinity;
     lastTimeKey = '';
@@ -310,6 +325,27 @@ const api = {
         if (!scoreBoxEl || slots.length === 0) return;
         fossilsEl = fossilRow(fossilSlots);
         scoreBoxEl.appendChild(fossilsEl);
+    },
+    /**
+     * La racha: desde el primer nivel se ve su cuenta, y cada nivel nuevo da un golpe. Al
+     * perderla se desvanece con el número puesto. Solo toca el DOM si cambia.
+     * @param {number} count
+     * @param {number} level  0…4
+     */
+    setStreak(count, level) {
+        if (!streakEl || (count === lastStreak && level === lastStreakLevel)) return;
+        if (level > 0) setPixelText(streakEl, `Racha ${count}`);
+        if (level !== lastStreakLevel) {
+            streakEl.dataset.level = String(level);
+            delete streakEl.dataset.up;
+            if (level > lastStreakLevel) {
+                // Reiniciar la animación: quitar, forzar reflow, volver a poner.
+                void streakEl.offsetWidth;
+                streakEl.dataset.up = 'true';
+            }
+        }
+        lastStreak = count;
+        lastStreakLevel = level;
     },
     /** Uno cogido. Solo se toca el DOM entonces: ni un repintado de más en partida. */
     setFossil(id, state) {
@@ -466,6 +502,7 @@ const api = {
             rootEl = null;
             scoreEl = null;
             fossilsEl = null;
+            streakEl = null;
             timerEl = null;
             progressFgEl = null;
             bannerEl = null;

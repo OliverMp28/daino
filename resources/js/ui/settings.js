@@ -8,6 +8,7 @@
 // Settings) leen/escriben aquí — no hay variable global cacheada.
 
 const KEY_VOLUME = 'daino:volume';
+const KEY_SFX_VOLUME = 'daino:sfx_volume';
 /**
  * Antes de la T03.1, un interruptor "Reducir efectos visuales" ('true') que solo
  * apagaba los relámpagos. Ya no se lee: quien lo tenía marcado se quedaba sin
@@ -21,6 +22,8 @@ const KEY_QUALITY = 'daino:quality';
 const KEY_QUALITY_AUTO = 'daino:quality:auto';
 const KEY_AUTO_RETRY = 'daino:auto_retry';
 const KEY_RUNS_STARTED = 'daino:runs_started';
+/** El principio del juego ya se ha visto (T15.5). */
+const KEY_OPENING = 'daino:opening';
 /** Prefijo por lección del panel de resultados: `daino:lesson:hardWall` (T14). */
 const KEY_LESSON = 'daino:lesson:';
 /** Prefijo por modo de movimiento: `daino:mode_seen:flip` (Ola 6a). */
@@ -56,6 +59,22 @@ export function setVolume(v, audioEngine) {
     if (audioEngine?.gainNode?.gain) {
         audioEngine.gainNode.gain.value = clamped;
     }
+}
+
+/** Volumen de los sonidos del juego (T15.2) [0,1], aparte del de la música. Default 1. */
+export function getSfxVolume() {
+    const v = Number.parseFloat(safeGet(KEY_SFX_VOLUME) ?? '1');
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+}
+
+/**
+ * @param {number} v
+ * @param {{ sfxNode?: { gain: { value: number } } | null } | null} [audioEngine]  Si suena, al momento.
+ */
+export function setSfxVolume(v, audioEngine) {
+    const clamped = Math.max(0, Math.min(1, v));
+    safeSet(KEY_SFX_VOLUME, String(clamped));
+    if (audioEngine?.sfxNode?.gain) audioEngine.sfxNode.gain.value = clamped;
 }
 
 /**
@@ -247,6 +266,15 @@ export function countLesson(lessonId) {
     if (n >= LESSON_TIMES) return false;
     safeSet(key, String(n + 1));
     return true;
+}
+
+/** ¿Se ha visto ya el principio del juego? Sin almacenamiento, sí: no se repite en cada visita. */
+export function openingSeen() {
+    try { return localStorage.getItem(KEY_OPENING) !== null; } catch { return true; }
+}
+
+export function markOpeningSeen() {
+    safeSet(KEY_OPENING, '1');
 }
 
 function safeGet(key) {

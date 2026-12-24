@@ -30,13 +30,19 @@ import { facingOf } from './facing.js';
  * @property {(state: object) => Record<string, number[]>} colors   Color de cada parte a la hora.
  * @property {Record<string, 1 | -1>} [faces]  Hacia dónde mira el dibujo de cada uno: 1, a la
  *   derecha (lo normal); -1, a la izquierda.
- * @property {ReadonlyArray<{ who: string, phase: number, at: (hour: number, W: number, out: { x: number, pose: string, up: number | null, hop: number }, t?: number) => void }>} actors
+ * @property {Record<string, { pose?: string, hop?: number }>} [greet]  Cómo contesta cada uno a la
+ *   racha de quien juega (T15.3): una postura quieta o un brinco. Quien no está, no contesta.
+ * @property {ReadonlyArray<{ who: string, phase: number, at: (hour: number, W: number, out: { x: number, pose: string, up: number | null, hop: number }, t?: number, since?: number, nth?: number) => void }>} actors
  *   De atrás adelante. `at` pone dónde está (su borde izquierdo, en unidades) y su postura
- *   (`t`, los segundos que lleva la escena: para lo que va a su paso y no al del cielo, un tren):
+ *   (`t`, los segundos que lleva la escena: para lo que va a su paso y no al del cielo, un tren;
+ *   `since` y `nth`, los que hace de la última respuesta y cuál fue, para quien solo sale entonces):
  *   'walk' anda por sus cuatro fotogramas y 'run', igual, el doble de deprisa; cualquier
  *   otra es una postura quieta. `up`, su altura sobre el suelo si no pisa (los que vuelan);
  *   `hop`, cuánto se levanta de donde pisa.
  */
+
+/** Lo que dura una respuesta, y lo que tarda en contestar el último (cada uno a su fase). */
+const GREET = Object.freeze({ lengthS: 0.9, lateS: 0.35, hopS: 0.42 });
 
 /** @param {Cast} cast */
 export function wanderersLayer(cast) {
@@ -84,6 +90,18 @@ export function wanderersLayer(cast) {
         let hour = null;
         /** Segundos que lleva la escena. */
         let clock = 0;
+        /** Cuándo se pidió la última respuesta, y cuántas van. */
+        let askedAt = -Infinity;
+        let asked = 0;
+
+        /** Contesta: su postura o su brinco, si toca y está a la vista. */
+        function greetBack(p) {
+            const g = cast.greet?.[p.actor.who];
+            const t = clock - askedAt - p.actor.phase * GREET.lateS;
+            if (g === undefined || t < 0 || t > GREET.lengthS) return;
+            if (g.pose !== undefined && cast.poses[p.actor.who].includes(g.pose)) spot.pose = g.pose;
+            if (g.hop !== undefined && t < GREET.hopS) spot.hop += g.hop * Math.sin((t / GREET.hopS) * Math.PI);
+        }
 
         function update(dt) {
             if (hour === null) return;
@@ -91,7 +109,8 @@ export function wanderersLayer(cast) {
             for (const p of people) {
                 spot.up = null;
                 spot.hop = 0;
-                p.actor.at(hour, W, spot, clock);
+                p.actor.at(hour, W, spot, clock, clock - askedAt, asked);
+                greetBack(p);
                 let pose = spot.pose;
                 const walks = pose === 'walk' || pose === 'run';
                 const frames = walks ? 4 : cast.cycles?.[pose] ?? 0;
@@ -144,6 +163,10 @@ export function wanderersLayer(cast) {
                 const tints = parts.map((part) => rgbToNumber(colors[part]));
                 for (const p of people) p.sprites.forEach((s, i) => { s.tint = tints[i]; });
                 update(0);
+            },
+            answer() {
+                askedAt = clock;
+                asked++;
             },
             setVisible(id, on) {
                 if (id === def.id) container.renderable = on;

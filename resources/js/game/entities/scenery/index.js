@@ -11,6 +11,7 @@
 //       setFx?(fx),                       efectos (T03.1): niveles, colores, señales
 //                                         y espectro del fotograma (solo si pinta alguno)
 //       heightAt?(x), heightRange?(),     su silueta (si otra capa se apoya en ella)
+//       answer?(level),                   contesta a la racha de quien juega (T15.3)
 //       setDetail?(ratio),                presupuesto de render: lluvia y nieve
 //       setFlashes?(on),                  "Reducir efectos visuales": relámpagos
 //       dispose(),
@@ -28,6 +29,7 @@
 // propio chunk. Así cada escena nueva no engorda la carga del juego.
 
 import { createCloudLayer } from './Clouds.js';
+import { createFlockLayer } from './Flock.js';
 import { createGroundLayer } from './Ground.js';
 import { createRidgeLayer } from './Ridge.js';
 import { createSpectrumLayer } from './SilhouetteSpectrum.js';
@@ -35,6 +37,7 @@ import { createSpectrumLayer } from './SilhouetteSpectrum.js';
 export const LAYER_TYPES = Object.freeze({
     ridge: createRidgeLayer,
     clouds: createCloudLayer,
+    flock: createFlockLayer,
     ground: createGroundLayer,
     spectrum: createSpectrumLayer,
 });

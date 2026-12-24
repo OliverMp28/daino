@@ -10,6 +10,9 @@ docs/refactorizacion/04-Decisiones-Finales.md
 CLAUDE.md
 docs/refactorizacion/HISTORIAL-ESTADO.md
 
+# La historia entera del juego: se descubre jugando
+docs/refactorizacion/HISTORIA-DAINO.md
+
 # Env / secrets
 .env
 .env.*.local
