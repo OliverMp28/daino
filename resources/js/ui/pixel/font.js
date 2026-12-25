@@ -733,8 +733,19 @@ export function measureText(text) {
 }
 
 /**
- * El trazo SVG de un texto: un rectángulo por cada racha de celdas encendidas de
- * cada fila, en unidades de celda (la mayúscula ocupa de y = 0 a y = 7).
+ * El trazo SVG de una rejilla: un rectángulo por cada racha de celdas encendidas
+ * (`#`) de cada fila, en unidades de celda.
+ */
+export function cellsPath(rows, x, y) {
+    let d = '';
+    rows.forEach((row, r) => {
+        for (const run of row.matchAll(/#+/g)) d += `M${x + run.index} ${y + r}h${run[0].length}v1h${-run[0].length}z`;
+    });
+    return d;
+}
+
+/**
+ * El trazo SVG de un texto, en unidades de celda (la mayúscula ocupa de y = 0 a y = 7).
  *
  * @param {string} text
  * @returns {{ d: string, width: number }}  `width` en celdas.
@@ -752,20 +763,7 @@ export function textPath(text) {
         }
         const g = GLYPHS.get(ch);
         if (!g) continue;
-        for (let r = 0; r < g.rows.length; r++) {
-            const row = g.rows[r];
-            let c = 0;
-            while (c < row.length) {
-                if (row[c] !== '#') {
-                    c++;
-                    continue;
-                }
-                let end = c;
-                while (end < row.length && row[end] === '#') end++;
-                d += `M${x + c} ${g.y0 + r}h${end - c}v1h${c - end}z`;
-                c = end;
-            }
-        }
+        d += cellsPath(g.rows, x, g.y0);
         x += g.w;
     }
     return { d, width: x };

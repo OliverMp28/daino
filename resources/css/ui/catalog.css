@@ -337,7 +337,7 @@ dialog.daino-catalog[open] {
     color: var(--d-belly);
 }
 
-.daino-card__rank .daino-stars { --cell: var(--u2); }
+.daino-card__rank .daino-meter { --cell: var(--u2); }
 
 .daino-card__players {
     margin-left: auto;
@@ -478,7 +478,6 @@ dialog.daino-catalog[open] {
     color: var(--d-bone);
 }
 
-.daino-detail__stat .daino-stars { --cell: var(--u2); }
 
 /* Tu marca en este nivel: en el color de lo tuyo. */
 .daino-detail__best {
@@ -583,6 +582,8 @@ dialog.daino-catalog[open] {
 }
 
 .daino-choice__option[aria-checked="true"] .daino-choice__hint { color: var(--d-belly); }
+
+.daino-difficulty__option .daino-meter { --cell: var(--u1); }
 
 .daino-choice__note {
     margin: 0.6rem 0 0;
@@ -806,12 +807,12 @@ dialog.daino-catalog[open] {
 }
 
 /* Móvil en vertical: la cabecera, en lo justo; y las tarjetas, con sus datos sin
-   ensancharlas (el nombre de la dificultad sobra: están las estrellas). */
+   ensancharlas: los cactus, pequeños, y su nombre. */
 @media (max-width: 560px) {
     .daino-catalog__upload { width: 2.25rem; padding-inline: 0; }
     .daino-catalog__upload .daino-btn__label { display: none; }
     .daino-catalog__title { --cell: var(--u2); }
-    .daino-card__rank > .px { display: none; }
+    .daino-card__rank .daino-meter { --cell: var(--u1); }
     .daino-card__players { display: none; }
     .daino-card__points { display: none; }
 }

@@ -7,10 +7,10 @@
 // cargar nada—, lo lejos que llegaste en el mapa de la canción, tu marca y el
 // número de intento. La pausa usa el mismo panel con Reanudar delante.
 //
-// Modo práctica (T11.1): si se llegó a algún punto de control, el panel ofrece seguir
-// desde él. Una partida de práctica no deja marca, así que su panel no habla de
-// puntos, récords ni intentos: su acción principal es seguir practicando y, al llegar
-// al final, jugar el nivel de verdad.
+// Modo práctica (T11.1, T22.4): «Practicar» está siempre, y abre dónde (practicePanel.js).
+// Una partida de práctica no deja marca, así que su panel no habla de puntos, récords ni
+// intentos: su acción principal es repetir el tramo y, al llegar al final, jugar el nivel
+// de verdad.
 //
 // Aquí se decide QUÉ enseña (textos, acciones, teclas, la marca); la vista
 // (`runPanel.js`) solo lo pinta. Puro: se prueba en Node.
@@ -21,9 +21,18 @@ import { perfStat } from './perfModel.js';
 export const RUN_ACTION = Object.freeze({
     RESUME: 'resume',
     RETRY: 'retry',
+    /** Elegir qué trozo se practica. */
     PRACTICE: 'practice',
+    /** El mismo tramo, otra vez. */
+    REPEAT: 'repeat',
     LEVELS: 'levels',
     MENU: 'menu',
+});
+
+/** Lo que se puede corregir para la próxima, dicho donde hay tiempo de leerlo (T22.7). */
+const HABIT_NOTE = Object.freeze({
+    early: 'Sueles pulsar un poco pronto.',
+    late: 'Sueles pulsar un poco tarde.',
 });
 
 /**
@@ -40,11 +49,13 @@ export const RUN_ACTION = Object.freeze({
  * @property {Array<{ t: number, level?: number, climax?: boolean }>} [sections]
  * @property {boolean} [rotate]                Móvil en vertical: sugerir girarlo.
  * @property {boolean} [guest]                 Dentro del portal sin cuenta (VOUT_GUEST).
- * @property {number | null} [checkpointSec]   Último punto de control al que se llegó (systems/checkpoints.js).
+ * @property {number | null} [checkpointSec]   En práctica, desde dónde se repetiría (systems/checkpoints.js).
  * @property {boolean} [practice]              La partida es de práctica.
+ * @property {number | null} [bumps]           Practicando «sin choques», cuántos habrían sido.
  * @property {boolean} [counts]                `false`: no deja marca (práctica, o "Sin colisiones").
  * @property {{ hits: number, cleared: number } | null} [onBeat]
  *           Obstáculos superados y cuántos de ellos en el golpe (systems/scoring.js).
+ * @property {'early' | 'late' | null} [habit]  Hacia dónde se va al pulsar, si se nota (systems/timingLog.js).
  * @property {{ had: number, found: number } | null} [fossils]
  *           Fósiles del nivel (máscaras, systems/fossils.js): los de antes y los de esta partida.
  * @property {{ id: string, label: string } | null} [reward]   Ropa que se acaba de conseguir.
@@ -69,7 +80,6 @@ export function runPanelView(run) {
     const practice = run.practice === true;
     const counts = run.counts !== false && !practice;
     const newBest = results && counts && prevPct > 0 && pct > prevPct;
-    const canPractice = Number.isFinite(run.checkpointSec) && !win;
 
     // El porcentaje es el protagonista; el rótulo solo lo introduce.
     let tone = 'pause';
@@ -87,7 +97,8 @@ export function runPanelView(run) {
     if (run.rotate) {
         note = 'Gira el móvil: Daino se juega en horizontal.';
     } else if (practice) {
-        if (win) note = 'Ya lo conoces entero. Ahora, de principio a fin.';
+        if (win && run.bumps > 0) note = `Te habrías chocado ${run.bumps} ${run.bumps === 1 ? 'vez' : 'veces'}.`;
+        else if (win) note = Number.isFinite(run.bumps) ? '¡Sin un solo choque! Ahora, de verdad.' : 'Ya lo conoces entero. Ahora, de principio a fin.';
         else note = 'En práctica no se guarda la marca.';
     } else if (results && !counts) {
         note = 'Sin colisiones: esta partida no deja marca.';
@@ -95,10 +106,12 @@ export function runPanelView(run) {
         // Completado ya, lo que queda por mejorar son los puntos.
         if (prevPct < 100) note = 'Primera vez que lo completas.';
         else if (run.points > (prev?.points ?? 0)) note = `Superas tus ${formatPoints(prev?.points ?? 0)} puntos.`;
+        else if (run.habit) note = HABIT_NOTE[run.habit];
     } else if (results) {
         const inClimax = sectionAt(run.sections ?? [], run.reachedSec)?.climax === true;
         if (newBest) note = `Superas tu marca del ${prevPct} %.`;
         else if (pct >= 90) note = '¡Te faltaba muy poco!';
+        else if (run.habit) note = HABIT_NOTE[run.habit];
         else if (inClimax) note = 'Caíste en pleno clímax.';
         else if (prevPct > 0) note = `Tu mejor marca: ${prevPct} %.`;
     }
@@ -116,22 +129,20 @@ export function runPanelView(run) {
         : null;
 
     // En práctica, repetir el tramo es lo de siempre (Espacio) y volver al principio es
-    // jugarlo entero y de verdad (R). Fuera de ella, al revés: seguir es una oferta (P).
+    // jugarlo entero y de verdad (R). Practicar otro trozo, siempre en la misma tecla (P).
     // El rótulo del botón principal va en letra grande: hasta unos 14 caracteres.
-    const keepPractising = practice && canPractice;
+    const keepPractising = practice && !win;
     let primary;
     if (!results) primary = { action: RUN_ACTION.RESUME, label: 'Reanudar', key: 'Esc' };
-    else if (keepPractising) primary = { action: RUN_ACTION.PRACTICE, label: 'Repetir tramo', key: 'Espacio' };
+    else if (keepPractising) primary = { action: RUN_ACTION.REPEAT, label: 'Repetir', key: 'Espacio' };
     else primary = { action: RUN_ACTION.RETRY, label: practice ? 'Jugar entero' : (win ? 'Otra vez' : 'Reintentar'), key: 'Espacio' };
 
     const secondary = [];
     if (!results || keepPractising) {
         secondary.push({ action: RUN_ACTION.RETRY, label: practice ? 'Jugar entero' : 'Reintentar', key: 'R' });
     }
-    if (canPractice && primary.action !== RUN_ACTION.PRACTICE) {
-        secondary.push({ action: RUN_ACTION.PRACTICE, label: practice ? 'Repetir tramo' : (results ? 'Seguir desde aquí' : 'Practicar aquí'), key: 'P' });
-    }
     secondary.push(
+        { action: RUN_ACTION.PRACTICE, label: practice ? 'Otro tramo' : 'Practicar', key: 'P' },
         { action: RUN_ACTION.LEVELS, label: 'Niveles', key: results ? 'Esc' : null },
         { action: RUN_ACTION.MENU, label: 'Menú', key: null },
     );
@@ -154,14 +165,14 @@ export function runPanelView(run) {
         bar: {
             fill: pct / 100,
             best: prevPct > 0 && prevPct < 100 ? prevPct / 100 : null,
-            /** Desde dónde se seguiría en práctica. */
-            checkpoint: canPractice && run.durationSec > 0 ? Math.min(1, run.checkpointSec / run.durationSec) : null,
+            /** En práctica, desde dónde se repite. */
+            checkpoint: keepPractising && Number.isFinite(run.checkpointSec) && run.durationSec > 0 ? Math.min(1, run.checkpointSec / run.durationSec) : null,
             segments: roadSegments(run.sections ?? [], run.durationSec),
         },
         stats: [
             ...(practice ? [] : [{ label: 'Puntos', value: formatPoints(run.points) }]),
             // De dónde salen: cuánto de lo superado fue justo en el golpe.
-            ...(results && !practice && run.onBeat?.cleared > 0 ? [{ label: 'En el golpe', value: `${run.onBeat.hits} de ${run.onBeat.cleared}` }] : []),
+            ...(results && run.onBeat?.cleared > 0 ? [{ label: 'A ritmo', value: `${run.onBeat.hits} de ${run.onBeat.cleared}` }] : []),
             ...(results && run.fossils ? [{ label: 'Fósiles', value: '', fossils: run.fossils }] : []),
             { label: 'Tiempo', value: `${formatDuration(run.reachedSec)} / ${formatDuration(run.durationSec)}` },
             ...(practice ? [] : [{ label: 'Intento', value: String(Math.max(1, Math.floor(run.attempt || 1))) }]),
@@ -181,17 +192,16 @@ export function runPanelView(run) {
  *
  * @param {'pause' | 'results'} mode
  * @param {{ key: string, code?: string, repeat?: boolean }} ev
- * @param {{ focusedSecondary?: boolean, primary?: string, canPractice?: boolean }} [ctx]
+ * @param {{ focusedSecondary?: boolean, primary?: string }} [ctx]
  *        `focusedSecondary`: el foco está en un botón que no es el principal; Espacio
  *        y Enter lo pulsan a él. `primary`: la acción principal del panel, la de
- *        Espacio y Enter (reintentar si no se dice). `canPractice`: el panel ofrece
- *        seguir desde un punto de control.
+ *        Espacio y Enter (reintentar si no se dice).
  */
 export function keyAction(mode, ev, ctx = {}) {
     if (ev.repeat) return null;
     const code = ev.code ?? '';
     if (code === 'KeyR') return RUN_ACTION.RETRY;
-    if (code === 'KeyP' && ctx.canPractice === true) return RUN_ACTION.PRACTICE;
+    if (code === 'KeyP') return RUN_ACTION.PRACTICE;
     if (ev.key === 'Escape') return mode === 'pause' ? RUN_ACTION.RESUME : RUN_ACTION.LEVELS;
     if (mode === 'results' && !ctx.focusedSecondary && (code === 'Space' || code === 'ArrowUp' || ev.key === 'Enter')) {
         return ctx.primary ?? RUN_ACTION.RETRY;

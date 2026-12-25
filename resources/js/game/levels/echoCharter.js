@@ -1,7 +1,7 @@
 // Las frases del duelo de ecos (T16): qué ritmo toca el gigante y cuándo hay que devolvérselo.
 //
 // Un tramo de duelo son RONDAS de dos frases iguales de largas: en la primera golpea el
-// gigante (la llamada) y en la segunda llegan sus astillas (la respuesta). Lo que se pulsa
+// gigante (la llamada) y en la segunda llegan sus rocas (la respuesta). Lo que se pulsa
 // es siempre la respuesta, y cada golpe de la respuesta tiene el suyo en la llamada, en el
 // mismo sitio de la frase.
 //
@@ -14,7 +14,9 @@
 // EL LARGO DE LA FRASE sale del tempo: medio compás, uno o dos, lo que quede más cerca de
 // algo que se oye de una vez y se recuerda (`idealS`).
 //
-// LA SUBIDA. La primera ronda va en el pulso y con pocos golpes: enseña a jugar. Las demás
+// LA SUBIDA. La primera ronda va en el pulso, con pocos golpes y es de ensayo: lo que se
+// escapa no mata (`rehearsal`, SHARD_SOFT). Enseña a jugar. La segunda ya mata, pero sin
+// rocas duras (`MODE_CASTING.echo.plainRounds`). Las demás
 // llevan cada vez más, hasta lo que pide la dificultad, y ninguna repite la anterior si la
 // canción da para otra cosa: hay que escuchar cada vez.
 //
@@ -119,7 +121,7 @@ export function echoFit(model, seg) {
  * @param {ReturnType<import('./musicModel.js').buildMusicModel>} p.model
  * @param {import('./difficulty.js').DifficultyProfile} p.profile  `profile.echo`: cuántos golpes y qué juntos.
  * @param {(mechanic: string, t: number) => boolean} p.unlocked
- * @param {number} p.lastT  El último instante en que se puede pulsar: la astilla pasa antes del portal.
+ * @param {number} p.lastT  El último instante en que se puede pulsar: la roca pasa antes del portal.
  * @returns {{ actions: Array<object>, rounds: Array<{ callT: number, answerT: number, endT: number, hits: number }> }}
  *          Cada acción lleva `call`: el instante en que el gigante la tocó.
  */
@@ -188,6 +190,8 @@ export function chartEchoes({ span, model, profile, unlocked, lastT }) {
                 bar: slot.bar,
                 segment: span.segment,
                 echo: null,
+                round: out.rounds.length,
+                rehearsal: out.rounds.length === 0,
                 call: heard !== undefined && heard.strength >= R.heard ? heard.t : beatTime(callBeat + pos),
             });
         }

@@ -10,7 +10,7 @@
 - En los roadmaps, cada ola tiene su casilla `[ ]` → `[x]` al completarse. En este índice se actualiza el estado del trabajo.
 - Las dos cifras distinguen un trabajo (`T01`) de un Bloque (`Bloque 1`) o de una ola de la serie antigua (`Ola 1`).
 
-**Siguiente número libre: `T22`.**
+**Siguiente número libre: `T23`.**
 
 ## Trabajos
 
@@ -30,13 +30,15 @@
 | **T12** | Viaje por épocas: cada escena pertenece a una época, con su fondo y su vestuario de obstáculos; todo abierto. La primera, la Era glacial | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T12.1 ✅ base · T12.2 ✅ Era glacial · T12.3 ✅ fondos con más vida · T12.4 ✅ Mares piratas · T12.5 ✅ Prehistoria · T12.7 ✅ repaso tras jugarlo (ciclo entero, arte, cañón, pájaros, barras) · T12.8 ✅ la Ciudad de día y nadie de espaldas · T12.6 ⬜ probarlo con gente | Hecho sin desplegar; falta el playtest |
 | **T13** | El mamut: un modo en el que el Dino va montado, corre más y rompe un muro en cada golpe de la canción | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T13.1 ✅ la embestida · T13.3 ✅ los muros duros se explican solos · T13.2 ⬜ probarlo con gente | Hecho sin desplegar; falta el playtest |
 | **T14** | Fósiles y vestuario: coleccionables en sitios con riesgo que solo sirven para vestir al Dino | [doc 13](13-Roadmap-Viaje-y-Enganche.md) | T14.1 ✅ fósiles · T14.2 ✅ ropa sencilla y de temporada · T14.4 ✅ brillan, y la interfaz cabe en cualquier pantalla · T14.3 ⬜ probarlo con gente | Hecho sin desplegar; falta el playtest |
-| **T15** | El despertar: el juego tiene un principio, sonido propio afinado con cada canción, una racha que despierta el mundo y un choque que lo deja en silencio | [doc 14](14-Roadmap-El-Silencio.md) | T15.1 ✅ el velo · T15.2 ✅ sonido · T15.3 ✅ racha · T15.4 ✅ choque · T15.5 ✅ el principio · T15.6 ⬜ probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
-| **T16** | Duelo de ecos: un gigante toca un ritmo de la canción y en el compás siguiente se lo devuelves | [doc 14](14-Roadmap-El-Silencio.md) | T16.1 ✅ medirlo · T16.2 ✅ reglas · T16.3 ✅ charter · T16.4 ✅ cómo se entiende · T16.5 ✅ el final · T16.6 ⬜ probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
+| **T15** | El despertar: el juego tiene un principio, sonido propio afinado con cada canción, una racha que despierta el mundo y un choque que lo deja en silencio | [doc 14](14-Roadmap-El-Silencio.md) | T15.1 ✅ el velo · T15.2 ✅ sonido · T15.3 ✅ racha · T15.4 ✅ choque · T15.5 ✅ el principio · T15.6 ✅ probado (el principio gustó; el sonido, no: rehecho en T22.1) | Completo (sin desplegar) |
+| **T16** | Duelo de ecos: un gigante toca un ritmo de la canción y en el compás siguiente se lo devuelves | [doc 14](14-Roadmap-El-Silencio.md) | T16.1 ✅ medirlo · T16.2 ✅ reglas · T16.3 ✅ charter · T16.4 ✅ cómo se entiende · T16.5 ✅ el final · T16.7 ✅ rocas que se devuelven, aro y ronda de ensayo · T16.8 ✅ pulsaciones que se perdían en práctica · T16.6 ⬜ volver a probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
 | **T17** | Grietas: en los grandes cambios de la canción se sigue corriendo en otra era | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
 | **T18** | Secretos: cosas que se descubren jugando | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
 | **T19** | No estás solo: que se note que hay más gente, sin nombres y sin inventar a nadie | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
 | **T20** | Retar a un amigo: un enlace que abre el nivel con tu carrera al lado | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
 | **T21** | La primera canción: un tema original y el final de la historia | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
+
+| **T22** | Que se entienda: lo que salió al probar el T15 y el T16. La canción contesta en vez de una nota encima, los golpes a ritmo se ven venir y se dicen, la dificultad deja de ser estrellas, Practicar siempre a mano y el panel de desarrollo, fijo en local | [doc 14](14-Roadmap-El-Silencio.md) | T22.1 ✅ sonido · T22.2 ✅ luces del suelo y palabras · T22.3 ✅ dificultad en cactus · T22.4 ✅ Practicar · T22.5 ✅ panel de desarrollo · T22.7 ✅ las palabras, solo mientras se aprende · T22.6 ⬜ probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
 
 ## Pendientes sueltos (sin número)
 

@@ -236,7 +236,7 @@ export function publishOutcome(status) {
  *
  * @param {object} level  Fila de la API con `difficulty_choice` (solo la recibe su autor).
  * @returns {{ current: 'auto' | number, effective: number,
- *             options: Array<{ value: 'auto' | number, label: string, hint: string }>,
+ *             options: Array<{ value: 'auto' | number, label: string, hint?: string }>,
  *             note: string, resetsBest: boolean } | null}
  */
 export function difficultyChoiceView(level) {
@@ -251,7 +251,7 @@ export function difficultyChoiceView(level) {
         effective: Number.isInteger(level.difficulty) ? level.difficulty : auto,
         options: [
             { value: 'auto', label: 'Automática', hint: DIFFICULTY_NAMES[auto] },
-            ...choice.options.map((d) => ({ value: d, label: DIFFICULTY_NAMES[d], hint: '★'.repeat(d) })),
+            ...choice.options.map((d) => ({ value: d, label: DIFFICULTY_NAMES[d] })),
         ],
         note: ceiling >= 5
             ? 'La canción admite todas las dificultades.'

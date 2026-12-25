@@ -85,9 +85,9 @@
 //
 // Formato 7 (T16)
 // ---------------
-// El modo `echo` (duelo de ecos) y sus astillas (SHARD…): obstáculos que se DEVUELVEN
+// El modo `echo` (duelo de ecos) y sus rocas (SHARD…): obstáculos que se DEVUELVEN
 // pulsando en el golpe. Cada uno lleva `call`, el instante en que el gigante tocó ese golpe
-// una frase antes; es solo lo que se enseña y se oye. Una astilla sin `call`, o con uno que
+// una frase antes; es solo lo que se enseña y se oye. Una roca sin `call`, o con uno que
 // no va antes que ella, se juega igual: aparece sin llamada, con aviso.
 
 import { OBSTACLE_KIND } from '../config.js';
@@ -180,7 +180,7 @@ const TIME_DECIMALS = 3;
  * @property {number} t     Segundos de canción en los que el jugador actúa.
  * @property {string} type  'obstacle', 'section', 'fx'; otros se conservan sin interpretar.
  * @property {string} [kind] Clave de OBSTACLE_KIND cuando `type === 'obstacle'`.
- * @property {number} [call] En las astillas de un duelo: cuándo la tocó el gigante.
+ * @property {number} [call] En las rocas de un duelo: cuándo la tocó el gigante.
  */
 
 /**
@@ -301,7 +301,7 @@ export function normalizeChart(raw) {
     }
     if (droppedKinds > 0) warnings.push(`${droppedKinds} obstáculo(s) de tipo desconocido descartados.`);
     if (droppedMalformed > 0) warnings.push(`${droppedMalformed} evento(s) mal formados descartados.`);
-    if (lostCalls > 0) warnings.push(`${lostCalls} astilla(s) de un duelo sin su llamada.`);
+    if (lostCalls > 0) warnings.push(`${lostCalls} roca(s) de un duelo sin su llamada.`);
     if (clampedMargins > 0) warnings.push(`${clampedMargins} holgura(s) de túnel fuera de rango ajustadas.`);
 
     // Orden estable por t: `Array.prototype.sort` es estable desde ES2019,

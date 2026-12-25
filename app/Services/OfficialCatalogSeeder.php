@@ -29,6 +29,9 @@ use JsonException;
  * dejaría comparando partidas de niveles distintos. Tampoco se sustituye el
  * audio sin su chart: un chart solo vale para el audio con el que se generó.
  *
+ * Una entrada con `"local": true` es una canción de prueba: descartada para el público,
+ * solo se siembra en la copia de desarrollo (`['local' => true]`).
+ *
  * Un archivo que falta o no coincide con su horneado NO aborta el resto: se
  * informa y se sigue. Un despliegue sin algunos MP3 debe seguir sembrando los
  * que sí tiene.
@@ -40,6 +43,8 @@ final class OfficialCatalogSeeder
     public const RESULT_SAME     = 'unchanged';
     public const RESULT_RECHART  = 'recharted';
     public const RESULT_SKIPPED  = 'skipped';
+    /** Canción de prueba: aquí no toca, y no es un fallo. */
+    public const RESULT_LOCAL    = 'local-only';
 
     private const SLUG_PATTERN = '/^[a-z0-9][a-z0-9-]{0,63}$/';
 
@@ -56,13 +61,15 @@ final class OfficialCatalogSeeder
     }
 
     /**
-     * @param array{from?: ?string, rechart?: bool} $opts
+     * @param array{from?: ?string, rechart?: bool, local?: bool} $opts  `local`: sembrar también
+     *        las canciones de prueba.
      * @return list<array{slug: string, result: string, detail: string, level_id: ?int}>
      */
     public function run(array $opts = []): array
     {
         $from = $opts['from'] ?? null;
         $rechart = $opts['rechart'] ?? false;
+        $local = $opts['local'] ?? false;
 
         $manifest = $this->readJson($this->seedDir . '/manifest.json');
         $entries = $manifest['levels'] ?? null;
@@ -79,6 +86,11 @@ final class OfficialCatalogSeeder
                     throw new SeedSkip('slug repetido en el manifiesto');
                 }
                 $seen[$slug] = true;
+                if (!$local && ($entry['local'] ?? false) === true) {
+                    $report[] = ['slug' => $slug, 'result' => self::RESULT_LOCAL, 'detail' => 'canción de prueba: no se publica aquí', 'level_id' => null];
+                    $this->say(sprintf('  %-9s %-26s %s', self::RESULT_LOCAL, $slug, 'canción de prueba: no se publica aquí'));
+                    continue;
+                }
                 $report[] = ['slug' => $slug] + $this->seedOne($entry, $from, $rechart);
             } catch (SeedSkip $e) {
                 $report[] = ['slug' => $slug, 'result' => self::RESULT_SKIPPED, 'detail' => $e->getMessage(), 'level_id' => null];

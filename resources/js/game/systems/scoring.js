@@ -37,6 +37,7 @@ export const SCORE_RULES = Object.freeze({
 /**
  * @typedef {Object} ScoreTarget
  * @property {number} t           Instante de la acción.
+ * @property {string} [kind]      Su obstáculo (una nota del vuelo no lo tiene).
  * @property {string} action      'jump' | 'duck' | 'flip' | 'charge' | 'echo' | 'hold'.
  * @property {number} doneAt      Instante en que ya se ha superado: su obstáculo ha pasado entero (o la nota termina).
  */
@@ -60,9 +61,14 @@ export function scoreTargets(chart, speed) {
         if (def === undefined || def.trigger !== undefined) continue;
         const cross = e.t + actionLeadS(def);
         // Un muro está superado cuando llega a la frente del mamut y ya no está.
-        out.push({ t: e.t, action: def.action, doneAt: def.smash !== undefined ? cross + 2 * PHYSICS_STEP_S : cross + (def.w + DINO_SIZE.w) / 2 / speed.speedAt(cross) });
+        out.push({ t: e.t, kind: e.kind, action: def.action, doneAt: def.smash !== undefined ? cross + 2 * PHYSICS_STEP_S : cross + (def.w + DINO_SIZE.w) / 2 / speed.speedAt(cross) });
     }
     return out.sort((a, b) => a.t - b.t);
+}
+
+/** Los instantes de los activadores: se pulsan aparte y no son una acción (el orbe del doble salto). */
+export function triggerTimes(chart) {
+    return chart.events.filter((e) => e.type === 'obstacle' && OBSTACLE_KIND[e.kind]?.trigger !== undefined).map((e) => e.t);
 }
 
 /** Lo más que se puede sacar con `actions` acciones: todas superadas y todas clavadas. */
@@ -82,8 +88,9 @@ export function precisionPoints(offsetS) {
  * La cuenta de una partida.
  *
  * @param {ScoreTarget[]} targets  En orden (de `scoreTargets`).
+ * @param {{ triggers?: number[] }} [opts]  Lo que se pulsa sin ser una acción (`triggerTimes`).
  */
-export function createScore(targets) {
+export function createScore(targets, { triggers = [] } = {}) {
     /** Puntos de precisión de cada acción; -1 = aún sin pulsar en su golpe. */
     const bonus = new Int16Array(targets.length).fill(-1);
     let pressCursor = 0;
@@ -96,32 +103,85 @@ export function createScore(targets) {
     const anyButton = new Set(['flip', 'hold', 'charge', 'echo']);
     const matches = (action, input) => (anyButton.has(action) ? true : action === (input === 'duckStart' ? 'duck' : 'jump'));
 
+    /** Las que ni se superaron ni se chocaron (una roca de ensayo que se escapa): no valen nada. */
+    const forfeited = new Set();
+
     /** @returns {number} 1 si se superó sin clavarla. */
     const settle = (i) => {
+        if (forfeited.has(i)) return 1;
         points += SCORE_RULES.action + Math.max(0, bonus[i]);
         if (bonus[i] <= 0) return 1;
         onBeat++;
         return 0;
     };
 
+    /**
+     * Una pulsación en el instante de canción `at`. Cuenta para la primera acción de
+     * su tipo dentro de la ventana que aún no tenga la suya.
+     *
+     * @param {'jump' | 'duckStart'} input
+     * @param {number} at
+     * @returns {boolean} true si ha caído en un golpe.
+     */
+    const press = (input, at) => {
+        while (pressCursor < targets.length && targets[pressCursor].t < at - ON_BEAT.windowS) pressCursor++;
+        for (let i = pressCursor; i < targets.length && targets[i].t <= at + ON_BEAT.windowS; i++) {
+            if (bonus[i] >= 0 || !matches(targets[i].action, input)) continue;
+            bonus[i] = precisionPoints(at - targets[i].t);
+            hitT = targets[i].t;
+            return true;
+        }
+        return false;
+    };
+
+    /** La acción sin pulsar más cercana a `at`, si está claro que era para ella. */
+    const nearest = (input, at) => {
+        if (triggers.some((t) => Math.abs(t - at) <= ON_BEAT.nearS)) return null;
+        let best = null;
+        for (let i = doneCursor; i < targets.length && targets[i].t <= at + ON_BEAT.nearS; i++) {
+            const { t, action } = targets[i];
+            if (bonus[i] >= 0 || at - t > ON_BEAT.nearS || !matches(action, input) || action === 'hold') continue;
+            if (best === null || Math.abs(t - at) < Math.abs(best.t - at)) best = targets[i];
+        }
+        return best;
+    };
+
     return {
+        press,
+
         /**
-         * Una pulsación en el instante de canción `at`. Cuenta para la primera acción de
-         * su tipo dentro de la ventana que aún no tenga la suya.
+         * Una pulsación, y qué decir de ella (T22.2). Pronto y tarde, solo cuando está claro
+         * de qué golpe se habla: agacharse antes y aguantar es jugar bien, en el vuelo se
+         * corrige a cada momento, y la segunda pulsación de un doble salto no es de nadie.
          *
          * @param {'jump' | 'duckStart'} input
          * @param {number} at
-         * @returns {boolean} true si ha caído en un golpe.
+         * @param {(target: ScoreTarget) => boolean} [spent]  ¿Está el cuerpo tan cansado que con
+         *        esa acción no va a poder? Ni suma ni se dice «Perfecto» de una pulsación que no
+         *        ha servido (T22.7).
+         * @returns {'perfect' | 'good' | 'early' | 'late' | 'spent' | null}
          */
-        press(input, at) {
-            while (pressCursor < targets.length && targets[pressCursor].t < at - ON_BEAT.windowS) pressCursor++;
-            for (let i = pressCursor; i < targets.length && targets[i].t <= at + ON_BEAT.windowS; i++) {
-                if (bonus[i] >= 0 || !matches(targets[i].action, input)) continue;
-                bonus[i] = precisionPoints(at - targets[i].t);
-                hitT = targets[i].t;
-                return true;
-            }
-            return false;
+        judge(input, at, spent = () => false) {
+            const meant = nearest(input, at);
+            if (meant !== null && spent(meant)) return 'spent';
+            if (press(input, at)) return Math.abs(at - hitT) <= ON_BEAT.perfectS + 1e-9 ? 'perfect' : 'good';
+            if (meant === null || (meant.t > at && meant.action === 'duck')) return null;
+            return meant.t > at ? 'early' : 'late';
+        },
+
+        /**
+         * La acción del instante `t` ya está hecha (su muro roto, su roca devuelta): si fue
+         * fuera del golpe, otra pulsación encima del golpe no la mejora.
+         */
+        done(t) {
+            const i = targets.findIndex((x) => Math.abs(x.t - t) < 1e-6);
+            if (i >= 0 && bonus[i] < 0) bonus[i] = 0;
+        },
+
+        /** La acción del instante `t` se ha escapado sin chocar: no se cobra. */
+        forfeit(t) {
+            const i = targets.findIndex((x) => Math.abs(x.t - t) < 1e-6);
+            if (i >= 0) forfeited.add(i);
         },
 
         /** ¿Se pulsó en su golpe la acción del instante `t`? */

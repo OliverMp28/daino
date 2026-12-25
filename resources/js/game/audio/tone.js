@@ -1,16 +1,16 @@
-// La tonalidad de una canción, para que lo que suena al jugar no desafine con ella
+// La tonalidad de una canción, para que una nota del juego pueda sonar dentro de ella
 // (T15.2, doc 14).
 //
-// Un golpe clavado suena, y suena DENTRO de la canción: con una nota de su escala
-// pentatónica. Por qué la pentatónica y no el acorde de cada momento:
+// Mientras se juega no suena ninguna (T22.1: por afinada que esté, estorba a la melodía);
+// queda para lo que suene en un hueco de la canción. Da las notas de su escala pentatónica.
+// Por qué la pentatónica y no el acorde de cada momento:
 //   - ninguna de sus cinco notas choca con los acordes habituales de la tonalidad;
 //   - una tonalidad y su relativa (el error más corriente al detectarla: Do mayor por
 //     La menor) comparten las cinco notas, así que equivocarse ahí no se oye;
 //   - una tonalidad ocupa unas letras; la lista de acordes de una canción, kilobytes.
 //
 // Sale del análisis del servidor (`tonal`: tonalidad, afinación y modulaciones), que la
-// base de datos resume en `levels.tone`. Una canción sin ese análisis no tiene tono: su
-// golpe suena sin altura, como una caja china, y tampoco desafina.
+// base de datos resume en `levels.tone`. Una canción sin ese análisis no tiene tono.
 //
 // Puro: sin Web Audio.
 
@@ -72,16 +72,3 @@ export function createSongTone(tone) {
         },
     };
 }
-
-/**
- * Qué escalón de la escala toca el golpe número `n` de una racha: sube, llega arriba y
- * vuelve, como quien improvisa. Nunca dos iguales seguidos, y acaba en la tónica cada ocho.
- */
-const MELODY = Object.freeze([0, 2, 1, 3, 2, 4, 3, 5]);
-export function streakStep(n, level) {
-    const i = Math.max(0, n - 1);
-    return MELODY[i % MELODY.length] + Math.min(level, 3);
-}
-
-/** Qué escalón toca cada golpe de un duelo de ecos (T16): una melodía por frase, y cada ronda más arriba. */
-export const duelStep = ({ nth, round }) => streakStep(nth + 1, Math.min(3, round));

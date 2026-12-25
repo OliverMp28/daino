@@ -288,19 +288,21 @@ export const CHARGE_MODE = Object.freeze({
 });
 
 /**
- * Duelo de ecos (T16, modes/echo.js): el Dino ruge en cada golpe y devuelve una astilla.
+ * Duelo de ecos (T16, modes/echo.js): el Dino ruge en cada golpe y devuelve una roca.
  *
- *   frontPx     Dónde choca una astilla, por delante del centro del Dino: su morro.
- *   leadS       Cuándo llega, tras su golpe: lo que se perdona al que pulsa tarde. Antes
- *               del golpe se perdona lo mismo.
+ *   frontPx     Dónde choca una roca, por delante del centro del Dino: su morro.
+ *   leadS       Cuándo llega, tras su golpe: lo que se perdona al que pulsa tarde.
+ *   earlyS      Lo que se perdona al que se adelanta. Algo más: quien aún no conoce el duelo
+ *               pulsa al ver SALIR la roca, y eso en Difícil cae dos décimas antes del golpe.
  *   restS       Lo que tarda en volver a rugir quien ha rugido al aire. Más que la ventana
- *               de una astilla: aporreando, alguna pasa entre dos rugidos.
+ *               de una roca: aporreando, alguna pasa entre dos rugidos.
  *   doubleTapS  Como en la embestida: el mismo dedo que rebota no cuenta.
- *   hardMs      Lo que perdonan, por cada lado, las astillas que hacen de acento.
+ *   hardMs      Lo que perdonan, por cada lado, las rocas que hacen de acento.
  */
 export const ECHO_MODE = Object.freeze({
     frontPx: 46,
     leadS: 0.15,
+    earlyS: 0.22,
     restS: 0.42,
     doubleTapS: 0.1,
     hardMs: Object.freeze([120, 105, 95, 85, 75, 68, 62, 56, 51, 47, 43]),
@@ -547,7 +549,7 @@ const CRYSTAL_HIT_PARTS = Object.freeze([[6, 32, 6, 28], [16, 6, 16, 54], [36, 2
  *                              contratiempos;
  *                    'flip'    invertir la gravedad (el charter alterna suelo y techo);
  *                    'charge'  embestir; 'size', el mismo muro más bajo o más alto;
- *                    'echo'    devolver una astilla del gigante (T16);
+ *                    'echo'    devolver una roca del gigante (T16);
  *                    'accent'  variante de acento de otro kind (ver `accentOf`):
  *                              nunca se elige por papel, solo como acento.
  *   weight         Peso relativo entre kinds del MISMO papel (variedad
@@ -591,6 +593,7 @@ const CRYSTAL_HIT_PARTS = Object.freeze([[6, 32, 6, 28], [16, 6, 16, 54], [36, 2
  *   drawn          Franjas de altura sobre el suelo en las que dibuja su color
  *                  ([[desde, hasta], …]) cuando no llena su caja: el guardián de
  *                  legibilidad (scenes/readability.js) lo mide solo ahí.
+ *   harmless       true si tocarlo no es chocar (geometry.obstacleHit).
  *   gate           true en los acentos de dos lados (`GATE`): tienen algo
  *                  encima antes del obstáculo, así que solo van donde hay sitio
  *                  antes (levels/accents.js) y no laten con el pulso.
@@ -756,21 +759,28 @@ function walls() {
 }
 
 /**
- * Las astillas del duelo de ecos (T16). No van con el suelo: `timed` dice que vuelan por
+ * Las rocas del duelo de ecos (T16). No van con el suelo: `timed` dice que vuelan por
  * tiempo, y quien las dibuja es entities/Duel.js. Su cara llega al Dino `actionLeadS`
- * después del golpe y un rugido la devuelve desde `smash.windowS` antes de eso.
+ * después del golpe y un rugido la devuelve desde `smash.windowS` antes de eso. Las duras
+ * castigan igual pronto que tarde.
+ *
+ * Las de la primera ronda (SHARD_SOFT) son de ensayo: `harmless`, no matan (T16.7).
  */
 function shards() {
     const thick = 8 * PIXEL_SCALE;
     const w = 2 * (ECHO_MODE.frontPx + thick);
     const faceX = w - thick;
     const h = 24 * PIXEL_SCALE;
-    const shard = (ms, extra) => ({
-        w, h, altitude: 0, sprites: [], body: 'P', drawn: [[40, 270]], mode: 'echo', surface: 'floor', action: 'echo', weight: 1, timed: true,
-        actionLeadS: ms / 1000, smash: { faceX, windowS: (2 * ms) / 1000 }, hitParts: [[faceX, 0, thick, h]], ...extra,
+    const shard = (ms, earlyMs, extra) => ({
+        w, h, altitude: 0, sprites: [], body: 'C', drawn: [[30, 270]], mode: 'echo', surface: 'floor', action: 'echo', weight: 1, timed: true,
+        actionLeadS: ms / 1000, smash: { faceX, windowS: (ms + earlyMs) / 1000 }, hitParts: [[faceX, 0, thick, h]], ...extra,
     });
-    const out = { SHARD: shard(ECHO_MODE.leadS * 1000, { role: 'echo' }) };
-    for (const ms of ECHO_MODE.hardMs) out[`SHARD_HARD_${ms}`] = shard(ms, { role: 'accent', accentOf: 'SHARD', precision: true });
+    const plain = [ECHO_MODE.leadS * 1000, ECHO_MODE.earlyS * 1000];
+    const out = {
+        SHARD: shard(...plain, { role: 'echo' }),
+        SHARD_SOFT: shard(...plain, { role: 'rehearsal', harmless: true }),
+    };
+    for (const ms of ECHO_MODE.hardMs) out[`SHARD_HARD_${ms}`] = shard(ms, ms, { role: 'accent', accentOf: 'SHARD', precision: true, body: 'P' });
     return out;
 }
 
@@ -902,9 +912,10 @@ export const DROP_FX = Object.freeze({
 
 /**
  * Pulsar sobre el golpe (Ola 5): margen para reconocer que una pulsación cae
- * en el instante de acción de un obstáculo, y color del destello.
+ * en el instante de acción de un obstáculo, y color del destello. Dentro de
+ * `perfectS` se dice «Perfecto»; hasta `nearS`, si fue pronto o tarde (T22.2).
  */
-export const ON_BEAT = Object.freeze({ windowS: 0.06, color: 0x8fe0ff });
+export const ON_BEAT = Object.freeze({ windowS: 0.06, perfectS: 0.03, nearS: 0.2, color: 0x8fe0ff });
 
 /**
  * Líneas de velocidad (afinado de velocidad, Sep 2026). Rayas de luz que cruzan

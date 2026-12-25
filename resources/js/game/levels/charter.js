@@ -246,6 +246,7 @@ export function buildChart(analysis, opts = {}) {
             duels.push({ t0: span.tIn, rounds: duel.rounds });
         }
         assignKinds(actions, ctx);
+        for (const a of actions) if (a.rehearsal === true) a.kind = 'SHARD_SOFT';
         assignRingKinds(actions, ctx);
         for (const span of plan) {
             if (span.mode !== 'fly') continue;

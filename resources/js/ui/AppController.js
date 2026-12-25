@@ -29,7 +29,7 @@
 // vista. Un reintento desde la pausa, igual que salir, no guarda progreso.
 //
 // Modo práctica (T11.1): "Seguir desde aquí" crea otra sesión que empieza en el último
-// punto de control al que se llegó (`run.checkpoint`). Mientras se practica, reintentar
+// punto de control que se elija (`run.practice`). Mientras se practica, reintentar
 // —también el automático— vuelve al punto de control; "Jugar entero", al principio y de verdad.
 // Lo que se practica no deja marca en ningún sitio.
 //
@@ -54,6 +54,7 @@ import { mergeBest } from '../storage/localBests.js';
 import { myBests } from './myBests.js';
 import { followMyDino, myDinoLook, myFossils } from './myDino.js';
 import { OUTFITS, outfitsWon } from '../game/assets/outfits.js';
+import { isDevMode } from './devMode.js';
 import * as menu from './menu.js';
 import { fadeOverlay } from './transitions.js';
 import { closeAllModals, openSettingsModal } from './modals.js';
@@ -66,13 +67,15 @@ import { showToast } from './toast.js';
 import { hideLoader, showLoader } from './loader.js';
 import { Input } from '../game/systems/input.js';
 import { SCENERY } from '../game/config.js';
-import { chartFrom, lastCheckpoint } from '../game/systems/checkpoints.js';
+import { START_POINT, chartFrom, lastCheckpoint } from '../game/systems/checkpoints.js';
+import { openPracticePicker } from './practicePanel.js';
+import { practiceSpots } from './practiceModel.js';
 import { DEFAULT_SCENE, playSceneId } from '../game/scenes/registry.js';
 import { resolveFxIdentity } from '../game/fx/identity.js';
 import { fetchBinary, getUser, init as clientInit, request as apiRequest } from '../api/client.js';
 import { invalidateLevels } from '../api/levelsCache.js';
 import {
-    countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, countRunAndShouldHint,
+    countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, getPracticeSafe, setPracticeSafe, countRunAndShouldHint,
     getFxLevel, FX_LEVEL_EVENT, openingSeen,
 } from './settings.js';
 import { openRunPanel, closeRunPanel } from './runPanel.js';
@@ -115,7 +118,7 @@ const attempts = createAttemptCounter();
  *   published: boolean,              está en el catálogo: sus partidas se cuentan (T11.3)
  *   best: { points: number, percentage: number } | null,   marca antes del intento en curso
  *   attempt: number,
- *   checkpoint: import('../game/systems/checkpoints.js').Checkpoint | null,   de dónde sale el intento, en práctica
+ *   practice: { checkpoint: import('../game/systems/checkpoints.js').Checkpoint, safe: boolean } | null,   qué se practica
  *   sections: Array<object>,
  *   scene: string,                   escenario del nivel (T02), ya cargado
  * } | null}
@@ -423,7 +426,7 @@ function cancelLoading() {
 // --------------------------- Handlers ---------------------------
 
 /**
- * @param {{ source: 'local', file: File, level?: object | null } | { source: 'catalog', level: object }} request
+ * @param {{ source: 'local', file: File, level?: object | null } | { source: 'catalog', level: object, practice?: boolean }} request
  *        `local` con `level`: nivel privado propio jugado con su archivo (D11).
  */
 async function handlePlayRequest(request) {
@@ -553,6 +556,24 @@ async function handlePlayRequest(request) {
     const scene = await engineApi.loadScene(playSceneId(levelMeta));
     if (seq !== playRequestSeq) return;
 
+    const backToCatalog = () => {
+        menu.setVisible(true);
+        setState(STATE.MENU);
+        if (request.level) openCatalog({ tab: catalogTabFor(request.level), focusLevelId: request.level.id });
+    };
+
+    // Practicar desde la ficha: primero, qué trozo.
+    let practice = null;
+    if (request.practice === true) {
+        hideHint();
+        practice = await pickPractice(loaded, 0);
+        if (seq !== playRequestSeq) return;
+        if (practice === null) {
+            backToCatalog();
+            return;
+        }
+    }
+
     // Móvil en vertical: antes de empezar, sugerir girarlo (la canción no
     // arranca hasta que se gira o se elige jugar así).
     if (shouldSuggestRotation()) {
@@ -560,9 +581,7 @@ async function handlePlayRequest(request) {
         const choice = await waitForLandscape();
         if (seq !== playRequestSeq) return;
         if (choice === 'cancel') {
-            menu.setVisible(true);
-            setState(STATE.MENU);
-            if (request.level) openCatalog({ tab: catalogTabFor(request.level), focusLevelId: request.level.id });
+            backToCatalog();
             return;
         }
     }
@@ -578,14 +597,12 @@ async function handlePlayRequest(request) {
         attempt: 0,
         /** Ropa conseguida con los fósiles de este intento, aún sin anunciar (T14). */
         won: [],
-        checkpoint: null,
+        practice,
         sections: loaded.chart.events.filter((e) => e.type === 'section'),
         scene,
         // La identidad de los efectos de la canción (T03.3): su paleta y su firma,
         // repartidas por el servidor. Una canción local lleva lo de siempre.
         fx: resolveFxIdentity(levelMeta),
-        // Su tonalidad, para que los golpes suenen dentro de ella (T15.2).
-        tone: levelMeta?.tone ?? null,
     };
 
     await fadeOverlay({
@@ -624,8 +641,8 @@ function startAttempt() {
     engineApi.attachAudio(audioEngine);
 
     // Practicar no gasta intentos.
-    const practice = run.checkpoint !== null;
-    if (!practice) run.attempt = attempts.next(run.key);
+    const { practice } = run;
+    if (practice === null) run.attempt = attempts.next(run.key);
     // El escenario del nivel ANTES de crear la sesión: su plan del cielo usa el
     // ciclo de la escena vigente. En un reintento es la misma (no hace nada).
     engineApi.setScene(run.scene);
@@ -640,11 +657,11 @@ function startAttempt() {
         engine: engineApi,
         audioEngine,
         audioBuffer: run.loaded.audioBuffer,
-        chart: practice ? chartFrom(run.loaded.chart, run.checkpoint) : run.loaded.chart,
-        startAt: practice ? run.checkpoint.t : 0,
-        practice,
+        chart: practice !== null ? chartFrom(run.loaded.chart, practice.checkpoint) : run.loaded.chart,
+        startAt: practice?.checkpoint.t ?? 0,
+        practice: practice !== null,
+        safe: practice?.safe === true,
         title: run.loaded.title,
-        tone: run.tone,
         levelId: run.levelId,
         skinId: look.skin,
         outfitId: look.outfit,
@@ -655,7 +672,7 @@ function startAttempt() {
             if (myFossils.add(run.catalogLevelId, id)) run.won.push(...outfitsWon(before, before + 1));
         },
         attempt: run.attempt,
-        showControls: !practice && countRunAndShouldHint(),
+        showControls: practice === null && countRunAndShouldHint(),
     });
     activeSession.start();
     setState(STATE.PLAYING);
@@ -739,7 +756,7 @@ function handlePauseRequested() {
 function openPausePanel() {
     const durationSec = activeSession.lengthSec;
     const reachedSec = Math.min(durationSec, Math.max(0, lastAudioEngine.getSongTime()));
-    openRunPanel(runPanelView({
+    showRunPanel(runPanelView({
         mode: 'pause',
         percentage: durationSec > 0 ? (reachedSec / durationSec) * 100 : 0,
         points: activeSession.score,
@@ -749,7 +766,7 @@ function openPausePanel() {
         previousBest: run.best,
         title: run.loaded.title,
         sections: run.sections,
-        practice: run.checkpoint !== null,
+        practice: run.practice !== null,
         checkpointSec: checkpointAt(reachedSec)?.at ?? null,
         rotate: isTouchPortrait(),
     }), {
@@ -782,7 +799,7 @@ function handleGameState(ev) {
         if (run.catalogLevelId !== null) myBests.record(run.catalogLevelId, { points, percentage });
         run.best = mergeBest(previous, { points, percentage });
     }
-    if (counts || run.checkpoint !== null) countRun(percentage);
+    if (counts || run.practice !== null) countRun(percentage);
 
     // Salir desde la pausa con el nivel ya superado: se cerró como victoria y
     // ahora se va adonde se pidió.
@@ -800,12 +817,12 @@ function handleGameState(ev) {
     if (kind === 'collision' && getAutoRetry()) {
         if (reward !== null) showToast(`Ropa nueva para tu Dino: ${OUTFITS[reward].label}.`, 'info');
         // Practicando, el reintento es del tramo: vuelve al punto de control.
-        void retry(run.checkpoint !== null ? checkpoint : null);
+        void retry(run.practice !== null ? { ...run.practice, checkpoint } : null);
         return;
     }
 
     setState(STATE.RESULTS);
-    openRunPanel(runPanelView({
+    showRunPanel(runPanelView({
         mode: 'results',
         kind,
         percentage,
@@ -816,9 +833,11 @@ function handleGameState(ev) {
         previousBest: previous,
         title: run.loaded.title,
         sections: run.sections,
-        practice: run.checkpoint !== null,
+        practice: run.practice !== null,
+        bumps: run.practice?.safe === true ? (detail.bumps ?? 0) : null,
         counts,
         onBeat: detail.onBeat ?? null,
+        habit: detail.habit ?? null,
         fossils: detail.fossils ?? null,
         reward: reward === null ? null : { id: reward, label: OUTFITS[reward].label },
         lesson: detail.lesson && countLesson(detail.lesson.id) ? detail.lesson : null,
@@ -827,10 +846,10 @@ function handleGameState(ev) {
         // Si entrase a mitad de carga (no debería: el portal recarga), ya no lo es.
         guest: isBridgeGuest() && getUser() === null,
         // En desarrollo, la precisión de la partida: con ella se calibra la dificultad.
-        timing: import.meta.env.DEV ? (detail.timing ?? null) : null,
+        timing: isDevMode() ? (detail.timing ?? null) : null,
         // El rendimiento del intento (T05.4): en desarrollo, o con `?perf=1` (para
         // quien prueba en un móvil y dice qué le sale).
-        perf: perfWanted(window.location.search, import.meta.env.DEV) ? (detail.perf ?? null) : null,
+        perf: perfWanted(window.location.search, isDevMode()) ? (detail.perf ?? null) : null,
     }), {
         onAction: (action) => handleRunAction(action, reachedSec),
         autoRetry: { checked: getAutoRetry(), onChange: setAutoRetry },
@@ -849,7 +868,7 @@ function countRun(percentage) {
         credentials: 'omit',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ percentage: Math.round(percentage), practice: run.checkpoint !== null }),
+        body: JSON.stringify({ percentage: Math.round(percentage), practice: run.practice !== null }),
     }).catch(() => {});
 }
 
@@ -860,12 +879,40 @@ function countAbandoned() {
     countRun(Math.min(99, Math.max(0, Math.floor(reached * 100) || 0)));
 }
 
+/** Lo último que enseñó el panel de partida, para volver a él. */
+let lastPanel = null;
+
+function showRunPanel(...args) {
+    lastPanel = args;
+    openRunPanel(...args);
+}
+
 /**
- * Último punto de control del nivel en curso al que se llegó, o null. Practicando,
- * nunca uno anterior al de salida: se empieza un compás antes de él.
+ * Practicando, el punto de control desde el que se repite: el último al que se llegó, y
+ * nunca uno anterior al de salida (se empieza un compás antes de él). Sin practicar, null.
  */
 function checkpointAt(reachedSec) {
-    return run === null ? null : lastCheckpoint(run.loaded.chart, Math.max(reachedSec, run.checkpoint?.at ?? 0));
+    if (run === null || run.practice === null) return null;
+    return lastCheckpoint(run.loaded.chart, Math.max(reachedSec, run.practice.checkpoint.at)) ?? START_POINT;
+}
+
+/** Elegir qué se practica de un nivel ya cargado. */
+function pickPractice(loaded, reachedS) {
+    return openPracticePicker({
+        title: loaded.title,
+        spots: practiceSpots(loaded.chart, { reachedS }),
+        safe: { checked: getPracticeSafe(), onChange: setPracticeSafe },
+    });
+}
+
+/** «Practicar» en la pausa o en los resultados. Si se vuelve atrás, el mismo panel. */
+async function practiceFromPanel(reachedSec) {
+    if (run === null) return;
+    const [before, session, panel] = [state, activeSession, lastPanel];
+    const pick = await pickPractice(run.loaded, Math.max(reachedSec, run.practice?.checkpoint.at ?? 0));
+    if (state !== before || activeSession !== session || run === null) return;   // ya está en otra cosa
+    if (pick === null) openRunPanel(...panel);
+    else void retry(pick);
 }
 
 /**
@@ -888,7 +935,8 @@ function handleRunAction(action, reachedSec) {
             resumeAfterCountdown();
             return;
         case RUN_ACTION.RETRY: void retry(); return;
-        case RUN_ACTION.PRACTICE: void retry(checkpointAt(reachedSec)); return;
+        case RUN_ACTION.PRACTICE: void practiceFromPanel(reachedSec); return;
+        case RUN_ACTION.REPEAT: void retry(run?.practice ? { ...run.practice, checkpoint: checkpointAt(reachedSec) } : null); return;
         case RUN_ACTION.LEVELS: void leaveTo('levels'); return;
         case RUN_ACTION.MENU: void leaveTo('menu'); return;
         default: return;
@@ -952,10 +1000,10 @@ function cancelResume() {
  * pausa (no guarda progreso, como salir) o al chocar con el reintento
  * automático activado.
  *
- * @param {import('../game/systems/checkpoints.js').Checkpoint | null} [checkpoint]
- *        Modo práctica: de dónde se sigue. Sin él, desde el principio y de verdad.
+ * @param {{ checkpoint: import('../game/systems/checkpoints.js').Checkpoint, safe: boolean } | null} [practice]
+ *        Qué se practica. Sin él, desde el principio y de verdad.
  */
-async function retry(checkpoint = null) {
+async function retry(practice = null) {
     if (run === null || activeSession === null) return;
     if (state !== STATE.RESULTS && state !== STATE.PAUSED && state !== STATE.PLAYING) return;
 
@@ -974,7 +1022,7 @@ async function retry(checkpoint = null) {
                 activeSession = null;
             }
             if (run === null) return;
-            run.checkpoint = checkpoint;
+            run.practice = practice;
             startAttempt();
         },
     });
@@ -1002,7 +1050,8 @@ async function leaveTo(destination) {
     // La dirección pasa ya a la del destino: el fundido no es un sitio.
     leavingTo = destination === 'levels' ? { name: 'levels', tab: catalogOpts.tab ?? 'public' } : MENU;
     setState(STATE.GAME_OVER);
-    closeRunPanel();
+    // El panel, o elegir qué se practica si se ha ido atrás desde ahí.
+    closeAllModals();
     await transitionToMenu(() => {
         // Bajo el negro del fundido: el catálogo aparece ya abierto al aclarar.
         if (destination === 'levels') openCatalog(catalogOpts);

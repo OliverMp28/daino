@@ -42,7 +42,7 @@ final class ChartValidator
      * 5 = activadores (Ola 6c): kinds como el anillo de salto. Estructuralmente es un
      *     obstáculo más (el registro de kinds vive en el frontend); cambia la semántica.
      * 6 = embestida (T13): el modo `charge` y sus muros. La misma estructura.
-     * 7 = duelo de ecos (T16): el modo `echo` y sus astillas, cada una con `call`, el
+     * 7 = duelo de ecos (T16): el modo `echo` y sus rocas, cada una con `call`, el
      *     instante en que la canción toca el golpe que hay que devolver.
      */
     public const CHART_FORMAT_VERSIONS = [1, 2, 3, 4, 5, 6, 7];

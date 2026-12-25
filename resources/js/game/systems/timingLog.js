@@ -13,6 +13,9 @@
 /** Una pulsación a más de esto de cualquier acción no era para ninguna. */
 const MATCH_WINDOW_S = 0.2;
 
+/** Con tantas pulsaciones y una media así de lejos del golpe, es una costumbre. */
+const HABIT = Object.freeze({ presses: 12, biasS: 0.025 });
+
 /**
  * @param {Array<{ t: number, action: string }>} targets  Acciones del chart, ordenadas por instante.
  */
@@ -25,6 +28,16 @@ export function createTimingLog(targets) {
     let sumSq = 0;
 
     return {
+        /**
+         * Hacia dónde se va quien juega, si se nota: se le dice en el panel, que es donde
+         * hay tiempo de leerlo (T22.7).
+         * @returns {'early' | 'late' | null}
+         */
+        habit() {
+            if (n < HABIT.presses || Math.abs(sum / n) < HABIT.biasS) return null;
+            return sum < 0 ? 'early' : 'late';
+        },
+
         /**
          * @param {number} at  Instante de canción de la pulsación de salto.
          */

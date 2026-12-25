@@ -49,6 +49,9 @@ export const CHECKPOINT_RULES = Object.freeze({
  * @property {number} from  Primera acción que se juega: las anteriores no se colocan.
  */
 
+/** El principio de la canción: también se puede practicar desde ahí. */
+export const START_POINT = Object.freeze({ at: 0, t: 0, from: 0 });
+
 /**
  * Puntos de control de un chart, en orden.
  *

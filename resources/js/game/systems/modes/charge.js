@@ -123,6 +123,11 @@ export const CHARGE_MODE_DEF = Object.freeze({
         return 'smash';
     },
 
+    /** Lo que se ve apagarse en un muro duro (`smashReadiness`), para cualquiera. */
+    spent(body, def, toCrossS, speedPxS) {
+        return (body.chargeT >= 0 || body.restT > 0) && smashReadiness(def, toCrossS, speedPxS, body) === 0;
+    },
+
     /** La frente del mamut: un plano de arriba abajo. Nada pasa por encima ni por debajo. */
     hitbox(body, out) {
         out.x = DINO_CENTER_X + CHARGE_MODE.frontPx - FRONT_W;

@@ -449,7 +449,9 @@ function chooseAccents(actions, ctx, rule, step = ACCENT_RULES.shareSteps[0]) {
     const debut = new Set();
     for (const span of ctx.modes?.plan ?? []) {
         if (MODE_CASTING[span.mode]?.plainDebut !== true) continue;
-        for (const a of actions.filter((x) => x.t >= span.tIn && x.t < span.tOut).slice(0, MODE_RULES.introActions)) debut.add(a);
+        const own = actions.filter((x) => x.t >= span.tIn && x.t < span.tOut);
+        for (const a of own.slice(0, MODE_RULES.introActions)) debut.add(a);
+        for (const a of own) if (a.round < MODE_CASTING[span.mode].plainRounds) debut.add(a);
     }
 
     const bySegment = new Map();

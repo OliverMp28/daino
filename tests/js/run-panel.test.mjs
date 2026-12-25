@@ -32,7 +32,7 @@ test('al chocar: el porcentaje manda y REINTENTAR es la acción principal (Espac
     assert.equal(v.heading, 'Llegaste al');
     assert.equal(v.percentLabel, '57 %');
     assert.deepEqual(v.primary, { action: RUN_ACTION.RETRY, label: 'Reintentar', key: 'Espacio' });
-    assert.deepEqual(v.secondary.map((a) => [a.action, a.key]), [[RUN_ACTION.LEVELS, 'Esc'], [RUN_ACTION.MENU, null]]);
+    assert.deepEqual(v.secondary.map((a) => [a.action, a.key]), [[RUN_ACTION.PRACTICE, 'P'], [RUN_ACTION.LEVELS, 'Esc'], [RUN_ACTION.MENU, null]]);
     assert.deepEqual(v.stats.map((s) => s.value), ['12.345', '2:03 / 3:35', '3']);
     assert.equal(v.offerAutoRetry, true);
     assert.equal(v.bar.fill, 0.57);
@@ -56,10 +56,10 @@ test('récord: solo si supera una marca que ya había; la primera partida no "ba
 });
 
 test('puntos: cuánto fue en el golpe, y superar los tuyos al repetir un nivel completado', () => {
-    const stat = (v) => v.stats.find((s) => s.label === 'En el golpe')?.value;
+    const stat = (v) => v.stats.find((s) => s.label === 'A ritmo')?.value;
     assert.equal(stat(runPanelView({ ...base, onBeat: { hits: 34, cleared: 70 } })), '34 de 70');
     assert.equal(stat(runPanelView({ ...base, onBeat: { hits: 0, cleared: 0 } })), undefined, 'caer en el primero no enseña un 0 de 0');
-    assert.equal(stat(runPanelView({ ...base, practice: true, onBeat: { hits: 3, cleared: 7 } })), undefined, 'en práctica no se puntúa');
+    assert.equal(stat(runPanelView({ ...base, practice: true, onBeat: { hits: 3, cleared: 7 } })), '3 de 7', 'en práctica no se puntúa, pero se aprende');
 
     const win = { ...base, kind: 'win', percentage: 100, previousBest: { points: 9000, percentage: 100 } };
     assert.equal(runPanelView({ ...win, points: 9500 }).note, 'Superas tus 9000 puntos.');
@@ -70,6 +70,15 @@ test('notas: casi al final, en pleno clímax', () => {
     assert.equal(runPanelView({ ...base, percentage: 93, reachedSec: 200 }).note, '¡Te faltaba muy poco!');
     assert.equal(runPanelView({ ...base, percentage: 75, reachedSec: 160 }).note, 'Caíste en pleno clímax.');
     assert.equal(runPanelView({ ...base, percentage: 20, reachedSec: 40 }).note, null);
+});
+
+test('la costumbre de pulsar pronto o tarde se dice en el panel, si no hay nada más importante', () => {
+    const fail = (o) => runPanelView({ ...base, previousBest: { points: 100, percentage: 80 }, percentage: 40, ...o }).note;
+    assert.equal(fail({ habit: 'early' }), 'Sueles pulsar un poco pronto.');
+    assert.equal(fail({ habit: 'late' }), 'Sueles pulsar un poco tarde.');
+    assert.equal(fail({ habit: null }), 'Tu mejor marca: 80 %.');
+    assert.equal(fail({ habit: 'late', percentage: 95, previousBest: null }), '¡Te faltaba muy poco!');
+    assert.equal(fail({ habit: 'late', lesson: { label: 'Muro duro', text: 'x' } }), null, 'con lección, solo la lección');
 });
 
 test('victoria: "Otra vez" delante, sin interruptor de reintento automático', () => {
@@ -97,7 +106,7 @@ test('pausa: Reanudar delante (Esc) y Reintentar, Niveles y Menú detrás; sugie
     const v = runPanelView({ ...base, mode: 'pause', kind: undefined, percentage: 40 });
     assert.equal(v.heading, 'Pausa');
     assert.deepEqual(v.primary, { action: RUN_ACTION.RESUME, label: 'Reanudar', key: 'Esc' });
-    assert.deepEqual(v.secondary.map((a) => a.action), [RUN_ACTION.RETRY, RUN_ACTION.LEVELS, RUN_ACTION.MENU]);
+    assert.deepEqual(v.secondary.map((a) => a.action), [RUN_ACTION.RETRY, RUN_ACTION.PRACTICE, RUN_ACTION.LEVELS, RUN_ACTION.MENU]);
     assert.equal(v.offerAutoRetry, false);
     assert.equal(v.newBest, false, 'pausar no es terminar');
     assert.match(runPanelView({ ...base, mode: 'pause', rotate: true }).note, /Gira el móvil/);
@@ -128,34 +137,42 @@ test('teclas: una tecla mantenida desde antes (repetición) no decide; con el fo
     assert.equal(keyAction('results', { key: 'Tab', code: 'Tab' }), null);
 });
 
-test('práctica: tras chocar se ofrece seguir desde el punto de control, si se llegó a alguno', () => {
-    const v = runPanelView({ ...base, checkpointSec: 100 });
+test('Practicar está siempre: tras chocar pronto o tarde, al superarlo y en la pausa', () => {
+    const v = runPanelView({ ...base });
     assert.equal(v.primary.action, RUN_ACTION.RETRY, 'la partida de verdad sigue siendo lo principal');
     assert.deepEqual(v.secondary.map((a) => [a.action, a.label, a.key]), [
-        [RUN_ACTION.PRACTICE, 'Seguir desde aquí', 'P'], [RUN_ACTION.LEVELS, 'Niveles', 'Esc'], [RUN_ACTION.MENU, 'Menú', null],
+        [RUN_ACTION.PRACTICE, 'Practicar', 'P'], [RUN_ACTION.LEVELS, 'Niveles', 'Esc'], [RUN_ACTION.MENU, 'Menú', null],
     ]);
-    assert.equal(v.bar.checkpoint, 100 / 215);
-    assert.equal(runPanelView(base).bar.checkpoint, null, 'sin punto de control no se ofrece');
+    assert.equal(v.bar.checkpoint, null);
 
-    const pause = runPanelView({ ...base, mode: 'pause', kind: undefined, checkpointSec: 100 });
+    const pause = runPanelView({ ...base, mode: 'pause', kind: undefined });
     assert.deepEqual(pause.secondary.map((a) => a.action), [RUN_ACTION.RETRY, RUN_ACTION.PRACTICE, RUN_ACTION.LEVELS, RUN_ACTION.MENU]);
+    for (const run of [{ percentage: 1, reachedSec: 2 }, { kind: 'win', percentage: 100 }, { practice: true, checkpointSec: 0 }, { mode: 'pause', practice: true, checkpointSec: 0 }]) {
+        const { secondary } = runPanelView({ ...base, ...run });
+        assert.equal(secondary.filter((a) => a.action === RUN_ACTION.PRACTICE && a.key === 'P').length, 1, JSON.stringify(run));
+    }
 });
 
-test('práctica: no presume de marca ni de puntos; seguir es lo principal y jugar de verdad está a mano', () => {
+test('práctica: no presume de marca ni de puntos; repetir el tramo es lo principal y jugar de verdad está a mano', () => {
     const v = runPanelView({ ...base, practice: true, counts: false, checkpointSec: 100, percentage: 60, guest: true, previousBest: { points: 1, percentage: 42 } });
     assert.equal(v.newBest, false);
     assert.equal(v.signInHint, null);
     assert.equal(v.note, 'En práctica no se guarda la marca.');
-    assert.deepEqual(v.primary, { action: RUN_ACTION.PRACTICE, label: 'Repetir tramo', key: 'Espacio' });
+    assert.deepEqual(v.primary, { action: RUN_ACTION.REPEAT, label: 'Repetir', key: 'Espacio' });
+    assert.equal(v.bar.checkpoint, 100 / 215);
     assert.deepEqual(v.secondary.map((a) => [a.action, a.label]), [
-        [RUN_ACTION.RETRY, 'Jugar entero'], [RUN_ACTION.LEVELS, 'Niveles'], [RUN_ACTION.MENU, 'Menú'],
+        [RUN_ACTION.RETRY, 'Jugar entero'], [RUN_ACTION.PRACTICE, 'Otro tramo'], [RUN_ACTION.LEVELS, 'Niveles'], [RUN_ACTION.MENU, 'Menú'],
     ]);
     assert.deepEqual(v.stats.map((s) => s.label), ['Tiempo']);
 
     const done = runPanelView({ ...base, kind: 'win', practice: true, counts: false, checkpointSec: 190, percentage: 100 });
     assert.equal(done.heading, '¡Llegaste al final!');
     assert.deepEqual(done.primary, { action: RUN_ACTION.RETRY, label: 'Jugar entero', key: 'Espacio' });
-    assert.deepEqual(done.secondary.map((a) => a.action), [RUN_ACTION.LEVELS, RUN_ACTION.MENU]);
+    assert.deepEqual(done.secondary.map((a) => a.action), [RUN_ACTION.PRACTICE, RUN_ACTION.LEVELS, RUN_ACTION.MENU]);
+    const safe = (bumps) => runPanelView({ ...base, kind: 'win', practice: true, counts: false, percentage: 100, bumps }).note;
+    assert.match(safe(3), /chocado 3 veces/);
+    assert.match(safe(1), /chocado 1 vez/);
+    assert.match(safe(0), /Sin un solo choque/);
 });
 
 test('una partida que "Sin colisiones" ha salvado no bate récords', () => {
@@ -164,13 +181,12 @@ test('una partida que "Sin colisiones" ha salvado no bate récords', () => {
     assert.equal(v.note, 'Sin colisiones: esta partida no deja marca.');
 });
 
-test('teclas en práctica: Espacio sigue desde el punto, R lo juega de verdad, P solo si se ofrece', () => {
-    const ctx = { primary: RUN_ACTION.PRACTICE, canPractice: true };
-    assert.equal(keyAction('results', { key: ' ', code: 'Space' }, ctx), RUN_ACTION.PRACTICE);
+test('teclas en práctica: Espacio repite el tramo, R lo juega de verdad y P elige otro, siempre', () => {
+    const ctx = { primary: RUN_ACTION.REPEAT };
+    assert.equal(keyAction('results', { key: ' ', code: 'Space' }, ctx), RUN_ACTION.REPEAT);
     assert.equal(keyAction('results', { key: 'r', code: 'KeyR' }, ctx), RUN_ACTION.RETRY);
-    assert.equal(keyAction('results', { key: 'p', code: 'KeyP' }, { canPractice: true }), RUN_ACTION.PRACTICE);
-    assert.equal(keyAction('pause', { key: 'p', code: 'KeyP' }, { canPractice: true }), RUN_ACTION.PRACTICE);
-    assert.equal(keyAction('results', { key: 'p', code: 'KeyP' }), null);
+    assert.equal(keyAction('results', { key: 'p', code: 'KeyP' }), RUN_ACTION.PRACTICE);
+    assert.equal(keyAction('pause', { key: 'p', code: 'KeyP' }), RUN_ACTION.PRACTICE);
 });
 
 test('intentos: se cuentan por nivel y siguen al volver a elegir el mismo nivel', () => {

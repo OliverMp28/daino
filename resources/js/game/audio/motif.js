@@ -17,6 +17,4 @@ const ANSWER = Object.freeze([-24, -12, -5, 0, 4, 7, 14]);
 const HOME = 72;
 
 export const callNote = (i, root = HOME) => midiToHz(root + CALL[i]);
-/** La misma, en la tonalidad de una canción. */
-export const callOver = (tonicHz) => CALL.map((s) => tonicHz * 2 ** (s / 12));
 export const answerChord = (root = HOME) => ANSWER.map((s) => midiToHz(root + s));

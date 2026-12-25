@@ -1,5 +1,5 @@
-// Sección "Efectos" del panel de desarrollo (T03.1) — SOLO en `import.meta.env.DEV`
-// (la monta devTools.js; nunca llega al bundle de producción).
+// Sección "Efectos" del panel de desarrollo (T03.1) — SOLO en la copia local
+// (la monta devTools.js; en producción no se pide).
 //
 // Cada efecto de la música tiene nombre (game/fx/registry.js) y aquí su fila:
 //   - encendido / apagado;

@@ -55,6 +55,14 @@ test('la precisión se cobra al superar: pulsar bien y chocar no suma', () => {
     assert.equal(s.points, SCORE_RULES.action + SCORE_RULES.precision);
 });
 
+test('lo que se escapa sin chocar (una roca de ensayo) ni suma ni cuenta como acertado', () => {
+    const s = createScore(TARGETS);
+    s.forfeit(2);
+    assert.equal(s.advance(2.5), 2, 'para la racha cuentan las dos: ninguna se clavó');
+    assert.equal(s.points, SCORE_RULES.action);
+    assert.equal(s.cleared, 2);
+});
+
 test('dos que caen en el mismo sitio no sacan lo mismo: manda cómo se jugó', () => {
     const play = (offsetS) => {
         const s = createScore(TARGETS);
@@ -80,6 +88,29 @@ test('aporrear no suma: cada golpe se cobra una vez y con su botón', () => {
     const flip = createScore([{ t: 1, action: 'flip', doneAt: 1.3 }, { t: 2, action: 'hold', doneAt: 2.6 }]);
     assert.equal(flip.press('duckStart', 1), true);
     assert.equal(flip.press('jump', 2), true);
+});
+
+test('qué se dice de una pulsación: perfecto, bien, pronto o tarde, y nada cuando no está claro', () => {
+    const said = (input, at, opts) => createScore(TARGETS, opts).judge(input, at);
+    assert.equal(said('jump', 1.02), 'perfect');
+    assert.equal(said('jump', 0.95), 'good');
+    assert.equal(said('jump', 0.88), 'early');
+    assert.equal(said('jump', 1.12), 'late');
+    assert.equal(said('jump', 0.7), null, 'lejos de todo no se dice nada');
+    assert.equal(said('jump', 3), null, 'un salto no es de quien pide agacharse');
+    assert.equal(said('duckStart', 2.88), null, 'agacharse antes y aguantar es jugar bien');
+    assert.equal(said('duckStart', 3.1), 'late');
+    assert.equal(said('jump', 1.12, { triggers: [1.2] }), null, 'la segunda pulsación de un doble salto no es de nadie');
+
+    const s = createScore(TARGETS);
+    assert.equal(s.judge('jump', 1), 'perfect');
+    assert.equal(s.judge('jump', 1.1), null, 'ya acertado, otro toque no llega tarde');
+    assert.equal(s.judge('jump', 1.9), 'early');
+    assert.equal(s.judge('jump', 2), 'perfect', 'haberse adelantado no quita el golpe');
+    s.finish();
+    assert.equal(s.onBeat, 2);
+    // Perfecto son siempre más puntos que bien.
+    assert.ok(precisionPoints(ON_BEAT.perfectS) > precisionPoints(ON_BEAT.perfectS + 0.005));
 });
 
 test('los oficiales: una acción por instante, en orden, y superada después de su golpe', () => {

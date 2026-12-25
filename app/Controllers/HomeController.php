@@ -109,6 +109,7 @@ final class HomeController
             'uploadMaxMb'  => Env::int('UPLOAD_MAX_SIZE_MB', 10),
             'serverAnalysis' => PublishService::analyzerEnabled(),
             'sessionHint'  => self::sessionHint(),
+            'isLocal'      => Env::string('APP_ENV', 'production') === 'local',
         ]);
 
         // Quién puede embeber Daino (Ola 2, defecto D21): ella misma y el portal

@@ -177,7 +177,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 **Opcional (T12):** los niveles de jugadores conservan el escenario que les tocó. Para que el automático pueda darles la Prehistoria hay que volver a repartir en el analizador (`python -m daino_analyzer cast`); solo cambia el fondo, no el chart ni las marcas.
 
 **A tener en cuenta:**
-- Last Christmas está en la lista de oficiales desde septiembre, pero su MP3 no se ha subido a producción: el sembrador la salta y lo avisa. No aparecerá allí mientras no se copie el MP3 a `storage/official/`; si no se quiere nunca, quitarla de `database/seeds/official/manifest.json`.
+- Last Christmas y Mi Fiesta no se publican: son canciones de prueba (`"local": true` en `database/seeds/official/manifest.json`) y fuera de local el sembrador las deja aparte (`local-only`), aunque estuviera su MP3. En producción hay siete oficiales.
 - Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
 - T14: nada más que la migración. El gorro de Navidad se quita solo el 5 de enero; si se despliega más tarde, nadie lo verá puesto hasta el diciembre siguiente (sigue en «Tu Dino»).
 - T08: PHP 8.5.14, nginx 1.30.9 y el ffmpeg nuevo del analizador van dentro de las imágenes; no hay nada que hacer a mano. Después, `https://daino.vout.cloud/api/health` debe decir `8.5.14`.

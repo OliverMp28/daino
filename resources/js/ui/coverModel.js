@@ -6,7 +6,7 @@
 //   - La HORA, por la dificultad: cuanto más difícil, más tarde. Relajado es
 //     pleno día, Normal el atardecer, Extremo la noche cerrada. Con los oficiales
 //     ordenados de fácil a difícil, el catálogo se lee como un día que pasa, y la
-//     hora de una portada dice de un vistazo lo que las estrellas dicen al mirarlas.
+//     hora de una portada dice de un vistazo lo que sus cactus dicen al mirarlos.
 //     Cualquier hora es verdad: todo nivel recorre el día entero.
 //   - Una historia de autor enseña su hora (la del destello verde de One Day): es
 //     su imagen, no una entre cinco.

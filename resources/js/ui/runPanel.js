@@ -5,7 +5,7 @@
 //     o R; un toque en táctil), Niveles (Esc) y Menú. La escena de detrás es la
 //     partida tal cual terminó: el Dino caído junto al obstáculo.
 //   - pause:   Reanudar delante (Esc), Reintentar (R), Niveles, Menú y volumen.
-// En los dos, si se llegó a un punto de control, seguir desde él en práctica (P).
+// En los dos, Practicar (P): elegir un trozo de la canción (practicePanel.js).
 //
 // Su aspecto (T04, doc 12): el panel de la interfaz, con el camino de la canción y
 // el Dino donde llegaste; sin iconos (las acciones se leen) salvo ▶ en Reanudar.
@@ -89,10 +89,7 @@ export function openRunPanel(view, handlers) {
         if (ev.target === dialog && view.mode === 'pause') fire(RUN_ACTION.RESUME);
     };
 
-    const keyCtx = {
-        primary: view.primary.action,
-        canPractice: [view.primary, ...view.secondary].some((a) => a.action === RUN_ACTION.PRACTICE),
-    };
+    const keyCtx = { primary: view.primary.action };
     ui.onKey = (ev) => {
         if (!dialog.open || ev.key === 'Escape') return;   // Esc lo lleva `cancel`
         const target = /** @type {HTMLElement | null} */ (ev.target instanceof HTMLElement ? ev.target : null);

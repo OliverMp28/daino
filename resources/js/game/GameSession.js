@@ -55,9 +55,10 @@
 // decide. Para lo que pinta ella (el destello, el golpe de cámara y la ola de un
 // drop, el rebote de los obstáculos) lee el nivel de cada efecto.
 //
-// T15 — la partida suena y el mundo contesta: cada golpe clavado da una nota de la
-// tonalidad de la canción (audio/tone.js) y alimenta la racha (systems/streak.js), que
-// suma cosas a lo de siempre. Al chocar, la canción se ahoga y el mundo se queda en
+// T15 — la partida contesta: a cada golpe a ritmo responde la propia canción
+// (audio/songAnswer.js, T22.1) y crece la racha (systems/streak.js), que suma cosas a lo de
+// siempre. Dónde pulsar se ve en el suelo (entities/BeatMarks.js) y cómo ha caído se lee
+// sobre el Dino (entities/Verdict.js), T22.2. Al chocar, la canción se ahoga y el mundo se queda en
 // ceniza (entities/WorldVeil.js); al empezar, el color vuelve con la música.
 //
 // T11.1 — modo práctica: la sesión puede empezar a mitad de canción (`startAt`, un
@@ -76,11 +77,12 @@ import { createBeatClock } from './systems/beatClock.js';
 import { createSongDirector } from './systems/songDirector.js';
 import { createSpeedCues } from './systems/speedCues.js';
 import { playEndSec } from './systems/runEnd.js';
-import { SCORE_VERSION, createScore, scoreTargets } from './systems/scoring.js';
+import { SCORE_VERSION, createScore, scoreTargets, triggerTimes } from './systems/scoring.js';
+import { VERDICTS, beatMarksOf, markToExplain } from './systems/beatMarks.js';
 import { createStreak } from './systems/streak.js';
-import { callOver } from './audio/motif.js';
-import { createSongTone, duelStep, streakStep } from './audio/tone.js';
 import { createWake } from './entities/Wake.js';
+import { createBeatMarks } from './entities/BeatMarks.js';
+import { createVerdict } from './entities/Verdict.js';
 import { createTimingLog } from './systems/timingLog.js';
 import { planSky } from './scenes/skyClock.js';
 import { resolveScene, sceneCycle } from './scenes/registry.js';
@@ -91,7 +93,7 @@ import { createModeGates } from './entities/ModeGates.js';
 import { createFlightTunnel } from './entities/FlightTunnel.js';
 import { createMount } from './entities/Mount.js';
 import { UnseenObstacle, createDuel } from './entities/Duel.js';
-import { DUEL, duelsOf, turnAt } from './systems/duelPath.js';
+import { DUEL, RING_X, duelsOf, turnAt } from './systems/duelPath.js';
 import { createFossils } from './entities/Fossils.js';
 import { fossilsOf } from './systems/fossils.js';
 import { createFlightCourse } from './systems/flightCourse.js';
@@ -99,11 +101,12 @@ import { createHud } from '../ui/hud.js';
 import { Input } from './systems/input.js';
 import { BODY_EVENT, applyTrigger, bodyFigure, bodyHitbox, ceilingYOf, computeGroundY, enterMode, integrateBody, settlePosture } from './systems/physics.js';
 import { createModeTimeline } from './systems/modeTimeline.js';
-import { DEFAULT_MODE, MOVEMENT_MODES } from './systems/modes/index.js';
+import { DEFAULT_MODE, MOVEMENT_MODES, movementMode } from './systems/modes/index.js';
 import { DINO_CENTER_X } from './systems/geometry.js';
 import { createFixedStepper } from './systems/fixedStep.js';
 import { createInputTimeline, songTimeOfEvent } from './systems/inputTimeline.js';
-import { countMechanicSeen, countModeSeen } from '../ui/settings.js';
+import { addBeatHits, countMechanicSeen, countModeSeen, getBeatHits } from '../ui/settings.js';
+import { createCoach } from './systems/coach.js';
 import {
     DT_CAP_S, DINO_SIZE, MODE_COLORS,
     SHAKE, HITSTOP_S, DEATH_FLASH, SCENERY, RUN_DUST,
@@ -118,13 +121,21 @@ import { Graphics } from 'pixi.js';
 const FX_ON = new Proxy({}, { get: () => 1 });
 
 /** En un duelo (T16), a quién le toca: lo dice el HUD. */
-const DUEL_TURNS = Object.freeze({ call: 'Escucha', answer: 'Devuélveselo' });
+const DUEL_TURNS = Object.freeze({ call: 'Escucha', answer: 'Devuélvelas' });
 
 /** Cómo se coge un fósil, por dónde está (systems/fossils.js). */
 const FOSSIL_HINTS = Object.freeze({
     high: Object.freeze({ label: 'Fósil', hint: 'Salta y mantén pulsado: llegas más alto', color: 0xffd9a0 }),
     wall: Object.freeze({ label: 'Fósil', hint: 'Rompe su muro justo en el golpe y saldrá entero', color: 0xffd9a0 }),
 });
+
+/** Qué son las luces del suelo, las primeras veces; `afterS`: cuando ya se ha cogido el paso. */
+const MARK_HINT = Object.freeze({ afterS: 7, label: 'A ritmo', hint: 'Pulsa justo al pisar la luz del suelo: más puntos' });
+
+const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** Seguir dentro de lo mismo (una hilera larga) es un solo choque. */
+const BUMP_GAP_S = 0.25;
 
 export class GameSession {
     /**
@@ -140,11 +151,10 @@ export class GameSession {
      * @param {number} [cfg.startAt]          Modo práctica: instante de canción en el que se
      *        empieza. `chart` llega ya sin los obstáculos anteriores (checkpoints.chartFrom).
      * @param {boolean} [cfg.practice]        Partida de práctica: no se guarda.
+     * @param {boolean} [cfg.safe]            Practicar sin choques: se dicen y se sigue.
      * @param {string | null} [cfg.outfitId]  La prenda que lleva el Dino (assets/outfits.js).
      * @param {number | null} [cfg.fossils]   Los fósiles de este nivel que ya se tenían (máscara,
      *        systems/fossils.js); null: aquí no se cuentan, así que no hay.
-     * @param {object | null} [cfg.tone]      La tonalidad de la canción (`level.tone`): sin ella
-     *        los golpes suenan sin altura (audio/tone.js).
      * @param {(id: number) => void} [cfg.onFossil]  Uno nuevo, en el momento de cogerlo.
      * @param {() => void} [cfg.onGameOver]   Callback cuando el run termina (lose/win).
      */
@@ -162,9 +172,13 @@ export class GameSession {
         this._fossilsFound = 0;
         this._onFossilFound = cfg.onFossil ?? (() => {});
         this._fossils = null;
-        this._tone = createSongTone(cfg.tone ?? null);
         /** La estela del Dino (T15.3). */
         this._wake = null;
+        /** Las luces del suelo y lo que se dice de cada pulsación (T22.2). */
+        this._marks = null;
+        this._verdict = null;
+        /** …y cuándo se dice (T22.7): aprendiendo y en práctica. */
+        this._coach = createCoach({ practice: cfg.practice === true, learned: getBeatHits });
         /** Con qué chocó (el kind del obstáculo; null, el túnel del vuelo): lo explica el panel. */
         this._hitKind = null;
         this.onGameOver = cfg.onGameOver ?? (() => {});
@@ -172,6 +186,10 @@ export class GameSession {
         this.practice = cfg.practice === true;
         /** "Sin colisiones" ha perdonado algún choque: esta partida no cuenta. */
         this._assisted = false;
+        /** Practicar «sin choques» (T22.4): se cuentan y se ven, y se sigue corriendo. */
+        this._safe = cfg.safe === true;
+        this._bumps = 0;
+        this._bumpT = -Infinity;
         /** Número de intento de este nivel (reintentos sin salir): el HUD lo anuncia desde el 2. */
         this.attempt = cfg.attempt ?? 1;
         /** Enseñar los controles al empezar (primeras partidas del jugador). */
@@ -300,7 +318,7 @@ export class GameSession {
         this._cleared = false;        // ya no quedan obstáculos por cruzar
         /** Las acciones del nivel: con ellas se cuentan los puntos y se reconocen las pulsaciones en el golpe. */
         this._targets = scoreTargets(this.chart, this._speed);
-        this._scoring = createScore(this._targets);
+        this._scoring = createScore(this._targets, { triggers: triggerTimes(this.chart) });
         /** Golpes clavados seguidos (T15.3): el mundo despierta con ellos. */
         this._streak = createStreak(this._targets.length);
         /** Precisión de las pulsaciones de esta partida (para calibrar la dificultad). */
@@ -352,7 +370,7 @@ export class GameSession {
             events: this.chart.events,
             speed: this._speed,
             layer: layers.gameLayer,
-            // Las astillas de un duelo las pinta el duelo: van por tiempo y no con el suelo.
+            // Las rocas de un duelo las pinta el duelo: van por tiempo y no con el suelo.
             createObstacle: (kind) => (OBSTACLE_KIND[kind].timed === true
                 ? new UnseenObstacle()
                 : new Obstacle(kind, look, { still: this.engine.reducedMotion === true })),
@@ -372,9 +390,12 @@ export class GameSession {
                 duels: this._duels,
                 difficulty: this.chart.difficulty?.level ?? 3,
                 reducedMotion: this.engine.reducedMotion === true,
+                touch: isTouch(),
                 on: {
-                    blow: (hit, x, y) => this._onBlow(hit, x, y),
+                    call: (hit) => this._sound('blow', { songT: hit.call }),
+                    blow: (x, y) => this._onBlow(x, y),
                     land: (x) => this._onGiantLands(x),
+                    slip: (hit) => this._onSlip(hit),
                     home: (x, y, healed) => this._onShardHome(x, y, healed),
                     sing: (duel, x, y) => this._onGiantSings(duel, x, y),
                 },
@@ -397,9 +418,16 @@ export class GameSession {
         this._tunnel = createFlightTunnel({ course: this._course, speed: this._speed });
         layers.gameLayer.addChildAt(this._tunnel.container, 0);
 
+        // Las luces del suelo (T22.2), detrás de todo lo que se juega.
+        const marks = beatMarksOf(this.chart);
+        this._marks = createBeatMarks({ marks, speed: this._speed });
+        layers.gameLayer.addChildAt(this._marks.container, 2);
+
         // Bursts (polvo de aterrizaje, estallido de muerte) sobre el gameLayer.
         this._bursts = createBurstEmitter(layers.burstLayer ?? layers.gameLayer);
         if (this.engine.reducedMotion !== true) this._wake = createWake(this.dino, layers.gameLayer);
+        this._verdict = createVerdict();
+        (layers.burstLayer ?? layers.gameLayer).addChild(this._verdict.container);
 
         // HUD DOM (#hud-root). El hudLayer del canvas queda para el flash.
         this.hud = createHud();
@@ -410,7 +438,7 @@ export class GameSession {
         // Reintento: "Intento N" al arrancar (se retira solo en `_tick`).
         // La primera vez se lee dónde estás: la era de este escenario (T12).
         const era = eraOf(this.engine.getScene?.())?.label ?? '';
-        const banner = this.practice ? 'Práctica' : this.attempt > 1 ? `Intento ${this.attempt}` : era;
+        const banner = this.practice ? (this._safe ? 'Sin choques' : 'Práctica') : this.attempt > 1 ? `Intento ${this.attempt}` : era;
         this._attemptBanner = banner !== '';
         if (this._attemptBanner) this.hud.setBanner?.(banner);
         if (this.showControls) {
@@ -420,7 +448,7 @@ export class GameSession {
         // Las primeras veces que alguien se encuentra un modo, su aviso explica
         // cómo se juega (en táctil, tocar; con teclado, la tecla). Cada modo lleva
         // su cuenta y su texto (systems/modes/).
-        const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+        const touch = isTouch();
         for (const m of new Set(this._modes.changes.map((c) => c.mode))) {
             if (m === 'run' || countModeSeen(m) > MODE_FX.hintRuns) continue;
             const hint = MOVEMENT_MODES[m].hint;
@@ -445,6 +473,12 @@ export class GameSession {
             const f = fossils.find((x) => x.how === how && !(this._fossilsHad & (1 << x.id)));
             if (f === undefined || countMechanicSeen(`fossil:${how}`) > MODE_FX.hintRuns) continue;
             this._mechanicCues.push({ t: f.t, ...FOSSIL_HINTS[how] });
+        }
+        // Y con las luces del suelo, en un momento sin otro aviso.
+        const mark = markToExplain(marks, { fromS: this.startAt + MARK_HINT.afterS, busy: [...this._mechanicCues.map((c) => c.t), ...this._modes.changes.map((c) => c.t)] });
+        if (mark !== null && countMechanicSeen('mark') <= MODE_FX.hintRuns) {
+            const { label, hint } = MARK_HINT;
+            this._mechanicCues.push({ t: mark.t, label, hint, color: ON_BEAT.color });
         }
         this._mechanicCues.sort((a, b) => a.t - b.t);
         this.hud.setRoadmap?.({
@@ -498,7 +532,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...this.spawner.prewarm()]);
         }
 
         // Ticker.
@@ -530,6 +564,7 @@ export class GameSession {
         // nivel, el Dino sigue trotando.
         if (this._ended) {
             this._bursts?.tick(dt);
+            if (this.dino !== null) this._verdict?.tick(dt, this.dino, { groundY: this._groundY, still: true });
             this.dino?.tickVisual(dt, SCENERY.menuSpeed * 2);
             this._tickMount(this._finalSongTime, dt, SCENERY.menuSpeed * 2);
             this._fossils?.tick(this._finalSongTime, dt, this._view());
@@ -544,6 +579,7 @@ export class GameSession {
 
             // El estallido de partículas sigue animando durante el freeze.
             this._bursts.tick(dt);
+            this._verdict.tick(dt, this.dino, { groundY: this._groundY, still: true });
             this.dino.tickVisual(dt, this._speedPxS);
 
             // Flash blanco con fade.
@@ -638,6 +674,8 @@ export class GameSession {
         this._duel?.tick(songTime, dt, { width: view.width, groundY, rider: this.dino.mode === 'echo' ? this.dino : null });
         const cool = this.engine.getFxColors?.()?.cool;
         this._wake?.tick(dt, { level: this._streak.level, speed: this._speedPxS, tint: cool ? rgbToNumber(cool) : ON_BEAT.color });
+        this._marks.tick(songTime, { width: view.width, groundY });
+        this._verdict.tick(dt, this.dino, { groundY, still: this.engine.reducedMotion === true });
         this._bursts.tick(dt);
 
         this._tickStructure(songTime, shownTime, dt, groundY);
@@ -812,7 +850,7 @@ export class GameSession {
         let state = mode === 'run' ? '' : 'on';
         let shown = mode;
         const warnS = next?.mode === 'run' ? Math.max(1.5, 3 * beat) : Math.max(MODE_FX.warnMinS, MODE_FX.warnBeats * beat);
-        // En un duelo, a quién le toca: es lo único que hay que saber hasta la última astilla,
+        // En un duelo, a quién le toca: es lo único que hay que saber hasta la última roca,
         // aunque ya asome la salida.
         const turn = mode === 'echo' ? turnAt(this._duels.find((d) => shownTime < d.t1) ?? this._duels[0], shownTime) : null;
         if (turn === null && next !== null && next.t - shownTime <= warnS) {
@@ -957,27 +995,25 @@ export class GameSession {
         }
     }
 
-    /** Una astilla devuelta (T16): el rugido ya ha sonado; aquí, la chispa donde se cruzan. */
+    /** Una roca devuelta (T16): el rugido ya ha sonado; aquí, la chispa donde se cruzan. */
     _onReturn({ t }, songTime) {
         this._duel?.giveBack(t, songTime);
         if (this.engine.reducedMotion) return;
         this._bursts.burst({
-            x: DINO_CENTER_X + ECHO_MODE.frontPx + 60,
-            y: this._groundY - DUEL.mouthPx - 10,
-            count: 9,
+            x: RING_X,
+            y: this._groundY - DUEL.mouthPx,
+            count: 14,
             color: 0xffd24a,
-            speedMin: 140,
-            speedMax: 380,
+            speedMin: 160,
+            speedMax: 460,
             gravity: 260,
             lifeS: 0.32,
             upBias: 0.25,
         });
     }
 
-    /** Un golpe de la llamada: el gigante da en el suelo y suena la nota que habrá que devolver. */
-    _onBlow(hit, x, y) {
-        const freq = this._tone?.noteAt(hit.call, duelStep(hit)) ?? null;
-        this._sound('blow', { songT: hit.call, freq });
+    /** Un golpe de la llamada: el gigante da en el suelo (su sonido va encargado de antes). */
+    _onBlow(x, y) {
         if (this.engine.reducedMotion) return;
         this._smashT = 0;
         this._smashKick = SMASH_FX.kickPx * 0.5;
@@ -995,17 +1031,23 @@ export class GameSession {
         }
     }
 
-    /** Una astilla ha vuelto a su grieta, que se cierra en oro. */
+    /** Una roca de ensayo se ha escapado: rebota en él y no pasa nada más (T16.7). */
+    _onSlip({ t }) {
+        this._scoring.forfeit(t);
+        this._say('late', t);
+        if (this.engine.reducedMotion) return;
+        this._bursts.burst({ x: DINO_CENTER_X + ECHO_MODE.frontPx, y: this._groundY - DUEL.mouthPx, count: 9, color: 0x9d98b8, speedMin: 80, speedMax: 260, gravity: 700, lifeS: 0.4, upBias: 0.5 });
+    }
+
+    /** Una roca ha vuelto a su grieta, que se cierra en oro. */
     _onShardHome(x, y, healed) {
-        this._sound('mend', { freq: this._tone?.noteAt(this._physics.time ?? 0, 5 + healed) ?? null });
         if (this.engine.reducedMotion) return;
         this._bursts.burst({ x, y, count: 10, color: 0xffd24a, speedMin: 80, speedMax: 260, gravity: 420, lifeS: 0.45, upBias: 0.3 });
     }
 
-    /** Ya no le queda ninguna grieta: canta, y el mundo le contesta. */
+    /** Ya no le queda ninguna grieta: la canción sale de él, entera, y el mundo le contesta. */
     _onGiantSings({ singT }, x, y) {
-        const beat = this.chart.music.beatPeriodS || 0.5;
-        if (this._tone !== null) this._sound('sing', { songT: singT, notes: callOver(this._tone.noteAt(singT, 0) / 2), gapS: beat > 0.4 ? beat / 2 : beat });
+        this._songAnswers(singT, { open: true });
         this.engine.answerWorld?.(4);
         if (this.engine.reducedMotion) return;
         for (const [count, color] of [[16, 0xffd24a], [8, 0xffffff]]) {
@@ -1019,8 +1061,7 @@ export class GameSession {
             this._fossilsFound |= 1 << id;
             this.hud.setFossil?.(id, 'new');
             this._onFossilFound(id);
-            const t = this._physics.time ?? 0;
-            this._sound('fossil', this._tone === null ? {} : { notes: [this._tone.noteAt(t, 6), this._tone.noteAt(t, 9)] });
+            this._sound('fossil');
         }
         if (this.engine.reducedMotion) return;
         for (const [count, color] of owned ? [[5, 0xd9bd92]] : [[12, 0xffd9a0], [6, 0xffffff]]) {
@@ -1035,7 +1076,7 @@ export class GameSession {
      * @returns {{ id: string, label: string, text: string } | null}
      */
     _lesson() {
-        const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+        const touch = isTouch();
         const hint = this._hitKind === null ? undefined : this._look.hint(this._hitKind);
         if (hint !== undefined) {
             const early = hint.early !== undefined && (this.dino.chargeT >= 0 || this.dino.restT > 0);
@@ -1051,7 +1092,7 @@ export class GameSession {
     _onCleared() {
         this._cleared = true;
         this.hud.setBanner?.('¡Superado!');
-        if (this._tone !== null) this._sound('clear', { notes: [0, 2, 4, 5, 7].map((s) => this._tone.noteAt(this._playEndSec, s)) });
+        this._songAnswers(this._physics.time ?? this._playEndSec, { open: true });
         if (this.engine.reducedMotion || this.dino === null) return;
         const x = this.dino.x + DINO_SIZE.w * 0.5;
         const y = this.dino.y + DINO_SIZE.h * 0.3;
@@ -1061,14 +1102,20 @@ export class GameSession {
     }
 
     /**
-     * ¿La pulsación cae en el golpe de un obstáculo de su tipo? Suma puntos de
-     * precisión (systems/scoring.js) y se ve: un destello a los pies del Dino. Enseña
-     * sin palabras que el nivel está hecho sobre la música y que pulsar SOBRE el
-     * golpe es la jugada.
+     * ¿La pulsación cae en el golpe de un obstáculo de su tipo? Se dice cómo ha caído, si
+     * hace falta (Perfecto, Bien, Pronto, Tarde, Cansado), y, si ha caído, suma puntos de precisión
+     * (systems/scoring.js), se enciende su luz del suelo y destella a los pies del Dino.
      */
     _checkOnBeat(input, at) {
-        if (!this._scoring.press(input, at)) return;
+        const verdict = this._scoring.judge(input, at, ({ t, kind }) => {
+            const mode = movementMode(this.dino?.mode);
+            const def = OBSTACLE_KIND[kind];
+            return mode.spent?.(this.dino, def, t + mode.leadS(def) - at, this._speed.speedAt(at)) === true;
+        });
+        if (verdict !== null) this._say(verdict, at, { ducking: input === 'duckStart' && this.dino?.mode === 'run' });
+        if (verdict !== 'perfect' && verdict !== 'good') return;
         this._onHit(this._scoring.hitT);
+        this._marks?.hit(this._scoring.hitT, at, VERDICTS[verdict].color);
         if (this.engine.reducedMotion || this.dino === null) return;
         // A los pies del Dino; montado, en la punta de los colmillos.
         const riding = this.dino.mode === 'charge';
@@ -1076,7 +1123,7 @@ export class GameSession {
             x: riding ? DINO_CENTER_X + CHARGE_MODE.frontPx + MOUNT.lungePx : this.dino.x + DINO_SIZE.w * 0.5,
             y: riding ? this._groundY - CHARGE_MODE.saddlePx / 2 : this.dino.y + DINO_SIZE.h - 4,
             count: 8,
-            color: ON_BEAT.color,
+            color: VERDICTS[verdict].color,
             speedMin: 110,
             speedMax: 190,
             gravity: 0,
@@ -1085,30 +1132,26 @@ export class GameSession {
         });
     }
 
-    /** Un golpe clavado (T15): suena con la canción, crece la racha y, con ella, el mundo. */
+    /** Escribe cómo ha caído una pulsación, si toca (systems/coach.js). */
+    _say(verdict, t, opts) {
+        if (this._coach.speaks(verdict, this.dino?.mode ?? DEFAULT_MODE, t)) this._verdict?.say(verdict, opts);
+    }
+
+    /** Un golpe a ritmo (T15): la canción contesta, crece la racha y, con ella, el mundo. */
     _onHit(t) {
-        const { count, level, up, answer } = this._streak.hit();
-        const note = (step) => this._tone?.noteAt(t, step) ?? null;
-        // En un duelo se contesta con la misma melodía que tocó el gigante.
-        const asked = this._duel?.hitAt(t) ?? null;
-        this._sound('beat', { songT: t, freq: note(asked !== null ? duelStep(asked) : streakStep(count, level)), level });
-        if (up && this._tone !== null) this._sound('rise', { notes: [note(3), note(5), note(7)] });
+        const { level, answer } = this._streak.hit();
+        this._songAnswers(t, { level });
         if (answer) this.engine.answerWorld?.(level);
+    }
+
+    /** La propia canción contesta a lo que se hace a ritmo (audio/songAnswer.js). */
+    _songAnswers(t, opts) {
+        this.audioEngine.answer?.({ t, beatS: this.chart.music.beatPeriodS || 0.5, ...opts });
     }
 
     /** Un sonido del juego (audio/SoundKit.js), si hay con qué. */
     _sound(name, opts) {
         this.audioEngine.sound?.(name, opts);
-    }
-
-    /** Lo que suena de cada gesto del Dino. */
-    _soundGesture(gesture) {
-        if (gesture === 'jump' || gesture === 'flip' || gesture === 'climb') this._sound('jump');
-        else if (gesture === 'duck' || gesture === 'ring') this._sound(gesture);
-        else if (gesture === 'roar') {
-            this._sound('roar');
-            this._duel?.roar();
-        }
     }
 
     /** Puntos de la partida hasta ahora. */
@@ -1198,7 +1241,9 @@ export class GameSession {
             this._onModeChange(change, groundY);
         }
 
-        this._inputs.drainUntil(t, (action) => this._soundGesture(dino.input(action)));
+        this._inputs.drainUntil(t, (action) => {
+            if (dino.input(action) === 'roar') this._duel?.roar();
+        });
         const events = integrateBody(dino, PHYSICS_STEP_S, groundY);
         // Postura: quien soltó ↓ se levanta cuando cabe, no debajo de un ptero.
         this._stepT = t;
@@ -1220,10 +1265,7 @@ export class GameSession {
                 lifeS: 0.35,
                 upBias: 0.4 * dir,
             });
-            if (events & BODY_EVENT.BUFFERED) {
-                dino.onGesture(dino.mode === 'flip' ? 'flip' : 'jump');
-                this._soundGesture('jump');
-            }
+            if (events & BODY_EVENT.BUFFERED) dino.onGesture(dino.mode === 'flip' ? 'flip' : 'jump');
         }
 
         let box = bodyHitbox(dino, this._hitbox);
@@ -1234,7 +1276,6 @@ export class GameSession {
             if (gesture !== null) {
                 this.spawner.markTriggerUsed(trigger);
                 dino.onGesture(gesture);
-                this._soundGesture(gesture);
                 this._onTriggerFired();
                 box = bodyHitbox(dino, this._hitbox);
             }
@@ -1242,13 +1283,15 @@ export class GameSession {
         // El rugido que esperaba a que descansara (T16).
         if (dino.mode === 'echo' && events & BODY_EVENT.BUFFERED) {
             dino.onGesture('roar');
-            this._soundGesture('roar');
+            this._duel?.roar();
         }
-        // Muro de la embestida (T13): roto en este paso, ya no se choca. Una astilla, devuelta.
+        // Muro de la embestida (T13): roto en este paso, ya no se choca. Una roca, devuelta.
         const smashed = dino.mode === 'charge' ? this.spawner.strikeAt(dino, t) : null;
         if (smashed !== null) this._onSmash(smashed, groundY);
         const given = dino.mode === 'echo' ? this.spawner.strikeAt(dino, t) : null;
         if (given !== null) this._onReturn(given, t);
+        const struck = smashed ?? given;
+        if (struck !== null) this._scoring.done(struck.t);
         // Fósiles (T14): el alto lo coge el cuerpo; el de un muro, romperlo en el golpe. No
         // tocan nada de lo que se juega: por eso el simulador no los tiene.
         if (this._fossils !== null) {
@@ -1261,17 +1304,30 @@ export class GameSession {
         const hit = this._hitKind !== null
             // Muros del túnel del vuelo, con la anchura del hitbox (flightCourse.js).
             || (!this._course.empty && this._course.collisionAt(box, t, groundY, this._speed.speedAt(t)));
-        // Herramienta de dev (ui/devTools.js, solo en `import.meta.env.DEV`): con
+        // Herramienta de dev (ui/devTools.js, solo en la copia local): con
         // el interruptor activo el choque igual se detecta (el destello y el
         // resto de feedback de "en el golpe" siguen vivos) pero no corta la
         // partida — así se puede probar un nivel entero sin que la primera
         // colisión lo corte. Se lee en vivo, así el panel puede activarlo o
         // desactivarlo a mitad de partida sin tocar GameSession.
-        if (hit && window.__daino?.godMode === true) {
+        if (hit && (this._safe || window.__daino?.godMode === true)) {
             this._assisted = true;
+            this._onBump(t);
             return false;
         }
         return hit;
+    }
+
+    /** Un choque que no acaba la partida: se dice, una vez por golpe. */
+    _onBump(t) {
+        const again = t - this._bumpT < BUMP_GAP_S;
+        this._bumpT = t;
+        if (again) return;
+        this._bumps++;
+        this._say('bump', t);
+        this._streak.miss();
+        if (this.engine.reducedMotion || this.dino === null) return;
+        this._bursts.burst({ x: this.dino.x + DINO_SIZE.w * 0.6, y: this.dino.y + DINO_SIZE.h * 0.5, count: 12, color: VERDICTS.bump.color, speedMin: 120, speedMax: 320, gravity: 700, lifeS: 0.4, upBias: 0.4 });
     }
 
     /**
@@ -1453,6 +1509,7 @@ export class GameSession {
         if (reason === 'win') this._scoring?.finish();
         // Precisión de las pulsaciones (systems/timingLog.js): con ella se calibra la dificultad.
         const timing = this._timing.summary();
+        for (const { mode, hits } of this._coach.gained()) addBeatHits(mode, hits);
         if (import.meta.env?.DEV && timing !== null) {
             console.info(`[Daino] Precisión de la partida: ±${timing.sigmaMs} ms de dispersión, ${timing.biasMs >= 0 ? '+' : ''}${timing.biasMs} ms de media (${timing.presses} pulsaciones).`);
         }
@@ -1496,7 +1553,9 @@ export class GameSession {
                 attempt: this.attempt,
                 practice: this.practice,
                 counts: this.counts,
+                bumps: this._bumps,
                 timing,
+                habit: this._timing.habit(),
                 fossils: this._fossils === null ? null : { had: this._fossilsHad, found: this._fossilsFound },
                 lesson: reason === 'collision' ? this._lesson() : null,
                 // Rendimiento del intento (T05.4): fotogramas, tardíos, JS y calidad.
@@ -1594,6 +1653,10 @@ export class GameSession {
         this._duel = null;
         this._wake?.dispose();
         this._wake = null;
+        this._marks?.dispose();
+        this._marks = null;
+        this._verdict?.dispose();
+        this._verdict = null;
         if (this._bursts) this._bursts.dispose();
         if (this.hud) this.hud.dispose();
         if (this.dino) {

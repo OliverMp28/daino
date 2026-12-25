@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import { STREAK_RULES, createStreak, streakLevels } from '../../resources/js/game/systems/streak.js';
-import { TONE_MIN_CONFIDENCE, createSongTone, parseKey, streakStep } from '../../resources/js/game/audio/tone.js';
+import { TONE_MIN_CONFIDENCE, createSongTone, parseKey } from '../../resources/js/game/audio/tone.js';
 import { CALL, answerChord, callNote } from '../../resources/js/game/audio/motif.js';
 import { RHYTHM_MAX_LATENCY_S, SOUND_NAMES, createSoundKit, loudness } from '../../resources/js/game/audio/SoundKit.js';
 import { HEADROOM, bend } from '../../resources/js/game/audio/output.js';
+import { ANSWER_RULES, createSongAnswer, echoDelay, planEcho } from '../../resources/js/game/audio/songAnswer.js';
 import { createScore } from '../../resources/js/game/systems/scoring.js';
 import { RENDER_PROFILES } from '../../resources/js/game/RenderProfile.js';
 import { JOURNEY_LINE } from '../../resources/js/game/scenes/eras.js';
@@ -68,7 +69,7 @@ test('puntos: superar sin clavar se cuenta aparte, y se sabe qué golpe se clav�
 
 const midi = (hz) => 69 + 12 * Math.log2(hz / 440);
 
-test('tono: toda nota de un golpe es de la escala de la canción', () => {
+test('tono: toda nota que se le pida es de la escala de la canción', () => {
     const dir = new URL('../../database/seeds/official/baked/', import.meta.url);
     for (const file of readdirSync(dir)) {
         const { analysis } = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
@@ -78,8 +79,8 @@ test('tono: toda nota de un golpe es de la escala de la canción', () => {
         const spans = [[t.modulations.length ? analysis.sections[0].key : t.key, 0], ...t.modulations.map((m) => [m.key, m.t])];
         for (const [key, from] of spans) {
             const { root, scale } = parseKey(key);
-            for (let n = 1; n <= 40; n++) {
-                const pitch = midi(tone.noteAt(from + 0.01, streakStep(n, n % 5))) - t.tuningCents / 100;
+            for (let step5 = 0; step5 <= 8; step5++) {
+                const pitch = midi(tone.noteAt(from + 0.01, step5)) - t.tuningCents / 100;
                 const step = ((Math.round(pitch) - root) % 12 + 12) % 12;
                 assert.ok(scale.includes(step), `${file} (${key}): ${pitch}`);
                 assert.ok(Math.abs(pitch - Math.round(pitch)) < 1e-6);
@@ -102,12 +103,6 @@ test('tono: antes de modular rige la tonalidad del principio', () => {
     assert.equal(Math.round(midi(tone.noteAt(30, 0))) % 12, 5);
 });
 
-test('racha: la melodía no repite nota dos veces seguidas', () => {
-    for (let level = 0; level <= 4; level++) {
-        for (let n = 1; n < 32; n++) assert.notEqual(streakStep(n, level), streakStep(n + 1, level));
-    }
-});
-
 test('la llamada: cuatro notas, y su respuesta suena dentro del mismo acorde', () => {
     assert.equal(CALL.length, 4);
     const notes = CALL.map((_, i) => Math.round(midi(callNote(i))));
@@ -121,7 +116,7 @@ test('la llamada: cuatro notas, y su respuesta suena dentro del mismo acorde', (
 /** Un contexto de audio que solo apunta qué fuentes arrancan y cuándo. */
 function fakeContext() {
     const started = [];
-    const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
+    const param = () => ({ value: 0, setValueAtTime() {}, cancelScheduledValues() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
     const node = (extra = {}) => ({ connect: (to) => to, disconnect() {}, ...extra });
     return {
         started,
@@ -129,7 +124,7 @@ function fakeContext() {
         sampleRate: 44100,
         createBuffer: () => ({ sampleRate: 44100, getChannelData: () => new Float32Array(8) }),
         createGain: () => node({ gain: param() }),
-        createBiquadFilter: () => node({ frequency: param(), Q: param() }),
+        createBiquadFilter: () => node({ frequency: param(), Q: param(), gain: param() }),
         createOscillator: () => node({ frequency: param(), detune: param(), start: (at) => started.push(at), stop() {} }),
         createBufferSource: () => node({ start: (at) => started.push(at), stop() {} }),
     };
@@ -138,20 +133,23 @@ function fakeContext() {
 test('sonidos: el del golpe se da en el golpe, y nunca en el pasado', () => {
     const ctx = fakeContext();
     const kit = createSoundKit(ctx, {});
-    kit.play('beat', { at: 10.03, freq: 660 });
-    assert.ok(ctx.started.length > 0 && ctx.started.every((t) => t === 10.03), 'pulsar antes espera al golpe');
+    kit.play('blow', { at: 10.3 });
+    assert.ok(ctx.started.length > 0 && ctx.started.every((t) => t === 10.3), 'lo encargado antes espera a su golpe');
     ctx.started.length = 0;
-    kit.play('beat', { at: 9.9, freq: 660 });
+    kit.play('smash', { at: 9.9 });
     assert.ok(ctx.started.every((t) => t === 10), 'pulsar tarde suena ya');
 });
 
-test('sonidos: con auriculares de mucho retraso, lo rítmico se calla y lo demás no', () => {
+test('sonidos: con auriculares de mucho retraso se calla lo que sale de una pulsación, y lo demás no', () => {
     const ctx = fakeContext();
     const kit = createSoundKit(ctx, {});
-    for (const name of ['jump', 'duck', 'beat', 'smash']) kit.play(name, { latencyS: RHYTHM_MAX_LATENCY_S + 0.05, freq: 500 });
+    kit.play('smash', { latencyS: RHYTHM_MAX_LATENCY_S + 0.05 });
     assert.equal(ctx.started.length, 0);
-    kit.play('crash', { latencyS: 0.3 });
-    assert.ok(ctx.started.length > 0);
+    for (const name of ['crash', 'blow']) {
+        ctx.started.length = 0;
+        kit.play(name, { latencyS: 0.3 });
+        assert.ok(ctx.started.length > 0, name);
+    }
 });
 
 test('sonidos: todos suenan, y uno que no existe es un error', () => {
@@ -167,6 +165,42 @@ test('sonidos: con la canción callada bajan, sin desaparecer', () => {
     assert.ok(loudness(0) > 0.3 && loudness(0) < 0.6);
     assert.equal(loudness(1), 1);
     assert.ok(loudness(0.3) > loudness(0.1));
+});
+
+test('con la canción sonando no hay ni una nota que no sea suya, ni un sonido por salto', () => {
+    // Las únicas voces con notas son las del principio, que es mudo: ninguna partida las toca.
+    const session = readFileSync(new URL('../../resources/js/game/GameSession.js', import.meta.url), 'utf8');
+    const played = [...session.matchAll(/this\._sound\('(\w+)'(.*)\)/g)];
+    assert.ok(played.length > 4);
+    for (const [, name, rest] of played) {
+        assert.ok(!['jump', 'call', 'bloom'].includes(name), name);
+        assert.doesNotMatch(rest, /freq|notes/, name);
+    }
+});
+
+test('el eco: es la canción, cae en su medio pulso y lo que ya no llega no suena', () => {
+    for (const bpm of [70, 95, 120, 150, 190]) {
+        const beatS = 60 / bpm;
+        const delay = echoDelay(beatS);
+        assert.ok(delay >= ANSWER_RULES.minDelayS && (delay === beatS / 2 || delay === beatS), `${bpm}`);
+        // Pulsado en el límite de lo clavado y con unos auriculares lentos, aún llega.
+        const plan = planEcho({ t: 20, beatS, repeats: [0.5, 0.2], nowT: 20 + 0.06 + 0.15 });
+        assert.deepEqual(plan.map((r) => r.at), [20 + delay, 20 + 2 * delay]);
+        assert.ok(plan[1].peak < plan[0].peak && plan[1].highHz < plan[0].highHz);
+    }
+    assert.equal(planEcho({ t: 20, beatS: 0.5, repeats: [0.5], nowT: 20.25 }).length, 0);
+
+    const ctx = fakeContext();
+    const answer = createSongAnswer(ctx);
+    answer.hit({}, 0, { t: 9.98, beatS: 0.6, level: 0 });
+    assert.equal(ctx.started.length, 0, 'sin racha, solo el brillo');
+    let before = 0;
+    for (let level = 1; level <= 4; level++) {
+        ctx.started.length = 0;
+        answer.hit({}, 0, { t: 9.98, beatS: 0.6, level });
+        assert.ok(ctx.started.length >= Math.max(1, before) && ctx.started.every((at) => at > 10.2));
+        before = ctx.started.length;
+    }
 });
 
 test('la salida: la canción sola no cambia; lo que se pasa se dobla y no chasquea', () => {

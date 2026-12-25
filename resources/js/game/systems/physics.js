@@ -13,7 +13,7 @@
 // "Cuerpo" = cualquier objeto con los campos de `modes/body.js` (la entidad
 // Dino o el jugador virtual del simulador).
 
-import { GRAVITY, JUMP_VELOCITY } from '../config.js';
+import { GRAVITY, JUMP_VELOCITY, PHYSICS_STEP_S } from '../config.js';
 import { MOVEMENT_MODES, movementMode } from './modes/index.js';
 import { DINO_CENTER_X, FIGURE } from './geometry.js';
 
@@ -81,6 +81,10 @@ export function applyTrigger(body, def) {
  * en `x`? La partida y el simulador lo preguntan igual, tras integrar el paso y antes
  * de mirar choques. Un obstáculo roto ya no se choca.
  *
+ * Lo que ya ha pasado no se rompe. Donde no acaba con la partida (una roca de ensayo, o
+ * practicando sin choques) sigue en escena más de medio segundo, y se quedaba con la
+ * pulsación del siguiente: fallar uno hacía fallar todos los que venían detrás (T22.7).
+ *
  * @param {object} body
  * @param {{ smash?: { faceX: number } }} def  Entrada de OBSTACLE_KIND.
  * @param {number} x
@@ -90,7 +94,10 @@ export function applyTrigger(body, def) {
 export function strikeObstacle(body, def, x, speedPxS) {
     if (def.smash === undefined) return null;
     const mode = movementMode(body.mode);
-    return mode.strike?.(body, def, x + def.smash.faceX - (DINO_CENTER_X + mode.frontPx), speedPxS) ?? null;
+    const gapPx = x + def.smash.faceX - (DINO_CENTER_X + mode.frontPx);
+    // Un paso de más: el choque se mira después de esto, en el paso en el que llega.
+    if (gapPx < -1.05 * speedPxS * PHYSICS_STEP_S) return null;
+    return mode.strike?.(body, def, gapPx, speedPxS) ?? null;
 }
 
 /**

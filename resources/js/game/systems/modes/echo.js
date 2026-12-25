@@ -1,19 +1,21 @@
 // Modo DUELO DE ECOS — un gigante toca un ritmo de la canción y hay que devolvérselo (T16).
 //
 // Los otros modos se juegan mirando lo que viene. Este se juega ESCUCHANDO: en un compás el
-// gigante golpea y cada golpe deja una astilla en el aire; en el siguiente las astillas
+// gigante golpea y cada golpe deja una roca en el aire; en el siguiente las rocas
 // salen hacia el Dino en ese mismo ritmo, y cada pulsación, en su golpe, es un rugido que
 // la devuelve. Qué ritmo es, lo decide la canción (levels/echoCharter.js).
 //
 // Reglas:
 //   - Cualquier pulsación (saltar o agacharse) ruge. El rugido es un instante: devuelve la
-//     astilla que esté a su alcance (`smash.windowS`) o no devuelve nada.
+//     roca que esté a su alcance (`smash.windowS`) o no devuelve nada.
 //   - Rugir al aire cansa (`restS`); devolver, no. Ni mantener ni aporrear sirve. En el
 //     compás de llamada no viene ninguna: ahí se puede ensayar.
 //   - Lo que se pulsa cansado sale en cuanto descansa, si no ha pasado mucho (jump buffer).
-//   - Una astilla que llega al Dino es chocar.
+//   - Una roca que llega al Dino es chocar (menos las de la primera ronda, que son de
+//     ensayo: `harmless`).
+//   - Cuándo, se ve: cada roca está en el centro del aro justo en su golpe (duelPath.js).
 //
-// La astilla va por TIEMPO y no por el suelo (`timed` en su kind): tarda lo mismo a
+// La roca va por TIEMPO y no por el suelo (`timed` en su kind): tarda lo mismo a
 // cualquier velocidad del mundo, y su margen también. Quien la dibuja, entities/Duel.js.
 
 import { DINO_SIZE, ECHO_MODE, GRAVITY, JUMP_BUFFER_S, MODE_COLORS, PHYSICS_STEP_S } from '../../config.js';
@@ -23,7 +25,7 @@ import { BODY_EVENT, dismount } from './body.js';
 /** `chargeT` de quien acaba de rugir al aire (−1: descansado, o lo último que hizo fue devolver). */
 const MISSED = -2;
 
-/** Un rugido al aire hace menos de esto explica que la astilla no se devolviera. */
+/** Un rugido al aire hace menos de esto explica que la roca no se devolviera. */
 const TOO_SOON_S = 0.6;
 
 /** Ancho del plano con el que choca: de arriba abajo, delante del morro. */
@@ -35,9 +37,9 @@ export const ECHO_MODE_DEF = Object.freeze({
     label: 'Duelo de ecos',
     color: MODE_COLORS.echo,
     hint: Object.freeze({
-        keys: 'Escucha su ritmo. Después, pulsa Espacio en cada golpe para devolvérselo',
-        touch: 'Escucha su ritmo. Después, toca en cada golpe para devolvérselo',
-        early: 'Demasiado pronto: rugir al aire cansa. Espera a que la astilla arda en blanco.',
+        keys: 'No las esquives: pulsa Espacio cuando cada roca entre en el aro y se la devuelves',
+        touch: 'No las esquives: toca cuando cada roca entre en el aro y se la devuelves',
+        early: 'Demasiado pronto: rugir al aire cansa. Pulsa cuando la roca entre en el aro.',
     }),
     actions: Object.freeze(['echo']),
     /** Tras el portal solo hay que caer al suelo: el primer compás es suyo. */
@@ -104,13 +106,18 @@ export const ECHO_MODE_DEF = Object.freeze({
         return 'roar';
     },
 
+    /** Descansa más tarde de lo que se guarda una pulsación, o con la roca ya encima. */
+    spent(body, def, toCrossS) {
+        return body.restT > JUMP_BUFFER_S || (body.restT > 0 && body.restT >= toCrossS);
+    },
+
     /** ¿Ha chocado por rugir antes de tiempo? Lo cuenta el panel. */
     tooSoon(body) {
         return body.restT > 0 || (body.chargeT === MISSED && body.pressT < TOO_SOON_S);
     },
 
     /**
-     * Una astilla a `gapPx` del Dino, con el mundo a `speedPxS`: ¿la devuelve el rugido?
+     * Una roca a `gapPx` del Dino, con el mundo a `speedPxS`: ¿la devuelve el rugido?
      * @returns {'smash' | null}
      */
     strike(body, def, gapPx, speedPxS) {
@@ -137,7 +144,7 @@ export const ECHO_MODE_DEF = Object.freeze({
         return def.actionLeadS ?? ECHO_MODE.leadS;
     },
 
-    /** Los márgenes de una astilla no dependen de la velocidad: pronto, su ventana; tarde, hasta que llega. */
+    /** Los márgenes de una roca no dependen de la velocidad: pronto, su ventana; tarde, hasta que llega. */
     marginsS(def) {
         if (def.smash?.windowS === undefined) return null;
         const lead = this.leadS(def);

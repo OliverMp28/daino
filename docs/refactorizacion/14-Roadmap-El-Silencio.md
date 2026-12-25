@@ -2,7 +2,7 @@
 
 > **Qué es.** El roadmap de la idea que une la historia, el sonido, las mecánicas y la gente. Hasta el T14 el juego era bonito y no contestaba: la historia pasaba detrás igual se jugara como se jugara, nada sonaba al saltar y lo único que Daino tiene y nadie más (cualquier canción es un nivel) no salía en ella.
 >
-> **Trabajos:** **T15** a **T21**. Los números son del índice global, [`TRABAJOS.md`](TRABAJOS.md).
+> **Trabajos:** **T15** a **T22**. Los números son del índice global, [`TRABAJOS.md`](TRABAJOS.md).
 >
 > **Autoridad.** Afina el doc 06 (el juego tiene un principio, y sonido propio), el doc 11 (el escenario contesta a quien juega) y el doc 13 (qué cuenta la historia). No cambia los invariantes de `CLAUDE.md` ni el doc 12.
 >
@@ -36,7 +36,7 @@ Explica lo que el juego ya hacía: el cielo avanza con la música, chocar es que
 ### T15 — El despertar
 
 - [x] **T15.1 El velo** (`entities/WorldVeil.js`). Una foto del mundo por encima del mundo y un frente de celdas del arte que avanza por ella: la deja en ceniza o la abre. Es una sola pasada de pintado, no toca ninguna capa, y con la ceniza puesta lo de debajo ni se pinta: el choque cuesta menos que la carrera.
-- [x] **T15.2 Sonido propio** (`audio/SoundKit.js`). Saltar, agacharse, anillo, portal, muro, fósil, choque, final… y la **nota del golpe clavado**, que es de la canción:
+- [x] **T15.2 Sonido propio** (`audio/SoundKit.js`). *Sustituido en parte por el T22.1: mientras suena la canción ya no hay notas ni un sonido por salto.* Saltar, agacharse, anillo, portal, muro, fósil, choque, final… y la **nota del golpe clavado**, que es de la canción:
   - **Afinada.** De la escala pentatónica de su tonalidad (`audio/tone.js`), con su afinación y sus modulaciones. La pentatónica y no el acorde de cada momento: ninguna de sus notas choca con los acordes habituales, y confundir una tonalidad con su relativa (el error más corriente) no se oye. Con una tonalidad dudosa suena un toque sin altura: mejor eso que desafinar.
   - **A tiempo.** Si se pulsa un poco antes, la nota espera al golpe. Con unos auriculares de mucho retraso, lo rítmico se calla.
   - **A su volumen.** Sigue a la canción: con la música callada baja, con la música arriba se oye.
@@ -46,7 +46,7 @@ Explica lo que el juego ya hacía: el cielo avanza con la música, chocar es que
 - [x] **T15.3 La racha despierta el mundo** (`systems/streak.js`). Golpes clavados seguidos, en cuatro niveles: la nota sube, el Dino deja estela, el fondo contesta (la manada alza la trompa, salta una ballena, los cuellilargos levantan la cabeza, un fuego sobre la Ciudad, una bandada en la Cordillera) y la estela se vuelve de oro. Superar sin clavar baja un nivel, no lo borra todo. No da puntos: los puntos ya cuentan la precisión.
 - [x] **T15.4 El choque.** La canción se frena y se ahoga, y la ceniza se come el mundo desde donde caíste. **Solo conserva el color el rosa de lo que mata.** Al reintentar, el color vuelve con la música. El panel sale en el mismo instante que antes.
 - [x] **T15.5 El principio** (`game/Opening.js`, `ui/opening.js`). La primera vez que se abre el juego: un desierto gris y mudo, un dinosaurio que corre solo y tres cactus. Cada salto suena, y donde suena hay color; la cuarta nota contesta de lejos y el color estalla. No se puede fallar: el mundo se para delante del cactus hasta que se pulsa. "Omitir" siempre a la vista; no sale con un enlace directo a un nivel ni con movimiento reducido; se repite desde Ajustes.
-- [ ] **T15.6 Con el user.** ¿Se le pone la piel de gallina cuando estalla el color? ¿La nota molesta o acompaña? Si no convence, se repite antes de empezar el T16.
+- [x] **T15.6 Con el user** (24 dic 2026). El principio gustó tal cual. Los sonidos no: «por momentos parece que sí va al ritmo, pero al final no se siente que combina» y el del salto «estorba la melodía». Los golpes clavados no se entendían. De ahí, el T22.
 
 **Lo que cambió respecto al plan:** el principio no es una partida de verdad (`GameSession`) sino su propia escena, mucho más corta y sin nada que se pueda perder; y la tonalidad la saca la base de datos sola en vez de repartirla el analizador, así que al desplegar no hay que volver a repartir nada.
 
@@ -59,9 +59,26 @@ Un gigante de piedra cae del cielo y golpea el suelo con un ritmo de la canción
 - [x] **T16.3 El ritmo es de la canción** (`levels/echoCharter.js`). Rondas de dos frases iguales de unos dos segundos. De los golpes que suenan en las dos se escogen los más fuertes; la primera ronda va en el pulso, cada una pide algo más y ninguna repite la anterior. Entre su último golpe y la primera respuesta pasa siempre medio segundo: el turno se tiene que notar. Desde Fácil, una vez por nivel como mucho y nunca en el clímax (la mitad es escuchar).
 - [x] **T16.4 Cómo se entiende.** Con los ojos encendidos toca él; apagados, escucha. Cada golpe suyo deja una astilla en el aire, separadas como sus golpes: el ritmo se ve escrito. Una astilla arde en blanco justo mientras un rugido la devuelve. Más dificultad, menos rato para mirarlas. Lo que toca y lo que se contesta es la misma melodía, en la tonalidad de la canción.
 - [x] **T16.5 No se le mata.** Cada astilla devuelta es de oro y cierra una de sus grietas; sin ninguna, canta y se va, y el mundo le contesta. Es el mismo en todas las eras, como el mamut.
+- [x] **T16.7 Rocas que se devuelven, no pinchos que se esquivan.** El user lo leyó al revés: «me lanza sus pinchos y yo tengo que evitarlos». Lo que cambia:
+  - **Rocas redondas con una luz dentro**, del color de «pulsa a ritmo»; solo las que piden más precisión la llevan rosa. Las astillas rosas decían «esto mata, apártate».
+  - **Un aro delante del Dino**: cada roca está en su centro justo en su golpe. Lo que tarda del aro al morro es lo que se perdona a quien llega tarde.
+  - **La primera ronda es de ensayo** (`SHARD_SOFT`, `harmless`): lo que se escapa rebota y no mata, ni suma. Encima del Dino, la tecla (o «Toca») se hunde en cada golpe.
+  - **Lo dice:** «No las esquives: pulsa Espacio cuando cada roca entre en el aro y se la devuelves», al llegar y, si se choca, en el panel.
+  - **Se llega sin sufrir:** desde Practicar se empieza en el duelo, y con «Sin choques» se ve entero.
+  - Al final no canta con una nota: la canción se abre entera (T22.1).
+- [x] **T16.8 Lo que fallaba al practicarlo** (25 dic 2026). El user lo probó en práctica: «le doy y no, y aún así pierdo». Tenía razón:
+  - **Una roca que ya había pasado se quedaba con la pulsación de la siguiente**, y así con todas las de detrás: fallar una hacía fallar el resto de la ronda. Pasaba donde un fallo no acaba la partida: en la ronda de ensayo y con «Sin choques», y ahí también con los muros del mamut. En una partida normal, el mamut nunca lo tuvo.
+  - **Ponía PERFECTO en pulsaciones que no servían** (rugir cansado). Ahora dice CANSADO, y solo cuando de verdad no va a llegar. Igual en el mamut.
+  - **Se perdona algo más a quien se adelanta** (220 ms; tarde, 150). Quien no conoce el duelo pulsa al ver salir la roca, y eso en Difícil cae dos décimas antes del golpe. Las duras siguen castigando igual por los dos lados.
+  - **La primera ronda que mata ya no lleva rocas duras** (`MODE_CASTING.echo.plainRounds`).
+  - Practicando sin choques canta si se le devuelven tres de cada cuatro; antes, una sola escapada lo dejaba mudo.
 - [ ] **T16.6 Con el user.** ¿Se entiende a la primera a quién le toca? ¿Se juega de oído o solo mirando? ¿Apetece que salga en más canciones?
 
 **Lo que cambió respecto al plan:** la frase no es siempre un compás (medio, uno o dos, lo que quede cerca de dos segundos: más corto no da tiempo a escuchar y más largo no se recuerda), y las canciones largas admiten ahora un cuarto momento, para que el duelo no le quite el sitio a nadie. En los oficiales sale en Mi Fiesta (0:50) y en What's Up Danger (0:53); en las demás no cabe o no hay ritmo que repetir.
+
+**Por qué solo en dos** (medido otra vez en el T16.7, nueve oficiales y dos canciones de jugadores): One Day, Time y HOPE no repiten su ritmo; Last Christmas y Sugar Red duran 40 segundos y su único momento es el clímax; Dawn of Faith es casi todo cuerdas; y en Running With the Wolves, los tramos con ritmo encajan bastante mejor con la antigravedad y el mamut. No se fuerza. En canciones de jugadores sale cuando la canción da pie (conga, 3:23).
+
+**En producción, solo en uno.** Mi Fiesta es una canción de prueba y no se publica, así que el único oficial con duelo es What's Up Danger, el más difícil de todos. Si al user le gusta cuando lo vuelva a probar, lo siguiente es que una regla general le dé sitio en uno más fácil: Running With the Wolves repite su ritmo de sobra y es de Normal.
 
 ### T17 — Grietas
 
@@ -82,6 +99,28 @@ Un enlace que abre el nivel con tu carrera al lado. Se guardan las pulsaciones, 
 ### T21 — La primera canción
 
 Un tema original, y el final de la historia.
+
+### T22 — Que se entienda
+
+Lo que salió cuando el user probó el T15 y el T16 en su portátil (24 dic 2026). Va antes que el T17.
+
+- [x] **T22.1 La canción contesta** (`audio/songAnswer.js`). Fuera las notas del golpe clavado y los sonidos de saltar, agacharse, rugir y demás. Afinadas o no, eran otra melodía encima de la suya. Además llegaban tarde siempre: entre que algo suena y se oye pasa el retraso de salida (40 ms con altavoces, 200 con auriculares inalámbricos), y un sonido que nace de una pulsación no puede adelantarse. Ahora:
+  - **Regla: con la canción sonando no suena ni una nota que no sea suya, ni nada que se repita en cada salto.**
+  - Al acertar, sus agudos se abren unas décimas. Con racha, el chasquido de ese mismo golpe, recortado de la canción, vuelve medio pulso después; con más racha, más veces. Medio pulso después sí se llega siempre, y cae en su sitio.
+  - Quedan los golpes sin altura donde se ve uno: el muro que revienta, la piedra del gigante, chocar, un fósil, un portal. El principio, que es mudo, no cambia.
+  - `levels.tone` y `audio/tone.js` se quedan para lo que suene en un hueco de la canción.
+- [x] **T22.2 Los golpes a ritmo se ven y se dicen** (`systems/beatMarks.js`, `entities/BeatMarks.js`, `entities/Verdict.js`).
+  - **Una losa de luz en el suelo por cada salto, agachada o inversión**, que pasa bajo el Dino justo en su golpe, con una flecha que dice hacia dónde. Mide lo que dura la ventana a esa velocidad: mientras se pisa, vale; en la flecha, es perfecto. No puede mentir: sale del mismo instante que cobra los puntos. Va en el suelo y no encima, porque lo que está de pie se salta.
+  - **PERFECTO** (30 ms o menos), **BIEN** (hasta 60), **PRONTO** y **TARDE**, sobre el Dino. Pronto y tarde, solo cuando está claro de qué golpe se habla: agacharse antes y aguantar es jugar bien, y la segunda pulsación de un doble salto no es de nadie.
+  - En el panel, «A ritmo: 24 de 40». Los puntos no cambian.
+- [x] **T22.3 La dificultad no son estrellas** (`ui/pixel/difficultyMeter.js`). Una estrella se lee como un premio (lo dijo alguien que no conocía el juego). Ahora son cinco cactus, cada uno más alto que el anterior, del verde al rosa, y siempre con su nombre. Doc 12.
+- [x] **T22.4 Practicar, siempre** (`ui/practiceModel.js`, `ui/practicePanel.js`). Salía a veces: solo tras chocar pasado el primer punto de control, con otro nombre en la pausa y nunca con el reintento automático. Ahora está en la ficha de cada nivel, en la pausa y en los resultados, con el mismo nombre, y abre lo mismo: los trozos de la canción («0:50 Duelo de ecos») y **«Sin choques»**, que dice cada choque y deja seguir corriendo.
+- [x] **T22.5 El panel de desarrollo, fijo en local** (`ui/devMode.js`). Dependía de que el servidor de Vite estuviera encendido. Ahora lo dice el servidor (`APP_ENV=local`); en producción no se pide nunca.
+- [x] **T22.7 Las palabras, solo para aprender** (`systems/coach.js`, 25 dic 2026). El user preguntó si de verdad tenían que salir siempre. No: quien ya sabe tiene la luz del suelo, dorada o celeste, y una palabra en cada salto es ruido. Tampoco hay un ajuste que buscar; se callan solas:
+  - Salen todas hasta llevar 12 golpes a ritmo en cada modo, y siempre en práctica. Cada modo se aprende aparte: el primer duelo se explica aunque ya se sepa saltar.
+  - Después, PRONTO y TARDE solo si se repite hacia el mismo lado. CANSADO y CHOQUE, siempre: sin ellas parecería un fallo del juego.
+  - Lo que se puede corregir se dice en el panel, que es donde hay tiempo: «Sueles pulsar un poco pronto».
+- [ ] **T22.6 Con el user.** ¿El brillo y el eco acompañan o siguen estorbando? ¿Se entiende la luz del suelo sin que nadie la explique? ¿Las palabras animan o cansan? ¿Entiende los cactus quien no conoce el juego?
 
 ## 4. Dos avisos
 

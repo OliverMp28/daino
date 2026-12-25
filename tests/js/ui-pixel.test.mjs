@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { FONT, glyphChars, glyphOf, measureText, normalizeText, supportsText, textPath } from '../../resources/js/ui/pixel/font.js';
+import { METER_HEIGHT, meterPaths } from '../../resources/js/ui/pixel/difficultyMeter.js';
 import { GRID_UNITS, snapUnit } from '../../resources/js/ui/pixel/grid.js';
 import { COVER, COVER_PAINTERS, renderCover } from '../../resources/js/ui/pixel/cover.js';
 import { COVER_HOURS, COVER_PANS, coverHour, coverKey, coverPan, coverSpec, sceneCoverSpec } from '../../resources/js/ui/coverModel.js';
@@ -274,4 +275,24 @@ test('tarjeta: lleva su portada, su línea de datos y cuánto de la canción se 
     assert.equal(cardView({ ...level, artist: null, my_best: { points: 10, percentage: 37 } }).meta, '82 BPM · 2:44');
     assert.equal(cardView({ ...level, my_best: { points: 10, percentage: 37 } }).best.ratio, 0.37);
     assert.equal(cardView({ ...level, my_best: null }).best, null);
+});
+
+// ---------------------------- La dificultad (T22.3) ----------------------------
+
+test('dificultad: cinco cactus cada vez más altos, encendidos los del nivel, y ninguna estrella', () => {
+    const tops = (d) => [...d.matchAll(/M(\d+) (\d+)h(\d+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+    const all = tops(meterPaths(5).on);
+    assert.equal(meterPaths(5).off, '');
+    for (let level = 1; level <= 5; level++) {
+        const { on, off, width } = meterPaths(level);
+        assert.equal(tops(on).length + tops(off).length, all.length, 'nada se pierde entre encendidos y apagados');
+        if (level < 5) assert.ok(Math.max(...tops(on).map((p) => p.x)) < Math.min(...tops(off).map((p) => p.x)), 'se encienden desde el pequeño');
+        assert.ok(width <= 40, 'cabe en una tarjeta');
+    }
+    const heights = [1, 2, 3, 4, 5].map((level) => METER_HEIGHT - Math.min(...tops(meterPaths(level).on).map((p) => p.y)));
+    for (let i = 1; i < 5; i++) assert.ok(heights[i] > heights[i - 1], `${heights}`);
+    // Una estrella se lee como un premio: ni en la interfaz ni en sus textos.
+    for (const file of ['catalog.js', 'kit.js', 'publishModel.js', 'runPanel.js']) {
+        assert.doesNotMatch(readFileSync(new URL(`../../resources/js/ui/${file}`, import.meta.url), 'utf8'), /★/, file);
+    }
 });

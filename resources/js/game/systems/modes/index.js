@@ -59,6 +59,9 @@
 //           Tras chocar: ¿fue por pulsar antes de tiempo? Elige `hint.early` para el panel.
 // @property {number} [frontPx]
 //           Con `strike`: dónde golpea, por delante del centro del Dino.
+// @property {(body: import('./body.js').Body, def: object, toCrossS: number, speedPxS: number) => boolean} [spent]
+//           Con `strike`: ¿está tan cansado que pulsar ahora no rompería ese obstáculo, al que
+//           le faltan `toCrossS` para llegar? Se le dice, en vez de felicitarle.
 
 import { RUN_MODE } from './run.js';
 import { FLIP_MODE_DEF } from './flip.js';

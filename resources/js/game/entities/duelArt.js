@@ -5,7 +5,12 @@
 // habla a golpes. Lo recorren grietas del rosa del peligro que se van volviendo de oro con
 // cada golpe que se le devuelve: `head0` … `head6`, y `sing`, cuando ya no queda ninguna.
 //
+// Lo que lanza son rocas que se devuelven en un aro, y en la ronda de ensayo una tecla dice
+// con qué.
+//
 // Puro y sin Pixi: rejillas de tintas de la paleta, una sola textura (artSheet).
+
+import { capRows } from './wordArt.js';
 
 /** Cuántas grietas tiene, contando la última (donde iría la boca). */
 export const CRACKS = 6;
@@ -159,32 +164,39 @@ const FIST = Object.freeze([
 ]);
 export const fistRows = (healed = false) => outlined((healed ? recolor(FIST, { P: '$', '~': '+' }) : FIST).map((r) => [...r]));
 
-/** Una astilla: apunta a la izquierda, hacia donde va. */
-const SHARD = Object.freeze([
-    '........PPP...',
-    '.....PPP^^PP..',
-    '..PPP^^PPPPpp.',
-    'PP^^PPPPPppppp',
-    '..PPPPPppppp~.',
-    '.....Pppp~~~..',
-    '........~~....',
-]);
-/** Las que piden más precisión son más largas. */
-const HARD_SHARD = Object.freeze([
-    '..........PPP.....',
-    '.......PPP^^PPP...',
-    '....PPP^^HPPPPpp..',
-    '.PPP^HHPPPPPPpppp.',
-    'P^HHPPPPPHPPppppp~',
-    '.pPPPPPHPPppppp~~.',
-    '....ppPPPpppp~~...',
-    '.......ppp~~~.....',
-    '..........~~......',
-]);
+/**
+ * Una roca de las que lanza (T16.7): un canto redondo con una luz dentro. Redonda, para que
+ * se vea que se devuelve y no que se esquiva: las rocas que eran antes parecían pinchos.
+ * La luz es del color de «pulsa a ritmo»; en las que piden más precisión, rosa.
+ *
+ * @param {number} r         Radio, en celdas.
+ * @param {string} core      Tinta de la luz.
+ */
+function boulder(r, core) {
+    const n = 2 * r + 1;
+    return Array.from({ length: n }, (_, y) => Array.from({ length: n }, (__, x) => {
+        const [dx, dy] = [x - r, y - r];
+        const d = Math.hypot(dx, dy);
+        if (d > r + 0.3) return '.';
+        const glow = Math.abs(dx) + Math.abs(dy);
+        if (glow <= 1) return 'Q';
+        // La luz ocupa casi media roca: es lo que se lee a cualquier hora (`body` en su kind).
+        if (d < r * 0.68) return core;
+        return stone(-(0.55 * dx + 0.85 * dy) / r + (hash(x >> 1, y >> 1) > 0.8 ? -0.35 : 0.05));
+    }).join(''));
+}
+const SHARD = boulder(5, 'C');
+const HARD_SHARD = boulder(6, 'P');
 const recolor = (rows, map) => rows.map((r) => [...r].map((c) => map[c] ?? c).join(''));
 /** Cuando el rugido ya la alcanza, arde en blanco; devuelta, es de oro. */
-const HOT = Object.freeze({ P: 'H', '^': 'Q', p: '^', '~': 'P', H: 'Q' });
-const GOLD = Object.freeze({ P: '$', '^': 'Q', p: '+', '~': 'h', H: 'Q' });
+const HOT = Object.freeze({ 5: 'Q', 6: 'Q', 7: '5', ':': '6', C: 'Q', P: '^' });
+const GOLD = Object.freeze({ 5: 'Q', 6: '$', 7: '$', ':': '+', C: 'Q', P: 'Q' });
+
+/** El aro donde se devuelven, en blanco: el color lo pone el tinte. */
+const RING_R = 9;
+const ring = () => Array.from({ length: 2 * RING_R + 1 }, (_, y) => Array.from({ length: 2 * RING_R + 1 }, (__, x) => (
+    Math.abs(Math.hypot(x - RING_R, y - RING_R) - (RING_R - 0.8)) < 0.95 ? 'W' : '.'
+)));
 
 /** El rugido: un arco que se abre. */
 function waveRows(r) {
@@ -205,6 +217,11 @@ export function duelDrawings() {
         out[name] = cells(null);
         out[`${name}Hot`] = cells(HOT);
         out[`${name}Gold`] = cells(GOLD);
+    }
+    out.ring = outlined(ring());
+    for (const [name, word] of [['key', 'Espacio'], ['touch', 'Toca']]) {
+        out[name] = capRows(word);
+        out[`${name}Down`] = capRows(word, true);
     }
     [6, 10, 14, 18].forEach((r, i) => { out[`wave${i}`] = waveRows(r); });
     return out;

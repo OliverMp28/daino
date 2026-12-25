@@ -1,8 +1,6 @@
-// Panel flotante de herramientas de desarrollo — SOLO en `import.meta.env.DEV`.
+// Panel flotante de herramientas de desarrollo — SOLO en la copia local (ui/devMode.js).
 //
-// `main.js` monta esto únicamente en `bun run dev`; `bun run build` (producción)
-// nunca lo importa (ver el `if` en main.js), así que no pesa nada en el bundle
-// real ni aparece para un jugador.
+// `main.js` lo pide aparte y nunca en producción: ni pesa ni aparece para un jugador.
 //
 //   Sin colisiones — un choque se sigue detectando (el destello y el resto del
 //   feedback "en el golpe" siguen vivos) pero no termina el run. El estado vive

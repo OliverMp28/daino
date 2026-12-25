@@ -6,8 +6,8 @@
 //   node scripts/render-sfx.mjs --songs hope,time        solo esas canciones oficiales
 //   node scripts/render-sfx.mjs --duel --songs mi-fiesta lo mismo, en su duelo de ecos (T16)
 //
-// Por qué: que algo «suene bien» no lo dice una prueba, pero sí que no sature, que quede
-// por debajo de la canción y que la nota sea de su escala. Se tocan los MISMOS módulos que
+// Por qué: que algo «suene bien» no lo dice una prueba, pero sí que no sature y que quede
+// por debajo de la canción. Se tocan los MISMOS módulos que
 // en el juego, en un OfflineAudioContext de Chrome, con el nivel entero clavado (el caso
 // en que más suena todo).
 
@@ -20,6 +20,7 @@ import { createModeTimeline } from '../resources/js/game/systems/modeTimeline.js
 import { scoreTargets } from '../resources/js/game/systems/scoring.js';
 import { speedProfileOf } from '../resources/js/game/systems/speedProfile.js';
 import { createStreak } from '../resources/js/game/systems/streak.js';
+import { ANSWER_RULES, echoDelay } from '../resources/js/game/audio/songAnswer.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1]; };
@@ -31,18 +32,17 @@ const slugs = (arg('songs') ?? (inDuel ? 'mi-fiesta,whats-up-danger' : 'hope,tim
 const CLIP_S = inDuel ? 34 : 24;
 
 const module = (file) => readFileSync(path.join(ROOT, 'resources/js/game/audio', file), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
-const kit = ['output.js', 'SoundKit.js', 'tone.js', 'motif.js'].map(module).join('\n');
+const kit = ['output.js', 'SoundKit.js', 'songAnswer.js'].map(module).join('\n');
 
 function songOf(slug) {
     const baked = JSON.parse(readFileSync(path.join(ROOT, `database/seeds/official/baked/${slug}.json`), 'utf8'));
     const { chart } = normalizeChart(baked.chart);
-    const t = baked.analysis.tonal;
     const targets = scoreTargets(chart, speedProfileOf(chart));
     const streak = createStreak(targets.length);
     const duels = duelsOf(chart, createModeTimeline(chart.events).segmentsOf('echo'));
     if (inDuel && duels.length === 0) throw new Error(`${slug} no tiene duelo`);
     const asked = duels.flatMap((d) => d.hits);
-    const hits = targets.map((x) => ({ t: x.t, action: x.action, duel: asked.find((h) => Math.abs(h.t - x.t) < 1e-3) ?? null, ...streak.hit() }));
+    const hits = targets.map((x) => ({ t: x.t, action: x.action, ...streak.hit() }));
     const climax = chart.events.find((e) => e.type === 'section' && e.climax)?.t ?? 30;
     return {
         slug,
@@ -51,14 +51,14 @@ function songOf(slug) {
         hits,
         calls: asked,
         sings: duels.map((d) => d.singT),
-        gapS: chart.music.beatPeriodS > 0.4 ? chart.music.beatPeriodS / 2 : chart.music.beatPeriodS,
-        tone: { key: t.key, from: baked.analysis.sections[0].key, confidence: t.keyConfidence, cents: t.tuningCents, mods: t.modulations },
+        beatS: chart.music.beatPeriodS,
+        echoS: echoDelay(chart.music.beatPeriodS),
     };
 }
 
 /** En la página: toca, mide y, si se pide, devuelve los WAV. */
 async function render(kitSource, song, clipS, wantWav) {
-    const lib = new Function(`${kitSource}; return { createOutput, createSoundKit, createSongTone, streakStep, duelStep, callOver, SOUND_NAMES };`)();
+    const lib = new Function(`${kitSource}; return { createOutput, createSoundKit, createSongAnswer, SOUND_NAMES };`)();
     const RATE = 44100;
     const db = (x) => 20 * Math.log10(Math.max(1e-9, x));
     /** Nivel (dB) y pico de un trozo, en la banda donde más se oye: 300 Hz-5 kHz. */
@@ -93,18 +93,29 @@ async function render(kitSource, song, clipS, wantWav) {
 
     const bytes = Uint8Array.from(atob(song.audio), (c) => c.charCodeAt(0));
     const music = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes.buffer);
-    const tone = lib.createSongTone(song.tone);
     const inClip = song.hits.filter((h) => h.t >= song.from && h.t < song.from + clipS);
     const calls = song.calls.filter((h) => h.call >= song.from && h.call < song.from + clipS);
-    const GESTURE = { charge: 'smash', duck: 'duck', echo: 'roar' };
     async function mix({ songOn, soundsOn }) {
         const ctx = new OfflineAudioContext(2, RATE * clipS, RATE);
         const out = lib.createOutput(ctx);
+        const answer = lib.createSongAnswer(ctx);
+        answer.output.connect(out.song);
+        answer.bus.connect(out.song);
         if (songOn) {
             const src = ctx.createBufferSource();
             src.buffer = music;
-            src.connect(out.song);
+            src.connect(answer.input);
             src.start(0, song.from, clipS);
+        }
+        // La canción contesta en el instante de cada golpe: se para el reloj y se le pide.
+        const asks = soundsOn ? [...inClip.map((h) => ({ t: h.t, level: h.level })), ...song.sings.map((t) => ({ t, open: true }))] : [];
+        for (const { t, open, level } of asks) {
+            const at = t - song.from;
+            if (at < 0.01 || at > clipS - 1) continue;
+            ctx.suspend(at).then(() => {
+                answer[open ? 'open' : 'hit'](music, -song.from, { t, beatS: song.beatS, level });
+                ctx.resume();
+            });
         }
         if (soundsOn) {
             const kit = lib.createSoundKit(ctx, out.sfx, { maxLive: Infinity });
@@ -115,15 +126,8 @@ async function render(kitSource, song, clipS, wantWav) {
                 for (let i = 0; i < 2048; i++) s += wave[Math.max(0, Math.floor(t * RATE) - i)] ** 2;
                 return Math.min(1, Math.sqrt(s / 2048) * 2.4);
             };
-            for (const h of calls) kit.play('blow', { at: h.call - song.from, rms: rmsAt(h.call), freq: tone?.noteAt(h.call, lib.duelStep(h)) ?? null });
-            for (const t of song.sings) if (tone && t > song.from && t < song.from + clipS - 2) kit.play('sing', { at: t - song.from, rms: rmsAt(t), notes: lib.callOver(tone.noteAt(t, 0) / 2), gapS: song.gapS });
-            for (const h of inClip) {
-                const at = h.t - song.from;
-                const rms = rmsAt(h.t);
-                kit.play(GESTURE[h.action] ?? 'jump', { at, rms });
-                kit.play('beat', { at, rms, freq: tone?.noteAt(h.t, h.duel !== null ? lib.duelStep(h.duel) : lib.streakStep(h.count, h.level)) ?? null, level: h.level });
-                if (h.up && tone) kit.play('rise', { at, notes: [3, 5, 7].map((s) => tone.noteAt(h.t, s)) });
-            }
+            for (const h of calls) kit.play('blow', { at: h.call - song.from, rms: rmsAt(h.call) });
+            for (const h of inClip) if (h.action === 'charge') kit.play('smash', { at: h.t - song.from, rms: rmsAt(h.t) });
         }
         return ctx.startRendering();
     }
@@ -156,8 +160,8 @@ async function render(kitSource, song, clipS, wantWav) {
         return btoa(s);
     };
     return {
-        hits: inClip.length, toned: tone !== null, songPeak: peakOf(plain), bothPeak: peakOf(both),
-        gaps: await against(inClip.map((h) => h.t)), callGaps: await against(calls.map((h) => h.call)), singGaps: await against(song.sings.flatMap((t) => [0, 1, 2, 3].map((i) => t + i * song.gapS)).filter((t) => t > song.from)),
+        hits: inClip.length, songPeak: peakOf(plain), bothPeak: peakOf(both),
+        gaps: await against(inClip.filter((h) => h.level > 0).map((h) => h.t + song.echoS)), callGaps: await against(calls.map((h) => h.call)),
         wavs: wantWav ? { sin: wav(plain), con: wav(both) } : null,
     };
 }
@@ -168,10 +172,10 @@ try {
     console.log('sonido      pico   dura    nivel');
     for (const r of rows) console.log(`${r.name.padEnd(10)}  ${r.peak.toFixed(2)}  ${r.lengthS.toFixed(2)} s  ${r.level.toFixed(1)} dB`);
     const said = (g) => g.map((v) => v.toFixed(1)).join(' · ');
-    console.log(`\nLos golpes contra la canción, en su ${inDuel ? 'duelo' : 'clímax'} (dB por debajo de ella: peor, mediana y mejor)`);
+    console.log(`\nEl eco contra la canción, en su ${inDuel ? 'duelo' : 'clímax'} (dB sobre ella: mínimo, mediana y máximo; brillo de hasta ${ANSWER_RULES.liftDb.at(-1)} dB)`);
     for (const slug of slugs) {
         const r = await browser.run(render, kit, songOf(slug), CLIP_S, out !== null);
-        console.log(`${slug.padEnd(24)} ${String(r.hits).padStart(3)} golpes  ${said(r.gaps)}${r.callGaps === null ? '' : `   llamada ${said(r.callGaps)}`}${r.singGaps === null ? '' : `   canta ${said(r.singGaps)}`}   pico ${r.songPeak.toFixed(2)} → ${r.bothPeak.toFixed(2)}${r.toned ? '' : '   (sin tono)'}`);
+        console.log(`${slug.padEnd(24)} ${String(r.hits).padStart(3)} golpes  ${said(r.gaps)}${r.callGaps === null ? '' : `   llamada ${said(r.callGaps)}`}   pico ${r.songPeak.toFixed(2)} → ${r.bothPeak.toFixed(2)}`);
         if (r.wavs) for (const [name, data] of Object.entries(r.wavs)) writeFileSync(path.join(out, `${slug}${inDuel ? '-duelo' : ''}-${name}-sonidos.wav`), Buffer.from(data, 'base64'));
     }
 } finally {

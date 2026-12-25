@@ -39,7 +39,7 @@ De ahí salen seis reglas (vinculantes):
    |---|---|---|
    | Rosa `--d-beat` | el ptero | El pulso: **la acción que juega** (JUGAR, REINTENTAR) y el clímax en el camino de la canción. Ningún otro bloque es rosa |
    | Cian `--d-spike` | las púas del Dino | **Lo tuyo**: tu marca, tu fila del ranking, lo elegido, el foco |
-   | Oro `--d-gold` | el modo vuelo | La dificultad (estrellas) y un récord |
+   | Oro `--d-gold` | el modo vuelo | Un récord, y el escalón de en medio de la dificultad |
    | Verde `--d-cactus` | el cactus | Un nivel superado |
    | Naranja `--d-warn` | el orbe | Lo que falla o borra |
    | Periwinkle `--d-edge` | la línea del suelo | La estructura: el canto de un panel, la pestaña activa |
@@ -49,7 +49,7 @@ De ahí salen seis reglas (vinculantes):
 3. **Lo que no hay:** degradados de adorno, desenfoques, resplandores, sombras blandas, esquinas redondas. Detrás de un panel la escena se oscurece con un velo liso y sigue nítida. (Un test lo comprueba en las hojas de estilo.)
 4. **Celdas enteras.** Letra, marcos y portadas miden un número entero de píxeles de pantalla a cualquier tamaño y zoom.
 5. **Nada decorativo que no informe.** La portada de un nivel es su escenario; el Dino del panel de resultados está donde llegaste; la línea bajo una portada es tu marca.
-6. **Una pieza, un sitio.** Botón, tecla, etiqueta, estrellas, opciones y fila de ranking se montan en `ui/kit.js` y se pintan en `components.css`. Una pantalla las coloca; no fabrica las suyas.
+6. **Una pieza, un sitio.** Botón, tecla, etiqueta, dificultad, opciones y fila de ranking se montan en `ui/kit.js` y se pintan en `components.css`. Una pantalla las coloca; no fabrica las suyas.
 
 ## 3. Las piezas
 
@@ -100,7 +100,7 @@ Los mismos dibujos que se juegan, con su paleta y sus skins, como imagen de una 
 | **Botón** `.daino-btn` | Bloque con un labio oscuro que se hunde al pulsar. `--primary` (rosa: jugar), `--strong` (claro: confirmar algo que no es jugar), `--ghost`, `--danger`, `--sm`, `--lg`, `--icon` |
 | **Tecla** `.daino-key` | El atajo de una acción, dibujado como la tecla. Se oculta en táctil |
 | **Etiqueta** `.daino-tag` | "OFICIAL", "LISTO PARA PUBLICAR"… con el color de su estado |
-| **Estrellas** `.daino-stars` | Cinco, en oro las que cuentan |
+| **Dificultad** `.daino-difficulty-mark` | Cinco cactus, del brote al saguaro (`pixel/difficultyMeter.js`), encendidos los que cuentan: verde, hierba, oro, brasa (`--d-moss`, `--d-blaze`) y el rosa de lo que mata. **Siempre con su nombre.** Hasta el T22 eran estrellas, y se leían como un premio |
 | **Opciones en fila** `.daino-seg` | Un grupo de radio (flechas para cambiar): calidad, efectos, personaje, dificultad, escenario |
 | **Deslizador**, **casilla** | Carril de una celda con lo recorrido en cian y tope cuadrado; cuadro que se llena |
 | **Fila de ranking** (`ui/rankingRow.js`) | La misma en el ranking global y en el de cada nivel. Tu fila, con el canto cian |
@@ -112,7 +112,7 @@ El foco es el marco del propio elemento, en cian y el doble de grueso (dentro: l
 | Pantalla | Antes | Ahora |
 |---|---|---|
 | **Menú** | Título en la letra del sistema, botones redondeados translúcidos, "Iniciar sesión" en rosa | Rótulo y lema en la letra del juego con sombra dura; lista de acciones con cursor ▶; JUGAR, el único rosa |
-| **Catálogo** | Portadas iguales con otro tono, brillo al pasar el ratón, ▶ de cristal | Portada = escenario y hora; línea de tu marca bajo ella; estrellas y dificultad; ▶ y detalles juntos en el pie; al pasar el ratón, marco claro y ▶ en rosa |
+| **Catálogo** | Portadas iguales con otro tono, brillo al pasar el ratón, ▶ de cristal | Portada = escenario y hora; línea de tu marca bajo ella; cactus y nombre de la dificultad; ▶ y detalles juntos en el pie; al pasar el ratón, marco claro y ▶ en rosa |
 | **Ficha** | Estadísticas en letra pequeña, selectores en cajas redondeadas, muestra de escenario en degradado | Datos en la letra del juego; selectores de opciones en fila; cada ambiente con su portada; el progreso del análisis, antes que el escenario |
 | **Pausa y resultados** | Tarjeta de cristal con resplandor del color del resultado, escena desenfocada, iconos vectoriales | Panel opaco sobre la escena nítida; el camino de la canción con el Dino y el banderín de tu mejor marca; sin iconos; en la pausa, Reintentar en su fila |
 | **HUD** | Sombras difuminadas, "SCORE", chevrones girados, barra con resplandor | Letra del juego con sombra dura, "PUNTOS", flechas de la letra, barra plana con marco |

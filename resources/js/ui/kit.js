@@ -1,11 +1,12 @@
 // Las piezas de la interfaz (T04, doc 12), en un sitio: botón, tecla, etiqueta,
-// estrellas, opciones en fila. Su aspecto está en resources/css/ui/components.css;
+// dificultad, opciones en fila. Su aspecto está en resources/css/ui/components.css;
 // aquí se montan, siempre igual, para que cada pantalla no fabrique las suyas.
 //
 // Lo que dice el juego va en su letra de celdas (pixel/text.js): los rótulos de los
 // botones, las etiquetas, las teclas. El contenido (títulos de canciones, nombres,
 // explicaciones) sigue siendo texto normal.
 
+import { METER_HEIGHT, meterPaths } from './pixel/difficultyMeter.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 
 /**
@@ -169,20 +170,39 @@ export function closeButton(onClick, label = 'Cerrar') {
 }
 
 /**
- * Las cinco estrellas de una dificultad.
+ * Los cactus de una dificultad (pixel/difficultyMeter.js), en su color.
  *
- * @param {{ filled: number, label: string, name: string }} difficulty  `catalogModel.difficultyView`.
+ * @param {number} level  1-5.
  */
-export function stars(difficulty) {
-    const box = el('span', 'daino-stars');
-    box.setAttribute('role', 'img');
-    box.setAttribute('aria-label', difficulty.label);
-    box.title = difficulty.name;
-    for (let i = 1; i <= 5; i++) {
-        const star = pixelText('★', { className: i <= difficulty.filled ? 'is-on' : undefined });
-        star.setAttribute('aria-hidden', 'true');
-        box.appendChild(star);
+export function difficultyMeter(level) {
+    const { on, off, width } = meterPaths(level);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'daino-meter');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('viewBox', `0 0 ${width} ${METER_HEIGHT}`);
+    svg.dataset.level = String(level);
+    svg.style.setProperty('--w', String(width));
+    svg.style.setProperty('--h', String(METER_HEIGHT));
+    for (const [d, className] of [[off, 'daino-meter__off'], [on, 'daino-meter__on']]) {
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('class', className);
+        path.setAttribute('d', d);
+        svg.appendChild(path);
     }
+    return svg;
+}
+
+/**
+ * Una dificultad: sus cactus y, siempre, su nombre.
+ *
+ * @param {{ value: number, label: string, name: string }} view  `catalogModel.difficultyView`.
+ */
+export function difficulty(view) {
+    const box = el('span', 'daino-difficulty-mark');
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', view.label);
+    box.dataset.level = String(view.value);
+    box.append(difficultyMeter(view.value), pixelText(view.name));
     return box;
 }
 

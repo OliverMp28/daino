@@ -1,7 +1,7 @@
 // Modelo de vista del catálogo de niveles (Ola 2).
 //
 // Todo lo que decide QUÉ enseña una tarjeta o una ficha, sin DOM: textos,
-// estrellas, qué acción está disponible, la marca combinada. La vista
+// dificultad, qué acción está disponible, la marca combinada. La vista
 // (`catalog.js`) solo lo pinta. Así las reglas se prueban en Node y la vista no
 // acumula condiciones sueltas.
 //
@@ -65,11 +65,11 @@ export function formatPoints(n) {
 
 /**
  * @param {number} difficulty
- * @returns {{ value: number, filled: number, name: string, label: string }}
+ * @returns {{ value: number, name: string, label: string }}
  */
 export function difficultyView(difficulty) {
     const value = Math.min(5, Math.max(1, Math.round(Number(difficulty) || 3)));
-    return { value, filled: value, name: DIFFICULTY_NAMES[value], label: `Dificultad ${value} de 5: ${DIFFICULTY_NAMES[value]}` };
+    return { value, name: DIFFICULTY_NAMES[value], label: `Dificultad ${value} de 5: ${DIFFICULTY_NAMES[value]}` };
 }
 
 /**

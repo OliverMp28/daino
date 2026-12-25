@@ -1,6 +1,6 @@
 /*
  * Piezas que comparte toda la interfaz (T04, doc 12): el panel, el botón, la tecla,
- * la etiqueta, las estrellas y los controles de un formulario. Cada pantalla
+ * la etiqueta, la dificultad y los controles de un formulario. Cada pantalla
  * (menu.css, catalog.css, run.css…) las coloca; ninguna se las vuelve a inventar.
  */
 
@@ -209,17 +209,30 @@ kbd,
     font-variant-numeric: tabular-nums;
 }
 
-/* ----- Estrellas de dificultad ----- */
+/* ----- Dificultad -----
+   Cinco cactus de brote a saguaro (pixel/difficultyMeter.js) y su nombre. Del verde al
+   rosa de lo que mata: se entiende sin contarlos. */
 
-.daino-stars {
-    --cell: var(--u1);
+.daino-difficulty-mark {
     display: inline-flex;
-    align-items: center;
-    gap: var(--u2);
-    color: var(--d-speck);
+    align-items: flex-end;
+    gap: calc(4 * var(--cell));
 }
 
-.daino-stars .is-on { color: var(--d-gold); }
+.daino-meter {
+    flex: none;
+    width: calc(var(--w) * var(--cell));
+    height: calc(var(--h) * var(--cell));
+    shape-rendering: crispEdges;
+}
+
+.daino-meter__off { fill: var(--d-speck); }
+.daino-meter__on { fill: currentColor; }
+:is(.daino-meter, .daino-difficulty-mark)[data-level="1"] { color: var(--d-cactus); }
+:is(.daino-meter, .daino-difficulty-mark)[data-level="2"] { color: var(--d-moss); }
+:is(.daino-meter, .daino-difficulty-mark)[data-level="3"] { color: var(--d-gold); }
+:is(.daino-meter, .daino-difficulty-mark)[data-level="4"] { color: var(--d-blaze); }
+:is(.daino-meter, .daino-difficulty-mark)[data-level="5"] { color: var(--d-beat); }
 
 /* ----- Avatar -----
    Cuadrado y en escalón, como todo; sin imagen, la inicial en la letra del juego. */

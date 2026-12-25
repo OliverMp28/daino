@@ -381,6 +381,24 @@ test('seed: crea los oficiales copiando el audio y es idempotente', function ():
     }
 });
 
+test('seed: una canción de prueba solo se siembra en local, y fuera no cuenta como fallo', function (): void {
+    $fx = makeSeedFixture(['test-publica' => [], 'test-prueba' => []]);
+    try {
+        $manifest = json_decode(file_get_contents("{$fx['seed']}/manifest.json"), true);
+        $manifest['levels'][1]['local'] = true;
+        file_put_contents("{$fx['seed']}/manifest.json", json_encode($manifest));
+
+        $out = seedWith($fx, ['from' => $fx['from']]);
+        assertSame(['created', 'local-only'], [$out['test-publica']['result'], $out['test-prueba']['result']]);
+        assertSame(null, Level::findOfficialBySlug('test-prueba'));
+
+        $here = seedWith($fx, ['from' => $fx['from'], 'local' => true]);
+        assertSame('created', $here['test-prueba']['result']);
+    } finally {
+        ($fx['cleanup'])();
+    }
+});
+
 test('seed: cambios de metadata se aplican; un chart nuevo solo con --rechart', function (): void {
     $fx = makeSeedFixture(['test-chart' => []]);
     try {

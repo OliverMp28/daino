@@ -25,7 +25,7 @@
 //
 // Su aspecto (T04, doc 12): la portada de cada nivel es una miniatura de su
 // escenario a una hora del cielo (coverModel.js, pixel/cover.js), y bajo ella una
-// línea dice hasta dónde has llegado. Las piezas (botones, etiquetas, estrellas)
+// línea dice hasta dónde has llegado. Las piezas (botones, etiquetas, dificultad)
 // son las de toda la interfaz (kit.js).
 //
 // Arquitectura:
@@ -51,7 +51,7 @@ import { fossilRow, fossilSlots } from './fossilRow.js';
 import { myFossils } from './myDino.js';
 import { ownSongs } from '../storage/ownSongs.js';
 import { cardView, catalogSections, emptyView, sceneChoiceView, tabsFor, PLAY_MODE, formatPoints } from './catalogModel.js';
-import { button, closeButton, confirmButton, el, labelOf, px, pxWords, setLabel, setTag, stars, tag } from './kit.js';
+import { button, closeButton, confirmButton, difficulty, difficultyMeter, el, labelOf, px, pxWords, setLabel, setTag, tag } from './kit.js';
 import { paintCover } from './pixel/coverImage.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 import { rankingGhosts, rankingRow } from './rankingRow.js';
@@ -73,7 +73,7 @@ const DIALOG_ID = 'modal-catalog';
 const SKELETON_CARDS = 8;
 
 /** Qué es un punto, dicho donde se comparan (systems/scoring.js). */
-const POINTS_RULE = `Cada obstáculo que superas da ${SCORE_RULES.action} puntos, y pulsar justo en el golpe, hasta ${SCORE_RULES.precision} más.`;
+const POINTS_RULE = `Cada obstáculo que superas da ${SCORE_RULES.action} puntos, y hacerlo a ritmo, justo al pisar la luz del suelo, hasta ${SCORE_RULES.precision} más.`;
 
 /** Estado de la pantalla. Una sola instancia: el diálogo se reutiliza. */
 const ui = {
@@ -615,7 +615,7 @@ function renderCard(level) {
     body.append(el('span', 'daino-card__meta', view.meta || ' '));
 
     const rank = el('div', 'daino-card__rank');
-    rank.append(stars(view.difficulty), px(view.difficulty.name));
+    rank.append(difficulty(view.difficulty));
     if (view.players) rank.append(el('span', 'daino-card__players', view.players));
     body.append(rank);
 
@@ -706,7 +706,7 @@ function openDetail(level, fromButton, opts = {}) {
     if (view.byline) info.append(el('p', 'daino-detail__byline', view.byline));
 
     const stats = el('dl', 'daino-detail__stats');
-    addStat(stats, 'Dificultad', [stars(view.difficulty), px(view.difficulty.name)]);
+    addStat(stats, 'Dificultad', [difficulty(view.difficulty)]);
     if (view.bpm) addStat(stats, 'Tempo', view.bpm);
     addStat(stats, 'Duración', view.duration);
     // Un nivel tuyo lo enseña (y lo cambia) en su selector, más abajo.
@@ -744,6 +744,13 @@ function openDetail(level, fromButton, opts = {}) {
         play.addEventListener('click', () => playFromCatalog(level, view.playMode, play));
         actions.appendChild(play);
         guarded.push(play);
+        // Con la canción a mano, también un trozo suelto (T22.4).
+        if (view.playMode === PLAY_MODE.CATALOG) {
+            const practice = button('Practicar', 'daino-btn daino-detail__practice');
+            practice.addEventListener('click', () => requestCatalogPlay(level, { practice: true }));
+            actions.appendChild(practice);
+            guarded.push(practice);
+        }
     } else if (publish.state !== PUBLISH_STATE.ANALYZING) {
         status.textContent = 'Este nivel no tiene audio publicado.';
     }
@@ -858,7 +865,7 @@ function closeDetail() {
  *
  * @param {HTMLElement} dl
  * @param {string} label
- * @param {string | Node[]} value  Texto, o los nodos ya montados (las estrellas).
+ * @param {string | Node[]} value  Texto, o los nodos ya montados (la dificultad).
  */
 function addStat(dl, label, value) {
     const wrap = el('div', 'daino-detail__stat');
@@ -1195,7 +1202,8 @@ function renderDifficultyChoice(level, guarded, status) {
         b.setAttribute('role', 'radio');
         b.setAttribute('aria-checked', String(selected));
         b.dataset.value = String(option.value);
-        b.append(px(option.label, 'daino-choice__label'), px(option.hint, 'daino-choice__hint'));
+        // Debajo del nombre, sus cactus; Automática dice cuál es.
+        b.append(px(option.label, 'daino-choice__label'), option.hint === undefined ? difficultyMeter(option.value) : px(option.hint, 'daino-choice__hint'));
         b.addEventListener('click', () => {
             if (b.getAttribute('aria-checked') !== 'true') void applyDifficulty(level, option.value, box, guarded, status);
         });
@@ -1231,7 +1239,7 @@ async function applyDifficulty(level, value, box, guarded, status) {
         return;
     }
     if (ui.detail?.id === level.id) {
-        // Ficha con el nivel nuevo (estrellas, "Publicar en…", marca), con el
+        // Ficha con el nivel nuevo (dificultad, "Publicar en…", marca), con el
         // foco donde estaba: en la opción elegida.
         openDetail({ ...level, ...res.level, my_best: res.level.my_best ?? null }, null, {
             focus: `.daino-difficulty__option[data-value="${CSS.escape(String(value))}"]`,

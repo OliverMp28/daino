@@ -8,7 +8,7 @@
  */
 
 /* Velo de cualquier <dialog> de la interfaz. */
-:is(dialog.daino-modal, dialog.daino-catalog, dialog.daino-run, dialog.daino-rotate)::backdrop {
+:is(dialog.daino-modal, dialog.daino-catalog, dialog.daino-run, dialog.daino-rotate, dialog.daino-practice)::backdrop {
     background: rgb(11 12 26 / 0.72);
     animation: daino-veil 140ms ease-out;
 }
@@ -18,7 +18,7 @@
 }
 
 /* Sombra dura de un panel centrado: su misma silueta, corrida dos celdas. */
-:is(dialog.daino-modal--center, dialog.daino-catalog, dialog.daino-run, dialog.daino-rotate)::before {
+:is(dialog.daino-modal--center, dialog.daino-catalog, dialog.daino-run, dialog.daino-rotate, dialog.daino-practice)::before {
     content: "";
     position: absolute;
     inset: var(--u4) calc(-1 * var(--u4)) calc(-1 * var(--u4)) var(--u4);
@@ -326,7 +326,7 @@ label.daino-field__label { cursor: pointer; }
     color: var(--d-mute);
 }
 
-/* El podio, en el oro de las estrellas. */
+/* El podio, en el oro de un récord. */
 .daino-ranking__row[data-rank="1"] .daino-ranking__rank,
 .daino-ranking__row[data-rank="2"] .daino-ranking__rank,
 .daino-ranking__row[data-rank="3"] .daino-ranking__rank {

@@ -145,6 +145,23 @@ test('direcciones: un enlace compartido lleva la portada, y la página su icono;
     assertSame([1920, 1080], array_slice(getimagesize(__DIR__ . '/../../public/portada.jpg'), 0, 2));
 });
 
+test('las herramientas de desarrollo, solo en la copia local (T22)', function (): void {
+    $previous = $_ENV['APP_ENV'] ?? null;
+    $home = static fn (): string => (new \App\Controllers\HomeController())->index(\App\Core\Request::make('GET', '/'))->body();
+    try {
+        $_ENV['APP_ENV'] = 'local';
+        assertTrue(str_contains($home(), '<meta name="daino:local" content="on">'), 'en local se dice');
+        $_ENV['APP_ENV'] = 'production';
+        assertTrue(!str_contains($home(), 'daino:local'), 'en producción no');
+    } finally {
+        if ($previous === null) {
+            unset($_ENV['APP_ENV']);
+        } else {
+            $_ENV['APP_ENV'] = $previous;
+        }
+    }
+});
+
 test('la página dice si hay sesión y de quién, nunca el token (T10)', function (): void {
     $before = $_SESSION ?? [];
     try {

@@ -21,6 +21,7 @@ const KEY_OUTFIT = 'daino:outfit';
 const KEY_QUALITY = 'daino:quality';
 const KEY_QUALITY_AUTO = 'daino:quality:auto';
 const KEY_AUTO_RETRY = 'daino:auto_retry';
+const KEY_PRACTICE_SAFE = 'daino:practice_safe';
 const KEY_RUNS_STARTED = 'daino:runs_started';
 /** El principio del juego ya se ha visto (T15.5). */
 const KEY_OPENING = 'daino:opening';
@@ -30,6 +31,8 @@ const KEY_LESSON = 'daino:lesson:';
 const KEY_MODE_SEEN = 'daino:mode_seen:';
 /** Prefijo por mecánica que no es un modo: `daino:mechanic_seen:RING_JUMP` (Ola 6c). */
 const KEY_MECHANIC_SEEN = 'daino:mechanic_seen:';
+/** Prefijo por modo de movimiento: golpes dados a ritmo en él, `daino:beat:echo` (T22.7). */
+const KEY_BEAT = 'daino:beat:';
 const PREFIX = 'daino:';
 
 /** Partidas en las que se enseñan los controles al empezar. */
@@ -207,6 +210,16 @@ export function setAutoRetry(enabled) {
     else safeRemove(KEY_AUTO_RETRY);
 }
 
+/** Practicar «sin choques» (ui/practicePanel.js): se recuerda lo último que se eligió. */
+export function getPracticeSafe() {
+    return safeGet(KEY_PRACTICE_SAFE) === 'true';
+}
+
+export function setPracticeSafe(enabled) {
+    if (enabled) safeSet(KEY_PRACTICE_SAFE, 'true');
+    else safeRemove(KEY_PRACTICE_SAFE);
+}
+
 /**
  * Cuenta una partida empezada y dice si toca enseñar los controles (las
  * primeras CONTROL_HINT_RUNS). "Borrar datos locales" la vuelve a poner a cero.
@@ -250,6 +263,16 @@ export function countMechanicSeen(mechanicId) {
     const seen = (Number.isFinite(n) && n >= 0 ? n : 0) + 1;
     safeSet(key, String(seen));
     return seen;
+}
+
+/** Golpes dados a ritmo en un modo, entre todas las partidas: cuánto se le ha cogido ya el truco. */
+export function getBeatHits(modeId) {
+    return Number.parseInt(safeGet(`${KEY_BEAT}${modeId}`) ?? '0', 10) || 0;
+}
+
+export function addBeatHits(modeId, hits) {
+    // Con mil ya se sabe de sobra: no hace falta seguir contando.
+    safeSet(`${KEY_BEAT}${modeId}`, String(Math.min(1000, getBeatHits(modeId) + hits)));
 }
 
 /** Veces que se explica por qué se chocó con lo mismo. */

@@ -140,7 +140,7 @@ test('ChartValidator acepta el formato 5 (Ola 6c) con anillos de salto y efectos
     assertSame(6, $decoded['formatVersion']);
     assertSame(['charge', 'WALL_HARD_80'], array_map(fn (array $e): string => $e['mode'] ?? $e['kind'], array_slice($decoded['events'], -2)));
 
-    // Formato 7 (T16): las astillas de un duelo, cada una con el instante en que el gigante la tocó.
+    // Formato 7 (T16): las rocas de un duelo, cada una con el instante en que el gigante la tocó.
     $duel = $ride;
     $duel['formatVersion'] = 7;
     $duel['events'][] = ['t' => 57.5, 'type' => 'mode', 'mode' => 'echo'];

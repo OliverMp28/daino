@@ -21,13 +21,15 @@ declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
 
 use App\Core\Database;
+use App\Core\Env;
 use App\Services\FileUploadService;
 use App\Services\OfficialCatalogSeeder;
 
 restore_exception_handler();
 
 $root = realpath(__DIR__ . '/..');
-$opts = ['from' => null, 'rechart' => false];
+// Las canciones de prueba (`"local": true` en el manifiesto), solo en desarrollo.
+$opts = ['from' => null, 'rechart' => false, 'local' => Env::string('APP_ENV', 'production') === 'local'];
 $dryRun = false;
 foreach (array_slice($argv, 1) as $arg) {
     if (str_starts_with($arg, '--from=')) {

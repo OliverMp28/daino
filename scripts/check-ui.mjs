@@ -132,6 +132,23 @@ async function panels({ page, look, vite }) {
     await sleep(200);
 }
 
+/** Elegir qué se practica, con más trozos de los que tiene ningún nivel. */
+async function practice({ page, look, vite }) {
+    await page.run(async (from) => {
+        const { openPracticePicker } = await import(`${from}ui/practicePanel.js`);
+        const labels = ['Principio', '', '', 'Duelo de ecos', 'Duelo de ecos 2', '', 'Antigravedad', 'Clímax', 'Embestida 3'];
+        const spots = Array.from({ length: 24 }, (_, i) => ({
+            checkpoint: { at: i, t: i, from: i }, time: `${Math.floor(i / 5)}:${String((i * 12) % 60).padStart(2, '0')}`,
+            label: labels[i % labels.length], color: labels[i % labels.length] && i > 0 ? 0xff8434 : null, here: i === 11,
+        }));
+        void openPracticePicker({ title: 'Una canción con un título verdaderamente largo y su artista', spots, safe: { checked: true, onChange() {} } });
+    }, vite);
+    await sleep(200);
+    await look('practicar');
+    await page.run(closeAll);
+    await sleep(200);
+}
+
 /** El marcador de la partida con cada explicación, y lo que se ve al cargar. */
 async function hud({ page, look, vite }) {
     const hints = await page.run(async (from) => {
@@ -197,7 +214,7 @@ async function opening({ page, look, vite }) {
     });
 }
 
-const PARTS = { menu: menus, ficha: details, panel: panels, hud, principio: opening };
+const PARTS = { menu: menus, ficha: details, panel: panels, practicar: practice, hud, principio: opening };
 /** Lo que cambia con una sesión. */
 const SIGNED_PARTS = ['menu', 'ficha'];
 
@@ -264,5 +281,5 @@ for (const [what, where] of [...found].sort((a, b) => b[1].length - a[1].length)
     console.log(`${what}\n    ${where.slice(0, 4).join('\n    ')}${where.length > 4 ? `\n    … y ${where.length - 4} más` : ''}`);
 }
 for (const text of failures) console.error(`NO SE PUDO MIRAR ${text}`);
-console.log(`\n${screens} pantallas en ${sizes.length} tamaños: ${found.size === 0 ? 'todo en su sitio' : `${found.size} defectos`}.`);
+console.log(`\n${screens} pantallas en ${sizes.length} tamaños: ${found.size === 0 ? 'todo en su sitio' : `${found.size} defectos`}${failures.length > 0 ? ', y sin terminar de mirar' : ''}.`);
 process.exit(found.size + failures.length > 0 ? 1 : 0);

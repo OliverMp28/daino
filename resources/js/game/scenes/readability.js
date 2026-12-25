@@ -108,7 +108,7 @@ export function playSubjects(wardrobe = null) {
     const out = [{ id: 'Dino', color: hexToRgb(PALETTE.W), min: R.dino, from: 0, to: R.dinoTopPx }];
     const seen = new Set();
     for (const [kind, def] of Object.entries(OBSTACLE_KIND)) {
-        // Lo que pinta otro (las astillas de un duelo) dice su color en el registro (`body`).
+        // Lo que pinta otro (las rocas de un duelo) dice su color en el registro (`body`).
         const sprite = def.sprites[0];
         const ch = def.body ?? spriteBody(sprite, wardrobe);
         if (ch === null) throw new Error(`readability: el sprite "${sprite}" (${kind}) no tiene color en SPRITE_BODY`);

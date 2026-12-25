@@ -141,6 +141,7 @@ export const MODE_RULES = Object.freeze({
  *   offbeatFrom   Un contratiempo con un golpe de al menos esto se juega aunque no sea una
  *                 síncopa (si la dificultad ya tiene contratiempos).
  *   plainDebut    Sus primeras acciones (`introActions`) no llevan acento.
+ *   plainRounds   …ni las de sus primeras rondas, si se juega por rondas.
  *   riff          Mide `c.riff` en el tramo: cuánto se repite su ritmo de una frase a otra.
  *   maxS          Lo más que dura, si es menos que `MODE_RULES.maxS`.
  *   ownCharter    Sus acciones las pone su propio charter: el de correr no entra en el tramo.
@@ -186,6 +187,7 @@ export const MODE_CASTING = Object.freeze({
         maxS: 30,
         ownCharter: true,
         plainDebut: true,
+        plainRounds: 2,
     }),
 });
 

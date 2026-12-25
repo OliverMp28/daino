@@ -20,6 +20,7 @@
 
 import { getSfxVolume, getVolume } from '../../ui/settings.js';
 import { createOutput } from './output.js';
+import { createSongAnswer } from './songAnswer.js';
 import { createSoundKit } from './SoundKit.js';
 import { createSteadyClock } from './steadyClock.js';
 
@@ -73,6 +74,8 @@ export class AudioEngine {
         /** Los sonidos del juego (T15.2): su volumen va aparte del de la música. */
         this.sfxNode = null;
         this.sounds = null;
+        /** Lo que contesta la canción a un golpe a ritmo (T22.1). */
+        this._answer = null;
         this._freqBuffer = null;     // Uint8Array(FFT_SIZE/2) — 1024 bins
         this._timeBuffer = null;     // Uint8Array(FFT_SIZE) — 2048 muestras
         this._downsampled = null;    // Uint8Array(targetBins) reusado por getFrequencyData
@@ -141,7 +144,12 @@ export class AudioEngine {
         // analyser -> gain -> salida. El BufferSource va al analyser.
         const output = createOutput(this.ctx);
         this.analyser.connect(this.gainNode);
-        this.gainNode.connect(output.song);
+        // Entre el volumen y la salida, la canción se abre cuando se toca bien; sus ecos
+        // entran antes del volumen, para subir y bajar con ella.
+        this._answer = createSongAnswer(this.ctx);
+        this._answer.bus.connect(this.gainNode);
+        this.gainNode.connect(this._answer.input);
+        this._answer.output.connect(output.song);
 
         // Los sonidos del juego no pasan por el analizador: el espectro y los efectos
         // bailan con la canción, no con los saltos.
@@ -258,6 +266,8 @@ export class AudioEngine {
             this.source = null;
         }
 
+        this._answer?.stop();
+
         // Reset del analyser. El gainNode persiste (mantiene el volumen
         // del usuario) y solo recableamos: analyser_new → gainNode → dest.
         if (this.analyser !== null) {
@@ -320,6 +330,19 @@ export class AudioEngine {
     }
 
     /**
+     * La canción contesta a un golpe a ritmo (audio/songAnswer.js), con el volumen de los
+     * sonidos del juego.
+     * @param {{ t: number, beatS: number, level?: number, open?: boolean }} o  `t`: el golpe, en
+     *        instante de canción. `open`: se abre entera (el nivel superado).
+     */
+    answer({ open = false, ...o }) {
+        if (this._answer === null || this.source === null || this.ctx.state !== 'running') return;
+        const gain = this.sfxNode.gain.value;
+        if (gain <= 0) return;
+        this._answer[open ? 'open' : 'hit'](this._currentBuffer, this._playStartedAt, { ...o, gain });
+    }
+
+    /**
      * La canción se frena y se ahoga (chocar). Después de esto no hay canción: para
      * volver a oírla, `play`.
      * @returns {boolean} false si no había nada sonando.
@@ -327,6 +350,7 @@ export class AudioEngine {
     choke() {
         const src = this.source;
         if (src === null || this.ctx === null) return false;
+        this._answer?.stop();
         const at = this.ctx.currentTime;
         const end = at + CHOKE.lengthS;
         try {

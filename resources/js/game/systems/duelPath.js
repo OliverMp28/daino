@@ -1,29 +1,32 @@
 // Dónde está cada cosa de un duelo de ecos en cada instante de la canción (T16): el
-// gigante, sus puños y las astillas.
+// gigante, sus puños y las rocas (`shard`: hasta el T16.7 eran astillas) que se devuelven.
 //
 // Todo sale del chart y del reloj de la canción, sin estado: una partida de práctica que
 // empieza a mitad lo encuentra donde toca, y un tirón no desajusta nada. Quién lo pinta,
 // entities/Duel.js.
 //
-// LAS ASTILLAS SON LA PARTITURA. En la llamada cada golpe deja la suya en el aire, de
+// LAS ROCAS SON LA PARTITURA. En la llamada cada golpe deja la suya en el aire, de
 // izquierda a derecha, tan separadas como sus golpes: el ritmo se ve escrito. En la
 // respuesta salen en ese orden y todas tardan lo mismo en llegar, así que llegan a ritmo.
 // Cuánto tardan depende de la dificultad (`flightS`): en Extremo casi no da tiempo a
 // mirarlas, y hay que haber escuchado.
 //
+// EL ARO (T16.7). Delante del Dino hay un aro, y cada roca está justo en su centro en su
+// golpe: ahí se pulsa. Lo que tarda del aro al morro es lo que se perdona a quien llega
+// tarde. Sin el aro nadie veía cuándo, y parecía que había que esquivarlas.
+//
 // Puro: sin Pixi.
 
-import { OBSTACLE_KIND } from '../config.js';
+import { ECHO_MODE, OBSTACLE_KIND } from '../config.js';
 import { DINO_CENTER_X } from './geometry.js';
-import { movementMode } from './modes/index.js';
 import { actionLeadS } from './physics.js';
 
 export const DUEL = Object.freeze({
-    /** Cuánto vuela una astilla, por dificultad (1-5). */
+    /** Cuánto vuela una roca, por dificultad (1-5). */
     flightS: Object.freeze([0, 1.05, 0.95, 0.78, 0.62, 0.5]),
     /** Desde cuándo se va encendiendo, antes de que un rugido la alcance. */
     warnS: 0.3,
-    /** Una astilla sin llamada (un chart de otro) aparece tanto antes de su golpe. */
+    /** Una roca sin llamada (un chart de otro) aparece tanto antes de su golpe. */
     uncalledS: 1.5,
     /** De la grieta a su sitio en el aire. */
     tossS: 0.16,
@@ -47,8 +50,12 @@ export const DUEL = Object.freeze({
     restS: 0.1,
     backS: 0.24,
 
-    /** Dónde cuelgan las astillas: la primera, a tanto del Dino; la última, a tanto del gigante. */
-    firstPx: 210,
+    /** El aro, por delante del morro. */
+    ringPx: 130,
+    /** Dónde cuelgan las rocas: la primera, a tanto del aro (y en una vista estrecha); la última, a tanto del gigante. */
+    firstPx: 100,
+    firstNarrowPx: 34,
+    narrowPx: 800,
     lastPx: 268,
     hangPx: 208,
     archPx: 34,
@@ -57,6 +64,9 @@ export const DUEL = Object.freeze({
     mouthPx: 58,
 });
 
+/** El centro del aro. */
+export const RING_X = DINO_CENTER_X + ECHO_MODE.frontPx + DUEL.ringPx;
+
 /**
  * @typedef {Object} DuelHit
  * @property {number} t        Su golpe en la respuesta.
@@ -64,6 +74,7 @@ export const DUEL = Object.freeze({
  * @property {number} arriveT  Cuándo toca al Dino.
  * @property {number} opensT   Desde cuándo la devuelve un rugido.
  * @property {boolean} hard
+ * @property {boolean} soft     De ensayo: si se escapa, no mata.
  * @property {number} round    Su ronda.
  * @property {number} at       Su sitio en la frase [0,1].
  * @property {number} nth      Qué golpe de la frase es.
@@ -73,7 +84,9 @@ export const DUEL = Object.freeze({
  * @property {number} t1
  * @property {number} singT  Cuándo se pone a cantar: el primer tiempo tras el portal de salida.
  * @property {DuelHit[]} hits
- * @property {Array<{ callT: number, askT: number, endT: number }>} rounds  Cuándo empieza la llamada, cuándo acaba y cuándo llega la última.
+ * @property {Array<{ callT: number, askT: number, endT: number, taps: number[] }>} rounds
+ *           Cuándo empieza la llamada, cuándo acaba y cuándo llega la última. `taps`: si es
+ *           de ensayo, los golpes en los que hay que pulsar.
  */
 
 /**
@@ -89,7 +102,7 @@ export function duelsOf(chart, segments) {
             const def = e.type === 'obstacle' ? OBSTACLE_KIND[e.kind] : undefined;
             if (def?.timed !== true || e.t < t0 || e.t >= t1) continue;
             const arriveT = e.t + actionLeadS(def);
-            hits.push({ t: e.t, call: e.call ?? e.t - DUEL.uncalledS, arriveT, opensT: arriveT - def.smash.windowS, hard: def.precision === true, round: 0, at: 0, nth: 0 });
+            hits.push({ t: e.t, call: e.call ?? e.t - DUEL.uncalledS, arriveT, opensT: arriveT - def.smash.windowS, hard: def.precision === true, soft: def.harmless === true, round: 0, at: 0, nth: 0 });
         }
         hits.sort((a, b) => a.t - b.t);
         const rounds = [];
@@ -108,7 +121,7 @@ export function duelsOf(chart, segments) {
             t1,
             singT: chart.music?.beats?.find((b) => b >= t1 + 0.02 && b < t1 + 1) ?? t1,
             hits,
-            rounds: rounds.map(({ hits: own }) => ({ callT: own[0].call, askT: Math.max(...own.map((h) => h.call)), endT: own[own.length - 1].arriveT })),
+            rounds: rounds.map(({ hits: own }) => ({ callT: own[0].call, askT: Math.max(...own.map((h) => h.call)), endT: own[own.length - 1].arriveT, taps: own.filter((h) => h.soft).map((h) => h.t) })),
         };
     });
 }
@@ -125,6 +138,9 @@ const smooth = (k) => {
     return x * x * (3 - 2 * x);
 };
 const mix = (a, b, k) => a + (b - a) * k;
+/** Coge velocidad en el primer tercio y ya no la cambia. */
+const START = 0.3;
+const glide = (u) => (u < START ? (u * u) / (2 * START) : u - START / 2) / (1 - START / 2);
 
 /** El centro de la cabeza, quieta, en una vista de `width`. */
 export const giantX = (width) => Math.min(width - DUEL.edgePx, DUEL.maxX);
@@ -187,9 +203,9 @@ export function fistAt(fist, lift, giant, groundY, out) {
     return out;
 }
 
-/** Dónde cuelga una astilla. */
+/** Dónde cuelga una roca. */
 function hangAt(hit, { width, groundY }, out) {
-    const x0 = DINO_CENTER_X + DUEL.firstPx;
+    const x0 = RING_X + (width < DUEL.narrowPx ? DUEL.firstNarrowPx : DUEL.firstPx);
     const x1 = giantX(width) - DUEL.lastPx;
     out.x = mix(x0, Math.max(x0 + 160, x1), hit.at);
     out.y = groundY - DUEL.hangPx - DUEL.archPx * Math.sin(Math.PI * hit.at) + (hit.nth % 2 === 0 ? 1 : -1) * DUEL.zigzagPx;
@@ -197,7 +213,7 @@ function hangAt(hit, { width, groundY }, out) {
 }
 
 /**
- * Una astilla en `t` (sin devolver), o null si no está en el aire.
+ * Una roca en `t` (sin devolver), o null si no está en el aire.
  *
  * @param {DuelHit} hit
  * @param {number} t
@@ -219,12 +235,17 @@ export function shardAt(hit, t, view, flightS, from, out, rider = null) {
         out.y = mix(from.y, out.y, k);
         return out;
     }
-    const left = hit.arriveT - t;
-    if (left < flightS) {
-        // Sale despacio y llega lanzada, pero casi recta: se tiene que poder calcular a ojo.
-        const u = 1 - left / flightS;
-        out.x = mix(out.x, DINO_CENTER_X + movementMode('echo').frontPx + 14, u ** 1.25);
-        out.y = mix(out.y, view.groundY - DUEL.mouthPx, smooth(u));
+    const mouthY = view.groundY - DUEL.mouthPx;
+    if (t >= hit.t) {
+        // Del aro al morro.
+        out.x = mix(RING_X, DINO_CENTER_X + ECHO_MODE.frontPx + 14, (t - hit.t) / (hit.arriveT - hit.t));
+        out.y = mouthY;
+        out.coming = true;
+    } else if (hit.arriveT - t < flightS) {
+        // Al aro: arranca y enseguida va siempre igual de deprisa. Se tiene que poder calcular a ojo.
+        const u = 1 - (hit.t - t) / (flightS - (hit.arriveT - hit.t));
+        out.x = mix(out.x, RING_X, glide(u));
+        out.y = mix(out.y, mouthY, smooth(u / 0.8));
         out.coming = true;
     }
     const tired = rider !== null && t + rider.restT > hit.arriveT;

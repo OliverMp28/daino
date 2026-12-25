@@ -40,8 +40,9 @@ export function requestPrefetch(level) {
 
 /**
  * @param {object} level  Fila del catálogo tal como la devuelve GET /api/levels.
+ * @param {{ practice?: boolean }} [opts]  Practicarlo: antes de empezar se elige desde dónde.
  */
-export function requestCatalogPlay(level) {
+export function requestCatalogPlay(level, { practice = false } = {}) {
     unlockAudio();
-    window.dispatchEvent(new CustomEvent(PLAY_REQUEST_EVENT, { detail: { source: 'catalog', level } }));
+    window.dispatchEvent(new CustomEvent(PLAY_REQUEST_EVENT, { detail: { source: 'catalog', level, practice } }));
 }

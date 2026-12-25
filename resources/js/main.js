@@ -12,6 +12,7 @@ import { onTraceStart, readDebugFlag, startBridge } from '@/iframe/bridge.js';
 import * as client from '@/api/client.js';
 import * as auth from '@/ui/auth.js';
 import * as appController from '@/ui/AppController.js';
+import { isDevMode } from '@/ui/devMode.js';
 import { startPixelGrid } from '@/ui/pixel/grid.js';
 import { showToast } from '@/ui/toast.js';
 
@@ -67,11 +68,10 @@ async function boot() {
     // fadeToBlack, vuelta al menú. Sustituye la lógica que vivía aquí en B5.
     appController.start({ engine: engineApi });
 
-    // Panel flotante de herramientas de dev (p. ej. "sin colisiones" para
-    // probar un nivel entero). El `if` es una constante en build time: Vite
-    // lo sustituye por `false` en producción y el bundler descarta la rama
-    // entera, `import()` incluido — no pesa nada fuera de `bun run dev`.
-    if (import.meta.env.DEV) {
+    // Panel flotante de herramientas de dev (p. ej. "sin colisiones" para probar un
+    // nivel entero). Siempre en la copia local, con Vite o sin él (ui/devMode.js); en
+    // producción su chunk no se pide nunca.
+    if (isDevMode()) {
         const { mountDevTools } = await import('@/ui/devTools.js');
         mountDevTools();
     }

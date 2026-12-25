@@ -1,23 +1,25 @@
 // Los sonidos del juego (T15.2, doc 14). Hechos con osciladores y ruido, sin un solo
-// archivo: no pesan, no se descargan y se afinan con la canción que suena.
+// archivo: no pesan y no se descargan.
 //
 // REGLAS
-//   - La canción manda. Todo va por debajo de ella y dura décimas; lo que se repite en
-//     cada salto es aire (ruido filtrado), que no tiene altura y no puede desafinar. Solo
-//     tiene altura lo que se sabe en qué tono va (audio/tone.js).
+//   - Con la canción sonando no suena ni una nota que no sea suya, ni nada que se repita en
+//     cada salto (T22.1): lo que contesta a quien juega bien es la propia canción
+//     (audio/songAnswer.js). De aquí salen solo golpes sin altura, y donde se ve uno: un muro
+//     que revienta, una piedra contra el suelo, un choque. Las notas son del principio, que
+//     es mudo.
 //   - Entra DESPUÉS del analizador del espectro (audio/output.js): los efectos
 //     siguen bailando con la canción y no con los saltos.
 //   - Con la canción callada, más bajo (`loudness`): lo que en un estribillo acompaña, en
 //     una estrofa a voz sola taparía.
-//   - A tiempo. Lo que va en un golpe se da en el instante de ese golpe (`at`, en el reloj
-//     del contexto), no en el de la pulsación: quien pulsa 30 ms antes oye la nota en su sitio.
-//   - Con mucho retraso de salida (auriculares Bluetooth) lo rítmico no suena: llegaría
-//     tarde y haría sentir que se juega mal (`rhythm`).
+//   - A tiempo. Lo que se sabe cuándo va a sonar se encarga antes, con su instante (`at`, en
+//     el reloj del contexto): cae con la canción tenga el retraso que tenga la salida.
+//   - Lo que sale de una pulsación no se puede encargar antes: con mucho retraso (auriculares
+//     Bluetooth) no suena, porque llegaría tarde y haría sentir que se juega mal.
 //
 // Un sonido nuevo es una entrada de `VOICES`. `render` (scripts/render-sfx.mjs) los toca en
 // un OfflineAudioContext: así se miden sin altavoces.
 
-/** Retraso de salida (s) a partir del cual lo rítmico se calla. */
+/** Retraso de salida (s) a partir del cual se calla lo que sale de una pulsación. */
 export const RHYTHM_MAX_LATENCY_S = 0.09;
 
 /** Lo que baja un sonido de ritmo con la canción en silencio; con ella a tope, nada. */
@@ -86,37 +88,8 @@ function puff(k, at, { from, to = from, q = 1, type = 'bandpass', peak, attack =
  * Los picos están medidos contra las canciones oficiales (scripts/render-sfx.mjs).
  */
 const VOICES = {
-    /** Saltar: aire que sube. */
+    /** Saltar en el principio, donde aún no hay música: aire que sube. */
     jump: (k, at) => puff(k, at, { from: 700, to: 2100, q: 1.4, peak: 0.62, decay: 0.1 }),
-    /** Agacharse: aire que baja. */
-    duck: (k, at) => puff(k, at, { from: 1300, to: 420, q: 1.4, peak: 0.62, decay: 0.11 }),
-    /** El segundo impulso en el aire. */
-    ring: (k, at) => puff(k, at, { from: 900, to: 4200, q: 2, peak: 0.8, decay: 0.18 }),
-
-    /**
-     * El golpe clavado: una nota de la canción, punteada. Con más racha, más cuerpo: la
-     * octava desde el segundo nivel y la quinta con el mundo despierto. Sin tonalidad, un
-     * toque de madera.
-     */
-    beat: (k, at, { freq = null, level = 0 }) => {
-        if (freq === null) {
-            tone(k, at, { freq: 1180, to: 820, type: 'sine', peak: 0.13, attack: 0.002, decay: 0.05 });
-            puff(k, at, { from: 3200, q: 3, peak: 0.07, attack: 0.001, decay: 0.025 });
-            return;
-        }
-        tone(k, at, { freq, type: 'triangle', peak: 0.15, attack: 0.003, decay: 0.34 });
-        tone(k, at, { freq: freq * 2, type: 'sine', peak: 0.045, attack: 0.002, decay: 0.16 });
-        if (level >= 2) tone(k, at, { freq: freq / 2, type: 'triangle', peak: 0.08, attack: 0.004, decay: 0.3 });
-        if (level >= 4) tone(k, at, { freq: freq * 1.4983, type: 'sine', peak: 0.055, attack: 0.004, decay: 0.42 });
-    },
-
-    /** La racha sube de nivel: tres notas hacia arriba. */
-    rise: (k, at, { notes = [] }) => {
-        notes.forEach((freq, i) => {
-            tone(k, at + i * 0.055, { freq, type: 'square', peak: 0.032, attack: 0.003, decay: 0.16 });
-            tone(k, at + i * 0.055, { freq, type: 'triangle', peak: 0.075, attack: 0.003, decay: 0.26 });
-        });
-    },
 
     /** Un muro del mamut: un golpe sordo y lo que salta. */
     smash: (k, at) => {
@@ -124,19 +97,10 @@ const VOICES = {
         puff(k, at, { from: 3400, to: 500, q: 0.7, type: 'lowpass', peak: 0.24, attack: 0.001, decay: 0.13 });
     },
 
-    /** El gigante golpea (T16): piedra contra el suelo, con la nota que habrá que devolverle, una octava por debajo. */
-    blow: (k, at, { freq = null }) => {
-        tone(k, at, { freq: 128, to: 44, type: 'sine', peak: 0.3, attack: 0.002, decay: 0.2 });
-        puff(k, at, { from: 1500, to: 240, q: 0.7, type: 'lowpass', peak: 0.24, attack: 0.001, decay: 0.12 });
-        if (freq === null) return;
-        tone(k, at, { freq: freq / 2, type: 'triangle', peak: 0.25, attack: 0.004, decay: 0.42 });
-        tone(k, at, { freq, type: 'square', peak: 0.036, attack: 0.004, decay: 0.2 });
-    },
-
-    /** El Dino ruge: corto y ronco. La nota la pone el golpe clavado. */
-    roar: (k, at) => {
-        tone(k, at, { freq: 230, to: 128, type: 'sawtooth', peak: 0.07, attack: 0.008, decay: 0.13 });
-        puff(k, at, { from: 1700, to: 620, q: 1.8, peak: 0.42, attack: 0.006, decay: 0.12 });
+    /** El gigante golpea (T16): piedra contra el suelo, en un golpe de la canción. */
+    blow: (k, at) => {
+        tone(k, at, { freq: 128, to: 44, type: 'sine', peak: 0.42, attack: 0.002, decay: 0.2 });
+        puff(k, at, { from: 1900, to: 260, q: 0.7, type: 'lowpass', peak: 0.4, attack: 0.001, decay: 0.12 });
     },
 
     /** Cae del cielo. */
@@ -145,28 +109,10 @@ const VOICES = {
         puff(k, at, { from: 1400, to: 110, q: 0.6, type: 'lowpass', peak: 0.34, attack: 0.001, decay: 0.38 });
     },
 
-    /** Una grieta se cierra. */
-    mend: (k, at, { freq = null }) => {
-        tone(k, at, { freq: freq ?? 1320, type: 'sine', peak: 0.06, attack: 0.003, decay: 0.32 });
-        tone(k, at, { freq: (freq ?? 1320) * 2, type: 'sine', peak: 0.022, attack: 0.003, decay: 0.22 });
-    },
-
-    /** El gigante canta: la misma piedra, ya sin golpear. Una nota cada `gapS`, y la última se queda. */
-    sing: (k, at, { notes = [], gapS = 0.28 }) => {
-        notes.forEach((freq, i) => {
-            const decay = i === notes.length - 1 ? 1.2 : gapS * 1.3;
-            tone(k, at + i * gapS, { freq, type: 'triangle', peak: 0.2, attack: 0.02, decay });
-            tone(k, at + i * gapS, { freq: freq / 2, type: 'triangle', peak: 0.13, attack: 0.03, decay });
-            tone(k, at + i * gapS, { freq, type: 'sawtooth', peak: 0.022, attack: 0.04, decay: decay * 0.8, detune: 5 });
-        });
-    },
-
-    /** Un fósil: dos notas altas, como una moneda. */
-    fossil: (k, at, { notes = [988, 1319] }) => {
-        notes.forEach((freq, i) => {
-            tone(k, at + i * 0.075, { freq, type: 'square', peak: 0.035, attack: 0.002, decay: i === 0 ? 0.09 : 0.4 });
-            tone(k, at + i * 0.075, { freq, type: 'triangle', peak: 0.09, attack: 0.002, decay: i === 0 ? 0.1 : 0.5 });
-        });
+    /** Un fósil: dos destellos muy arriba, sin nota. */
+    fossil: (k, at) => {
+        puff(k, at, { from: 5200, q: 7, peak: 0.5, attack: 0.002, decay: 0.09 });
+        puff(k, at + 0.07, { from: 7600, q: 7, peak: 0.6, attack: 0.002, decay: 0.26 });
     },
 
     /** Cruzar un portal: el aire se abre. */
@@ -176,11 +122,6 @@ const VOICES = {
     crash: (k, at) => {
         tone(k, at, { freq: 190, to: 34, type: 'sine', peak: 0.5, attack: 0.002, decay: 0.34 });
         puff(k, at, { from: 4200, to: 160, q: 0.6, type: 'lowpass', peak: 0.3, attack: 0.001, decay: 0.24 });
-    },
-
-    /** Superar el nivel: la escala entera, abierta. */
-    clear: (k, at, { notes = [] }) => {
-        notes.forEach((freq, i) => tone(k, at + i * 0.07, { freq, type: 'triangle', peak: 0.1, attack: 0.004, decay: 0.7 }));
     },
 
     /**
@@ -207,8 +148,10 @@ const VOICES = {
     },
 };
 
-/** Lo que va con el ritmo: con retraso de salida, se calla. */
-const RHYTHMIC = new Set(['jump', 'duck', 'ring', 'beat', 'smash', 'blow', 'roar', 'mend', 'sing']);
+/** Lo que va con el ritmo: sigue el volumen de la canción. */
+const RHYTHMIC = new Set(['smash', 'blow']);
+/** De ello, lo que sale de una pulsación: con retraso de salida, se calla. */
+const PRESSED = new Set(['smash']);
 
 export const SOUND_NAMES = Object.freeze(Object.keys(VOICES));
 
@@ -247,7 +190,7 @@ export function createSoundKit(ctx, out, { maxLive = MAX_LIVE } = {}) {
             const voice = VOICES[name];
             if (voice === undefined) throw new Error(`SoundKit: no hay un sonido "${name}"`);
             if (live > maxLive && RHYTHMIC.has(name)) return;
-            if (RHYTHMIC.has(name) && (o.latencyS ?? 0) > RHYTHM_MAX_LATENCY_S) return;
+            if (PRESSED.has(name) && (o.latencyS ?? 0) > RHYTHM_MAX_LATENCY_S) return;
             k.count++;
             k.gain = RHYTHMIC.has(name) ? loudness(o.rms ?? 1) : 1;
             voice(k, Math.max(ctx.currentTime, o.at ?? 0), o);

@@ -9,7 +9,8 @@
  *   --d-beat    rosa del ptero      el pulso: la acción que juega (JUGAR, REINTENTAR) y, en el
  *                                   camino de la canción, su clímax. Ningún otro bloque es rosa.
  *   --d-spike   cian de las púas    lo tuyo: tu marca, tu fila del ranking, el foco, lo elegido.
- *   --d-gold    oro                 la dificultad (estrellas) y un récord.
+ *   --d-gold    oro                 un récord.
+ *   --d-moss / --d-blaze  hierba y brasa  entre el verde, el oro y el rosa: los escalones de la dificultad.
  *   --d-cactus  verde del cactus    un nivel superado.
  *   --d-warn    naranja del orbe    lo que falla o borra (un análisis fallido, cerrar sesión).
  *   --d-edge    línea del suelo     la estructura: el canto de un panel, una pestaña activa.
@@ -41,6 +42,8 @@
     --d-gold: #ffd166;
     --d-cactus: #3ddc84;
     --d-warn: #ffb057;
+    --d-moss: #b9dc5e;
+    --d-blaze: #ff8f3f;
 
     /* Lo que se lee de corrido va en la letra del sistema: sin descargar nada, la
        de cada equipo (Segoe UI, San Francisco, Roboto). Lo que dice el juego va en

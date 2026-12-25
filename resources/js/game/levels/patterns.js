@@ -79,7 +79,7 @@ export const PAIR_GAP = Object.freeze({
     ringDuck: (speed, tol) => 0.2 + 110 / speed + tol,
     // Romper un muro no cansa: solo hay que poder soltar y volver a pulsar (T13).
     chargeCharge: (_speed, tol) => 0.12 + 2 * tol,
-    // Devolver una astilla tampoco (T16).
+    // Devolver una roca tampoco (T16).
     echoEcho: (_speed, tol) => 0.12 + 2 * tol,
 });
 

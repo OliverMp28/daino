@@ -184,7 +184,8 @@ export function figureHit(figure, bounds, other) {
 
 /**
  * ¿Toca un cuerpo (caja `bounds`, figura `figure`) a un obstáculo cuya esquina
- * superior izquierda está en (x, y)? Con piezas, a alguna de ellas.
+ * superior izquierda está en (x, y)? Con piezas, a alguna de ellas. Uno inofensivo
+ * (`harmless`) no choca nunca.
  *
  * @param {number} figure  FIGURE
  * @param {{ x: number, y: number, w: number, h: number }} bounds
@@ -194,6 +195,7 @@ export function figureHit(figure, bounds, other) {
  * @param {{ x: number, y: number, w: number, h: number }} scratch  Caja de trabajo (se pisa).
  */
 export function obstacleHit(figure, bounds, def, x, y, scratch) {
+    if (def.harmless === true) return false;
     const parts = def.hitParts;
     if (parts === undefined) return figureHit(figure, bounds, obstacleHitbox(def, x, y, scratch));
     if (!aabbHit(bounds, obstacleHitbox(def, x, y, scratch))) return false;
