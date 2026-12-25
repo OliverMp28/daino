@@ -296,6 +296,18 @@ export function planModes({ arc, model, profile, tMax }) {
 }
 
 /**
+ * Lo que se corre, como poco, entre dos momentos. Con un duelo por medio no se encadena nada
+ * (T23): el gigante se despide cantando, y el mamut llegaba con él aún en pantalla.
+ *
+ * @param {{ mode: string }} first
+ * @param {{ mode: string, climax: boolean }} second
+ */
+export function minGapBetween(first, second) {
+    if (first.mode === 'echo' || second.mode === 'echo') return MODE_RULES.minGapEchoS;
+    return second.climax && MODE_CASTING[second.mode].chains === true ? 0 : MODE_RULES.minGapS;
+}
+
+/**
  * La combinación de mejor encaje total (el del clímax, con `climaxBonus`; si alguno
  * empieza antes de `halfS`, con `earlyBonus`): como
  * mucho `budget` momentos, cada modo una vez y separados `minGapS` (salvo `chains`). Pocos
@@ -309,9 +321,7 @@ function bestCombination(candidates, budget, halfS) {
     const clash = (a, b) => {
         if (a.mode === b.mode) return true;
         const [first, second] = a.tIn <= b.tIn ? [a, b] : [b, a];
-        const calm = a.mode === 'echo' || b.mode === 'echo' ? R.minGapEchoS : R.minGapS;
-        const gap = second.climax && MODE_CASTING[second.mode].chains === true ? 0 : calm;
-        return second.tIn < first.tOut + gap - 1e-6;
+        return second.tIn < first.tOut + minGapBetween(first, second) - 1e-6;
     };
     const visit = (start, chosen, sum) => {
         const total = sum + (chosen.some((c) => c.tIn < halfS) ? R.earlyBonus : 0);

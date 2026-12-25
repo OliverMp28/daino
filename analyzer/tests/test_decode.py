@@ -8,7 +8,7 @@ import wave
 import numpy as np
 import pytest
 
-from daino_analyzer.decode import SAMPLE_RATE, DecodeError, decode_file, sha256_file
+from daino_analyzer.decode import SAMPLE_RATE, AudioTooLong, DecodeError, decode_file, sha256_file
 
 
 def _write_wav(path, mono: np.ndarray) -> None:
@@ -71,5 +71,5 @@ def test_missing_or_too_short_file_fails_clearly(tmp_path):
 def test_too_long_audio_is_rejected_before_analysis(tmp_path):
     wav = tmp_path / "long.wav"
     _write_wav(wav, np.zeros(SAMPLE_RATE * 5, dtype=np.float32))
-    with pytest.raises(DecodeError, match="más de"):
+    with pytest.raises(AudioTooLong, match="más de"):
         decode_file(wav, max_duration_sec=3)

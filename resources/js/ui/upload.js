@@ -17,13 +17,21 @@ import { requestLocalPlay } from './playRequests.js';
 import { unlockAudio } from '../game/audio/sharedEngine.js';
 import { showToast } from './toast.js';
 
-const META_UPLOAD_MAX = 'daino:upload-max-mb';
+/** Un número que el servidor deja en la página (layouts/main.php). */
+function pageNumber(name, fallback) {
+    const n = Number.parseInt(document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '', 10);
+    return Number.isFinite(n) ? n : fallback;
+}
 
 /** Tamaño máximo de MP3 que admite el servidor, en MB. */
 export function uploadMaxMb() {
-    const meta = document.querySelector(`meta[name="${META_UPLOAD_MAX}"]`);
-    const mb = Number.parseInt(meta?.getAttribute('content') ?? '10', 10);
-    return Number.isFinite(mb) && mb > 0 ? mb : 10;
+    const mb = pageNumber('daino:upload-max-mb', 10);
+    return mb > 0 ? mb : 10;
+}
+
+/** Minutos que puede durar una canción para publicarla. 0: lo que sea. */
+export function publishMaxMinutes() {
+    return Math.max(0, pageNumber('daino:publish-max-minutes', 0));
 }
 
 function isMp3(file) {

@@ -2153,6 +2153,51 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 - [x] **T10.1** Aplicada la (a): `client.isIdentityKnown()` y el evento `daino:auth:ready`; hasta saberlo, el sitio de la ficha queda vacío (5 s como mucho) y ni la ficha del nivel ni el ranking dicen "inicia sesión". Sin medir en producción cuánto tarda cada paso: si la espera se nota, queda la (b).
 - [x] **T10.2** Aplicada también la (b): el user notó la espera ("se queda en blanco y luego de 2 segundos sale el botón"). La página trae en `<meta name="daino:session">` si hay sesión y de quién (`HomeController::sessionHint`, nombre y avatar de la ficha local; nunca el token). Sin sesión, el cliente ni pregunta; con ella, la ficha sale al montar y el token llega después (`client.expectedUser()`: se enseña, no es una identidad). Dentro de Vout no se usa.
 
+### T23 — Repaso: lo nuevo junto con lo de siempre (25 dic 2026)
+
+> Trabajo **T23** del índice. Pedido por el user antes de seguir: probar todo lo de estos días (T11-T18 y T22) junto, como lo haría quien juega, y revisar de paso subir y publicar canciones. No añade nada: arregla y pone límites.
+
+**Qué límites hay.** Los marcados con ▸ son nuevos; los demás ya estaban, y se han probado uno a uno.
+
+| | Límite | Dónde |
+|---|---|---|
+| Archivo | MP3 de hasta 10 MB (`UPLOAD_MAX_SIZE_MB`). A 320 kbps son unos 4:20; a 192, 7 min; a 128, 10 | navegador y servidor |
+| ▸ Duración para jugarla | De 15 s a 12 min | `levels/songLength.js` |
+| ▸ Que se pueda jugar | Con golpes que seguir. Un ruido no hace nivel y se dice; una canción en silencio sí (T18) | `levels/levelLoader.js` |
+| Sin cuenta | Se juega todo; no se guarda ni se publica | servidor |
+| ▸ Niveles propios | 100 por persona (`LEVELS_MAX_PER_USER`; quien modera, sin tope) | `PublishPolicy::assertCanCreate` |
+| Canción propia en el navegador | 100 canciones o 400 MB; pasado eso sale la que hace más que no se usa, y se vuelve a pedir el MP3 | `storage/levelCache.js` |
+| ▸ Duración para publicarla | 7 min (`PUBLISH_MAX_MINUTES`) | `PublishPolicy`, analizador y ficha |
+| Publicadas a la vez | 20 por persona | `PublishPolicy` |
+| Analizándose a la vez | 2 por persona | `PublishPolicy` |
+| Escenario | Uno por nivel: siete para elegir y Automático. Se cambia cuando se quiera, también publicado. El de One Day es de su canción | `POST /api/levels/{id}/scene` |
+
+**Por qué 7 minutos.** El analizador de producción tiene 1200 MB y medio procesador. Medido con esos topes: 6 min, 1000 MB; 7 min, 1086 MB; 8 min, 1180 MB; 10 min, el sistema lo mata. Antes, una canción larga fallaba sin decir por qué y se podía reintentar para siempre, con la cola parada detrás.
+
+**Lo que se rompía, y ya no:**
+
+1. Soltar un MP3 durante el principio del juego mezclaba los dos: dos Dinos, «Omitir» encima del nivel y todo en gris (`ui/opening.js`, `AppController.leaveOpening`).
+2. Soltar otra canción en plena partida enseñaba el menú un momento, entre una y otra.
+3. Una canción de uno a cinco segundos, o un ruido, hacía un nivel sin un solo obstáculo.
+4. El mamut podía llegar cuando el gigante del duelo aún estaba cantando, a segundo y medio de la última roca. Ningún modo se encadena ya con un duelo (`modePlan.minGapBetween`). En los oficiales no pasaba y sus niveles son los mismos, así que el charter sigue en 18.
+5. Publicar una canción larga o sin golpes no tenía salida: ahora la ficha lo dice antes y no ofrece el botón, y si el servidor lo descubre, el motivo es claro y no se reintenta.
+6. Mensajes: un WAV con nombre de MP3, la pista de «Automático» en lo que no se va a publicar y lo que pasa al retirar.
+7. El botón de pausa medía 40 px en un móvil apaisado; 44, como en vertical.
+
+**Cómo se ha probado.**
+
+- *Reglas.* Todas las canciones en todas sus dificultades (58 charts) por las siete escenas: todas se pueden pasar, también desde cada punto de práctica, y ninguna llamada ni grieta pisa un cambio de modo.
+- *Niveles enteros en el juego de verdad*, unos cuarenta, con quien no falla, con quien falla como una persona (±28 ms), con quien aporrea y con quien no pulsa nada. Quien no falla saca siempre el máximo. Los niveles publicados con charters anteriores también, con sus grietas y sus llamadas.
+- *En los momentos delicados* (grieta, duelo, mamut, llamada, vuelo): pausar y seguir, reintentar, irse al menú, cambiar el tamaño de la ventana, la calidad y el movimiento reducido; siete reintentos automáticos seguidos. El mundo queda limpio siempre.
+- *Canciones de jugadores*, de punta a punta con el analizador de verdad: subir, elegir escenario y dificultad, publicar, que otro la juegue, retirar; con «Revisar antes de publicar», aprobar, retirar con motivo y que no vuelva a entrar. Y todo lo que el servidor debe rechazar: sin cuenta, archivos falsos, más de 10 MB, tres a la vez, otra canción, el nivel de otro, un escenario que no existe.
+- *Dentro del Vout local, sin cuenta*, una partida entera.
+- *Fluidez* a velocidad real, con la gráfica integrada de un portátil: Running With the Wolves entera, 10 fotogramas tarde de 9593 (0,1 %), y no se repiten en el mismo sitio.
+- *Interfaz* en once tamaños (`check:ui`, que ahora incluye un nivel demasiado largo para publicarse). 744 pruebas de JS, 149 de PHP y 135 de Python.
+
+**Sin comprobar.** Un móvil de verdad (los toques se han simulado), el sonido (lo juzga una persona) y producción.
+
+**Por decidir.** 10 MB se quedan cortos para un MP3 de la mejor calidad: a 320 kbps no llega a cuatro minutos y medio. Subirlo es `UPLOAD_MAX_SIZE_MB` y los topes de PHP y nginx, a cambio de más disco en el servidor.
+
 ---
 
 ## 4. Orden y dependencias

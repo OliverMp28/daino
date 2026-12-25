@@ -72,7 +72,7 @@ async function menus({ page, look, signedIn }) {
 
 /** La ficha de un nivel, en cada estado, y con sus botones de dos pasos a medias. */
 async function details({ page, look, vite, signedIn, base }) {
-    for (const id of signedIn ? [901, 902, 903, 904, 905, 906, 907] : [base.id]) {
+    for (const id of signedIn ? [901, 902, 903, 904, 905, 906, 907, 908] : [base.id]) {
         await page.run(async (from, levelId) => {
             document.querySelectorAll('dialog[open]').forEach((d) => d.close());
             const { openCatalog } = await import(`${from}ui/catalog.js`);

@@ -537,7 +537,7 @@ body[data-app-state="PAUSED"] .daino-hud__caption {
     .daino-hud__value { --cell: var(--u2); }
     .daino-hud__song { font-size: 0.75rem; }
     .daino-hud__progress { gap: 0.35rem; }
-    .daino-hud__pause { top: max(0.45rem, var(--safe-top)); width: 2.5rem; min-height: 2.5rem; }
+    .daino-hud__pause { top: max(0.45rem, var(--safe-top)); }
     .daino-hud__controls { top: 30%; }
     .daino-hud__count { --cell: var(--u10); }
     .daino-hud__banner { --cell: var(--u3); }

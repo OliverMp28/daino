@@ -74,6 +74,8 @@ services:
       # Canciones de jugadores: cupos por persona. Quién modera: scripts/moderator.php.
       PUBLISH_MAX_PER_USER: ${PUBLISH_MAX_PER_USER:-20}
       PUBLISH_MAX_ANALYZING: ${PUBLISH_MAX_ANALYZING:-2}
+      LEVELS_MAX_PER_USER: ${LEVELS_MAX_PER_USER:-100}
+      PUBLISH_MAX_MINUTES: ${PUBLISH_MAX_MINUTES:-7}
       ANALYZER_ENABLED: ${ANALYZER_ENABLED:-false}
       DAINO_MIGRATE_ON_START: ${DAINO_MIGRATE_ON_START:-true}
     volumes:
@@ -96,6 +98,7 @@ services:
       # 1 vCPU: un hilo de PyTorch. Más hilos no aceleran y quitan CPU al resto.
       ANALYZER_TORCH_THREADS: ${ANALYZER_TORCH_THREADS:-1}
       ANALYZER_JOB_TIMEOUT_SECONDS: ${ANALYZER_JOB_TIMEOUT_SECONDS:-900}
+      PUBLISH_MAX_MINUTES: ${PUBLISH_MAX_MINUTES:-7}
       ANALYZER_POLL_SECONDS: ${ANALYZER_POLL_SECONDS:-5}
       # Sin trabajos, el proceso que analiza se cierra y libera su memoria.
       ANALYZER_CHILD_IDLE_SECONDS: ${ANALYZER_CHILD_IDLE_SECONDS:-60}

@@ -103,6 +103,8 @@ test('selector del escenario: solo en niveles propios, Automático primero y la 
     assert.ok(auto.options[0].label.includes(SCENES[DEFAULT_SCENE].label), 'dice qué es Automático para este nivel');
     // La muestra de cada opción es la portada de su ambiente, a su hora de siempre.
     for (const o of auto.options.slice(1)) assert.deepEqual(o.cover, sceneCoverSpec(SCENES[o.value]));
+    assert.match(auto.options[0].hint, /Al publicarla/);
+    assert.match(sceneChoiceView({ id: 1, is_mine: true, scene: null, publish_max_minutes: 7 }).options[0].hint, /Cordillera/, 'una que no se puede publicar no promete nada');
     assert.equal(sceneChoiceView({ id: 1, is_mine: true, scene: 'coast' }).current, 'coast');
     // Una historia de autor o un id desconocido no son una opción: se ve Automático.
     assert.equal(sceneChoiceView({ id: 1, is_mine: true, scene: 'volcano' }).current, 'auto');

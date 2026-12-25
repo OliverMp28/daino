@@ -161,6 +161,34 @@ test('archivo local: nunca pide nada a la red', async () => {
     assert.equal(calls.getJson, 0);
 });
 
+test('T23: una canción propia demasiado corta o demasiado larga se dice antes de analizarla', async () => {
+    for (const [duration, code] of [[14.9, 'too_short'], [12 * 60 + 1, 'too_long']]) {
+        const { calls, loader } = await makeWorld({ async decode() { return { duration, sampleRate: 44100 }; } });
+        await assert.rejects(loader.loadLocal(localFile()), (e) => e instanceof LevelLoadError && e.code === code);
+        assert.equal(calls.analyze, 0);
+    }
+    // Las justas valen, y a un nivel que ya existe no se le mide nada.
+    for (const duration of [15, 12 * 60]) {
+        const { loader } = await makeWorld({ async decode() { return { duration, sampleRate: 44100 }; } });
+        assert.ok((await loader.loadLocal(localFile())).chart.events.length > 0);
+    }
+    const { sha, loader } = await makeWorld({ async decode() { return { duration: 8, sampleRate: 44100 }; } });
+    assert.equal((await loader.loadLocal(localFile(), { level: catalogLevel(sha) })).levelId, 7);
+});
+
+test('T23: sin un solo golpe que seguir no hay nivel, salvo que no suene nada (T18)', async () => {
+    const buffer = (value) => ({
+        duration: 40, sampleRate: 44100, length: 8192, numberOfChannels: 1,
+        copyFromChannel: (to) => to.fill(value),
+    });
+    const flat = { ...makeSyntheticAnalysis({ bpm: 120, durationSec: 40 }), onsets: [] };
+    const world = (value) => makeWorld({ async decode() { return buffer(value); }, async analyze() { return structuredClone(flat); } });
+
+    await assert.rejects((await world(0.2)).loader.loadLocal(localFile()), (e) => e instanceof LevelLoadError && e.code === 'no_rhythm');
+    const silent = await (await world(0)).loader.loadLocal(localFile());
+    assert.equal(silent.chart.events.filter((e) => e.type === 'obstacle').length, 0);
+});
+
 test('audio que no se puede decodificar: error claro, sin caché envenenada', async () => {
     const { calls, loader, deps } = await makeWorld({
         async decode() { throw new Error('EncodingError'); },

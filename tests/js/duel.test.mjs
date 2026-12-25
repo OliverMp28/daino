@@ -36,7 +36,7 @@ import { DUEL, RING_X, duelsOf, fistLift, giantAt, giantX, shardAt, turnAt } fro
 import { DINO_CENTER_X } from '../../resources/js/game/systems/geometry.js';
 import { buildChart } from '../../resources/js/game/levels/charter.js';
 import { buildMusicModel } from '../../resources/js/game/levels/musicModel.js';
-import { MODE_CASTING } from '../../resources/js/game/levels/modePlan.js';
+import { MODE_CASTING, MODE_RULES, minGapBetween } from '../../resources/js/game/levels/modePlan.js';
 import { DIFFICULTY_PROFILES } from '../../resources/js/game/levels/difficulty.js';
 import { CHART_FORMAT_VERSION, normalizeChart } from '../../resources/js/game/levels/chartFormat.js';
 import { CRACKS, duelDrawings } from '../../resources/js/game/entities/duelArt.js';
@@ -236,6 +236,14 @@ test('dónde hay duelo: en las canciones que repiten su ritmo; ni en las de cuer
     for (const slug of ['one-day', 'time', 'hope']) {
         for (const d of [2, 5]) assert.equal((await chartOf(slug, d)).chart.events.some(isShard), false, `${slug} d${d}`);
     }
+});
+
+test('T23: a un duelo no se le encadena nada: el mamut espera a que el gigante se haya ido', () => {
+    const at = (mode, climax = false) => ({ mode, climax });
+    assert.equal(minGapBetween(at('fly'), at('charge', true)), 0, 'del túnel al lomo, sin respirar');
+    assert.equal(minGapBetween(at('fly'), at('charge')), MODE_RULES.minGapS);
+    assert.equal(minGapBetween(at('echo'), at('charge', true)), MODE_RULES.minGapEchoS);
+    assert.equal(minGapBetween(at('charge'), at('echo')), MODE_RULES.minGapEchoS);
 });
 
 test('el ritmo es de la canción: se responde en un golpe que se oye, en el sitio de la frase donde lo tocó el gigante', async () => {

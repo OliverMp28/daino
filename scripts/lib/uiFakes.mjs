@@ -20,6 +20,7 @@ export function fakeSession(base) {
         level(905, { moderation: { state: 'review' } }),
         level(906, { moderation: { state: 'removed', reason: 'copyright' } }),
         level(907, { is_public: true, players: 1234, my_best: { points: 123456, percentage: 87 } }),
+        level(908, { publish_max_minutes: 7 }),
     ];
     const theirs = (id, extra) => level(id, { is_mine: false, author: other, players: 12, published_at: AT, ...extra });
     const moderation = {

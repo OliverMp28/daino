@@ -45,7 +45,8 @@ import {
     getLevels, loadMoreLevels, peekLevels,
 } from '../api/levelsCache.js';
 import { requestCatalogPlay, requestPrefetch } from './playRequests.js';
-import { canOpenFilePicker, pickFileViaInput, uploadMaxMb, validateMp3 } from './upload.js';
+import { canOpenFilePicker, pickFileViaInput, publishMaxMinutes, uploadMaxMb, validateMp3 } from './upload.js';
+import { SONG_LENGTH } from '../game/levels/songLength.js';
 import { myBests } from './myBests.js';
 import { fossilRow, fossilSlots } from './fossilRow.js';
 import { myFossils } from './myDino.js';
@@ -236,9 +237,9 @@ export function openUploadSong() {
     for (const text of [
         'Se analiza en tu navegador: el archivo no sale de tu equipo.',
         isAuthenticated()
-            ? 'Queda guardado en «Míos», y desde ahí puedes publicarlo para que lo juegue cualquiera.'
+            ? `Queda guardado en «Míos», y desde ahí puedes publicarlo para que lo juegue cualquiera${publishMaxMinutes() > 0 ? ` (canciones de hasta ${publishMaxMinutes()} minutos)` : ''}.`
             : 'Inicia sesión si quieres guardarlo en «Míos» y publicarlo después.',
-        `MP3 de hasta ${uploadMaxMb()} MB.`,
+        `MP3 de hasta ${uploadMaxMb()} MB, de ${SONG_LENGTH.minS} segundos a ${SONG_LENGTH.maxS / 60} minutos.`,
     ]) {
         points.appendChild(el('li', null, text));
     }
@@ -1078,7 +1079,7 @@ function withdrawTexts(state) {
     if (state === PUBLISH_STATE.PUBLIC) {
         return {
             confirm: 'Sí, retirar',
-            explain: 'Sale del catálogo: su audio se borra del servidor y su ranking deja de verse y sus puntos dejan de contar en el global. Si la vuelves a publicar, el ranking empieza de cero. Pulsa otra vez para confirmar.',
+            explain: 'Sale del catálogo: su audio se borra del servidor, su ranking deja de verse y sus puntos dejan de contar en el global. Si la vuelves a publicar, el ranking empieza de cero. Pulsa otra vez para confirmar.',
             done: 'Retirado del catálogo. Sigue en «Míos», solo para ti.',
         };
     }

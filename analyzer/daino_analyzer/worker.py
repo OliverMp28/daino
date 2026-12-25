@@ -79,14 +79,24 @@ class WorkerConfig:
         )
 
 
+def max_duration_seconds() -> float:
+    """Lo que puede durar una canción (T23): la misma variable con la que PHP no la deja
+    subir. Aquí se mira el audio de verdad, no lo que dijo el navegador. 0: sin límite
+    (veinte minutos, que es lo que aguanta la memoria en desarrollo)."""
+    minutes = float(os.environ.get("PUBLISH_MAX_MINUTES", "7"))
+    # Un segundo de margen: el relleno del MP3 no cuenta como canción.
+    return minutes * 60 + 1 if minutes > 0 else 1200.0
+
+
 # --------------------------- Proceso hijo ---------------------------
 
 def _child_main(conn) -> None:  # pragma: no cover - se ejecuta en otro proceso
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     from daino_analyzer import analysis
-    from daino_analyzer.decode import DecodeError, decode_file
+    from daino_analyzer.decode import AudioTooLong, DecodeError, decode_file
     from daino_analyzer.schema import SchemaError
 
+    longest = max_duration_seconds()
     while True:
         try:
             msg = conn.recv()
@@ -95,10 +105,12 @@ def _child_main(conn) -> None:  # pragma: no cover - se ejecuta en otro proceso
         if msg[0] == "stop":
             return
         try:
-            audio = decode_file(msg[1])
+            audio = decode_file(msg[1], max_duration_sec=longest)
             result = analysis.analyze(audio, progress=lambda stage, ratio: conn.send(("progress", stage, ratio)))
             schema.validate(result)
             conn.send(("result", result))
+        except AudioTooLong as exc:
+            conn.send(("error", "too_long", str(exc), True))
         except DecodeError as exc:
             conn.send(("error", "decode_failed", str(exc), True))
         except SchemaError as exc:
@@ -218,7 +230,7 @@ class InProcessAnalyzer:
 
     def run(self, path: Path, *, on_progress, should_continue, timeout_sec: float) -> dict:
         from daino_analyzer import analysis
-        from daino_analyzer.decode import DecodeError, decode_file
+        from daino_analyzer.decode import AudioTooLong, DecodeError, decode_file
         from daino_analyzer.schema import SchemaError
 
         def progress(stage, ratio):
@@ -227,9 +239,11 @@ class InProcessAnalyzer:
                 raise Cancelled()
 
         try:
-            result = analysis.analyze(decode_file(path), progress=progress)
+            result = analysis.analyze(decode_file(path, max_duration_sec=max_duration_seconds()), progress=progress)
             schema.validate(result)
             return result
+        except AudioTooLong as exc:
+            raise AnalysisFailed("too_long", str(exc), permanent=True) from exc
         except DecodeError as exc:
             raise AnalysisFailed("decode_failed", str(exc), permanent=True) from exc
         except SchemaError as exc:
@@ -329,6 +343,9 @@ class Worker:
                 charted = self.charter(analysis, sha, requested, variants=True)
             except CharterError as exc:
                 raise AnalysisFailed("charter_failed", str(exc), permanent=True) from exc
+            # Silencio, ruido, una voz: sin nada que esquivar no hay nivel que enseñar a nadie.
+            if not any(e["type"] == "obstacle" for e in charted["chart"]["events"]):
+                raise AnalysisFailed("no_rhythm", "El chart no tiene ningún obstáculo.", permanent=True)
 
             result = jobs.Result(
                 audio_sha256=sha, analyzer_key=ANALYZER_KEY, analysis=analysis, chart=charted["chart"],

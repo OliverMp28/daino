@@ -45,17 +45,17 @@ final class FileUploadService
             throw new PayloadTooLargeException('Upload excede el límite de PHP.');
         }
         if ($error !== UPLOAD_ERR_OK) {
-            throw new ValidationException(['file' => 'Upload falló (error PHP ' . $error . ').']);
+            throw new ValidationException(['file' => 'El archivo no llegó entero. Inténtalo otra vez.']);
         }
 
         $tmp = $file['tmp_name'] ?? null;
         if (!is_string($tmp) || $tmp === '' || !is_uploaded_file($tmp)) {
-            throw new ValidationException(['file' => 'Upload no presente o no es un upload válido.']);
+            throw new ValidationException(['file' => 'El archivo no llegó. Inténtalo otra vez.']);
         }
 
         $size = (int) ($file['size'] ?? 0);
         if ($size <= 0) {
-            throw new ValidationException(['file' => 'Archivo vacío.']);
+            throw new ValidationException(['file' => 'El archivo está vacío.']);
         }
         if ($size > $maxBytes) {
             throw new PayloadTooLargeException("Upload excede el máximo de {$maxBytes} bytes.");
@@ -82,7 +82,7 @@ final class FileUploadService
             return;
         }
 
-        throw new ValidationException(['file' => "Tipo no permitido: {$detected}. Solo audio/mpeg."]);
+        throw new ValidationException(['file' => 'Ese archivo no es un MP3, aunque se llame así. Conviértelo a MP3 y súbelo como otra canción.']);
     }
 
     /**

@@ -10,7 +10,7 @@
 - En los roadmaps, cada ola tiene su casilla `[ ]` → `[x]` al completarse. En este índice se actualiza el estado del trabajo.
 - Las dos cifras distinguen un trabajo (`T01`) de un Bloque (`Bloque 1`) o de una ola de la serie antigua (`Ola 1`).
 
-**Siguiente número libre: `T23`.**
+**Siguiente número libre: `T24`.**
 
 ## Trabajos
 
@@ -34,11 +34,12 @@
 | **T16** | Duelo de ecos: un gigante toca un ritmo de la canción y en el compás siguiente se lo devuelves | [doc 14](14-Roadmap-El-Silencio.md) | T16.1 ✅ medirlo · T16.2 ✅ reglas · T16.3 ✅ charter · T16.4 ✅ cómo se entiende · T16.5 ✅ el final · T16.7 ✅ rocas que se devuelven, aro y ronda de ensayo · T16.8 ✅ pulsaciones que se perdían en práctica · T16.9 ✅ desde Normal, un nivel más y dificultad que va a más · T16.10 ✅ en Normal, sin rocas rojas · T16.6 ⬜ volver a probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
 | **T17** | Grietas: en los grandes cambios de la canción se sigue corriendo en otra era | [doc 14](14-Roadmap-El-Silencio.md) | T17.1 ✅ cuándo · T17.2 ✅ adónde · T17.3 ✅ cómo se ve · T17.4 ✅ que no pese · T17.5 ⬜ probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
 | **T18** | Secretos: cosas que se descubren jugando | [doc 14](14-Roadmap-El-Silencio.md) | T18.1 ✅ la llamada · T18.2 ✅ lo encontrado se guarda · T18.3 ✅ el paisaje se acuerda · T18.4 ✅ el menú · T18.5 ✅ una canción en silencio · T18.6 ⬜ probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
-| **T19** | No estás solo: que se note que hay más gente, sin nombres y sin inventar a nadie | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
+| **T19** | No estás solo: que se note que hay más gente, sin nombres y sin inventar a nadie | [doc 14](14-Roadmap-El-Silencio.md) | 💤 | Aplazado por el user (25 dic 2026): no entra en esta actualización |
 | **T20** | Retar a un amigo: un enlace que abre el nivel con tu carrera al lado | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
 | **T21** | La primera canción: un tema original y el final de la historia | [doc 14](14-Roadmap-El-Silencio.md) | ⬜ | Pendiente |
 
 | **T22** | Que se entienda: lo que salió al probar el T15 y el T16. La canción contesta en vez de una nota encima, los golpes a ritmo se ven venir y se dicen, la dificultad deja de ser estrellas, Practicar siempre a mano y el panel de desarrollo, fijo en local | [doc 14](14-Roadmap-El-Silencio.md) | T22.1 ✅ sonido · T22.2 ✅ luces del suelo y palabras · T22.3 ✅ dificultad en cactus · T22.4 ✅ Practicar · T22.5 ✅ panel de desarrollo · T22.7 ✅ las palabras, solo mientras se aprende · T22.6 ⬜ probarlo con el user | Hecho sin desplegar; falta que lo juzgue el user |
+| **T23** | Repaso: todo lo nuevo (T11-T18 y T22) probado junto con lo de siempre, y los límites al subir y publicar canciones | [doc 10](10-Roadmap-Niveles-Rendimiento-UX.md) | ✅ | Hecho (25 dic 2026), sin desplegar |
 
 ## Pendientes sueltos (sin número)
 

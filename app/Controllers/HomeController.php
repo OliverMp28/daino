@@ -107,6 +107,7 @@ final class HomeController
             'imageUrl'     => self::isOrigin($appUrl) ? $appUrl . '/portada.jpg' : '',
             'voutOrigin'   => $voutOrigin,
             'uploadMaxMb'  => Env::int('UPLOAD_MAX_SIZE_MB', 10),
+            'publishMaxMinutes' => Env::int('PUBLISH_MAX_MINUTES', 7),
             'serverAnalysis' => PublishService::analyzerEnabled(),
             'sessionHint'  => self::sessionHint(),
             'isLocal'      => Env::string('APP_ENV', 'production') === 'local',

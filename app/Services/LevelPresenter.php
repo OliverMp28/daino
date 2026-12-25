@@ -123,6 +123,8 @@ final class LevelPresenter
             'publish_ready'  => $ready,
             // T07: qué dice la moderación de un nivel propio (null: nada que decir).
             'moderation'     => $isMine ? self::moderation($level, $viewer, $removed) : null,
+            // T23: solo si dura más de lo que se puede publicar: cuántos minutos se puede.
+            'publish_max_minutes' => $isMine ? PublishPolicy::maxMinutesIfTooLong($level) : null,
             'created_at'     => $level->createdAt,
             'updated_at'     => $level->updatedAt,
             // Ola 2: lo que pinta una tarjeta.

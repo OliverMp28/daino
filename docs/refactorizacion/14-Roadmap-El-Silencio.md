@@ -22,7 +22,7 @@ Explica lo que el juego ya hacía: el cielo avanza con la música, chocar es que
 - Mecánica nueva: un duelo de ecos. Para traer gente: retar a un amigo.
 - Que se sienta que el mundo tiene vida y que no se está solo. Huellas de otros en el suelo, no: o no se ven o saturan.
 - La música propia se compone con código y la juzga el user.
-- **Se despliega cuando esté todo** (T15-T21).
+- **Se despliega cuando esté todo** (T15-T21, sin el T19, aplazado el 25 dic 2026).
 
 **De diseño**
 - La primera capa se entiende sin leer; lo demás se insinúa y nunca hace falta para jugar.
@@ -125,7 +125,9 @@ Cosas que se descubren jugando. Aquí va lo que hace falta para mantenerlas, no 
 
 **Lo que cambió respecto al plan:** iba a ser un sonido, y desde el T22 no puede serlo: en partida se ve. La melodía entera no se adelanta (T21); hasta entonces, las cuatro eras hacen la misma llamada del principio del juego, cada una a su altura.
 
-### T19 — No estás solo
+### T19 — No estás solo (aplazado)
+
+> **Fuera de esta actualización** (user, 25 dic 2026): ver correr a otros es un efecto bonito, pero hoy no aporta como para retrasar lo demás. No hay nada escrito en el código. Si se retoma, sirve lo de abajo.
 
 Que se note que hay más gente, sin nombres y sin inventar a nadie: quienes superaron un nivel corren contigo en su amanecer, una luz por persona en la noche de cada canción y un mundo que despierta entre todos.
 

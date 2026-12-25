@@ -15,6 +15,7 @@
  *                           vacío, el bridge ignorará todos los mensajes — útil
  *                           en standalone donde no hay parent.
  *   - int    $uploadMaxMb   Tamaño máximo permitido para drag&drop de MP3.
+ *   - int    $publishMaxMinutes  Lo que puede durar una canción para publicarla (0: lo que sea).
  *                           Lo lee resources/js/ui/upload.js.
  *   - string $sessionHint   Quién mira: 'none', su nombre y avatar en JSON, o ''.
  *   - bool   $isLocal       Copia de desarrollo: enseña sus herramientas (ui/devMode.js).
@@ -37,6 +38,7 @@ use App\Core\ViteAssets;
 /** @var string $imageUrl */
 /** @var string $voutOrigin */
 /** @var int $uploadMaxMb */
+/** @var int $publishMaxMinutes */
 /** @var string $content */
 ?>
 <!doctype html>
@@ -51,8 +53,10 @@ use App\Core\ViteAssets;
          en postMessage. Vacío en standalone = el bridge no atiende mensajes. -->
     <meta name="daino:vout-origin" content="<?= View::e($voutOrigin) ?>">
 
-    <!-- Contrato con resources/js/ui/upload.js: tamaño máximo de MP3. -->
+    <!-- Contrato con resources/js/ui/upload.js: tamaño máximo de MP3 y minutos que
+         puede durar una canción para publicarla. -->
     <meta name="daino:upload-max-mb" content="<?= View::e($uploadMaxMb) ?>">
+    <meta name="daino:publish-max-minutes" content="<?= View::e($publishMaxMinutes) ?>">
 
     <!-- Contrato con resources/js/ui/catalog.js: si el servidor analiza lo que se
          publica (ANALYZER_ENABLED). Sin él, publicar es inmediato y no hay

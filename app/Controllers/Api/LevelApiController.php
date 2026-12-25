@@ -106,6 +106,12 @@ final class LevelApiController
             return Response::json(self::serialize(self::maybeUpgradeChart($existing, $validChart, $analysisJson)), 200);
         }
 
+        try {
+            PublishPolicy::assertCanCreate($user);
+        } catch (PublishDenied $e) {
+            return self::denied($e);
+        }
+
         $durationSec = $validChart['durationSec'];
         try {
             $level = Level::create([

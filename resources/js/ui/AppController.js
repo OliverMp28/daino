@@ -137,6 +137,8 @@ let router = null;
 /** Lo que el menú sabe de quien está delante (T18, menuLife.js). */
 let menuLife = null;
 let offCatalogView = null;
+/** El principio en marcha (T15.5): cómo se corta y cuándo ha terminado. */
+let opening = null;
 /**
  * Lo que se está cargando para jugar, antes de que exista `run`: el nivel del
  * catálogo (su dirección es la de la partida) o una canción propia (`id` null).
@@ -354,6 +356,9 @@ function currentPlace() {
  */
 function handleNavigate(place) {
     switch (state) {
+        case STATE.OPENING:
+            void leaveOpening().then(() => showPlace(place));
+            return;
         case STATE.PLAYING:
             handlePauseRequested();
             return;
@@ -392,6 +397,9 @@ async function runOpening() {
     menu.setVisible(false);
     engineApi.muteWorld();
     setState(STATE.OPENING);
+    const stop = new AbortController();
+    let finished = () => {};
+    opening = { stop: () => stop.abort(), done: new Promise((resolve) => { finished = resolve; }) };
     const showMenu = () => {
         setState(STATE.MENU);
         menu.setVisible(true);
@@ -401,6 +409,7 @@ async function runOpening() {
         await playOpening({
             engine: engineApi,
             look: myDinoLook(),
+            stop: stop.signal,
             onBloom: () => {
                 menu.playEntrance();
                 menu.setVisible(true);
@@ -411,7 +420,17 @@ async function runOpening() {
         console.warn('[AppController] no se pudo enseñar el principio:', err);
         engineApi.clearVeil();
     }
+    opening = null;
     showMenu();
+    finished();
+}
+
+/** Corta el principio, si está en marcha, y espera a que no quede nada suyo en el mundo. */
+async function leaveOpening() {
+    if (opening === null) return;
+    const { stop, done } = opening;
+    stop();
+    await done;
 }
 
 /** La página se ha abierto en una dirección que no es la del menú: se enseña. */
@@ -449,19 +468,26 @@ async function handlePlayRequest(request) {
     if (state === STATE.GAME_OVER) return;
 
     const seq = ++playRequestSeq;
+    // Una canción soltada durante el principio: primero se acaba, o correrían dos mundos a la vez.
+    if (opening !== null) {
+        await leaveOpening();
+        if (seq !== playRequestSeq) return;
+    }
     // Dónde se va a jugar (para la dirección): en la de su nivel, o en la del menú.
     loadingPlay = request.level
         ? { id: request.level.id, title: request.level.title ?? null, tab: catalogTabFor(request.level) }
         : { id: null, title: null, tab: 'public' };
 
+    // El estado cambia ANTES de parar la partida que hubiera: si no, su `stopped` se leería
+    // como que se sale al menú, y el menú asomaría en mitad de la carga.
+    setState(STATE.LOADING);
     if (activeSession) {
         activeSession.stop();
         activeSession = null;
         engineApi.detachAudio();
     }
+    lastAudioEngine?.release('pause');
     closeAllModals();
-
-    setState(STATE.LOADING);
     menu.setVisible(false);
     showHintWithText(request.source === 'local' ? 'Leyendo tu canción…' : 'Preparando nivel…');
 
@@ -741,6 +767,8 @@ async function persistLocalLevel(loaded) {
             if (created) invalidateLevels('mine');
             return { id: res.data.id, level: res.data, created };
         }
+        // «Míos» está lleno: se juega igual, pero que no lo descubra al buscarla.
+        if (res.data?.error === 'quota_mine') showToast(`${res.data.message} Esta se juega, pero no se guarda.`, 'info', 6000);
         console.warn('[AppController] POST /api/levels falló:', res.status, res.data);
     } catch (err) {
         console.warn('[AppController] POST /api/levels error:', err);

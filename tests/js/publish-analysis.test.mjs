@@ -62,6 +62,8 @@ test('fallos: mensaje comprensible y reintento solo si puede salir bien', () => 
     assert.equal(failureView('decode_failed').retryable, false, 'el archivo no es audio: reintentar no sirve');
     assert.equal(failureView('audio_mismatch').retryable, false);
     assert.equal(failureView('audio_missing').retryable, false);
+    assert.equal(failureView('too_long').retryable, false, 'la misma canción seguirá sin caber');
+    assert.equal(failureView('no_rhythm').retryable, false);
     assert.equal(failureView('toString').retryable, true, 'claves del prototipo no cuentan como fallo conocido');
     assert.match(failureView('lo-que-sea').message, /inesperado/);
 

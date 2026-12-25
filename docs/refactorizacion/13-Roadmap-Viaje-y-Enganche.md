@@ -163,7 +163,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21** ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18 y T22. El T17 no pide nada al desplegar; el T18, solo su migración. Se sigue de arriba abajo y, al acabar, se vacía.
+> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18, T22 y T23. El T17 no pide nada al desplegar; el T18, solo su migración; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 
@@ -174,7 +174,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 4. **`git push`**, esperar a que GitHub termine las tres imágenes y volver a desplegar Daino en Coolify.
 5. **Los dos comandos a mano** de más abajo.
 
-**Variables de entorno nuevas:** ninguna.
+**Variables de entorno nuevas:** ninguna que haya que poner. El T23 añade dos con su valor ya puesto, por si algún día se quieren cambiar: `PUBLISH_MAX_MINUTES` (7; más pide dar memoria al analizador, que hoy tiene 1200 MB) y `LEVELS_MAX_PER_USER` (100).
 
 **Solo, al arrancar el contenedor** (migraciones):
 - `018_points_reset.sql`: vacía marcas y ranking (los puntos cambian de escala). Copia en la tabla `progress_before_points`.

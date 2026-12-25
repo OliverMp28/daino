@@ -14,9 +14,10 @@ import { markOpeningSeen } from './settings.js';
  * @param {object} o.engine
  * @param {{ skin: string, outfit: string | null }} o.look
  * @param {() => void} o.onBloom  El color ha vuelto: es el momento de sacar el rótulo y el menú.
+ * @param {AbortSignal} [o.stop]  Se va a otra cosa (soltar una canción): se acaba ya.
  * @returns {Promise<void>}  Cuando se acaba (entero u omitido).
  */
-export function playOpening({ engine, look, onBloom }) {
+export function playOpening({ engine, look, onBloom, stop }) {
     const root = document.createElement('div');
     root.className = 'daino-opening';
 
@@ -64,5 +65,7 @@ export function playOpening({ engine, look, onBloom }) {
         });
         Input.on('pause', onSkip);
         skip.addEventListener('click', onSkip);
+        stop?.addEventListener('abort', () => opening.skip(), { once: true });
+        if (stop?.aborted) opening.skip();
     });
 }

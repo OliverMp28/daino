@@ -216,6 +216,8 @@ function autoSceneHint(level, proposed, serverAnalysis) {
     if (!serverAnalysis) {
         return 'El ambiente automático sale del análisis en el servidor, que ahora no está activo: se juega en la Cordillera.';
     }
+    // Las que no se pueden publicar (demasiado largas, sin nada que seguir) no se escuchan nunca.
+    if (Number.isInteger(level.publish_max_minutes) || job === 'failed') return 'El de siempre: se juega en la Cordillera.';
     return 'Al publicarla, el servidor escuchará tu canción y propondrá el ambiente que mejor le pegue.';
 }
 

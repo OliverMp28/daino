@@ -12,12 +12,38 @@ use App\Models\User;
 /**
  * Qué se puede publicar (T07). Se pregunta al subir, al reintentar y al confirmar:
  * entre un paso y otro quien modera puede haber bloqueado el audio o a su autor.
+ * Y, antes de eso, cuántas canciones puede guardar alguien en «Míos» (T23).
  *
  * Los cupos protegen un servidor pequeño: el disco (un MP3 por nivel) y la cola
  * del analizador (minutos de CPU por canción). 0 = sin límite.
  */
 final class PublishPolicy
 {
+    /**
+     * Antes de guardar una canción nueva en «Míos»: aunque no se publique, ocupa sitio en
+     * la base de datos (su nivel y su análisis, unos 100 KB).
+     *
+     * @throws PublishDenied
+     */
+    public static function assertCanCreate(User $author): void
+    {
+        $max = Env::int('LEVELS_MAX_PER_USER', 100);
+        if ($max > 0 && !Moderators::includes($author) && Level::countByUser($author->id) >= $max) {
+            throw new PublishDenied('quota_mine', "Ya tienes {$max} canciones en «Míos»: borra alguna para guardar otra.");
+        }
+    }
+
+    /**
+     * Minutos que puede durar una canción para publicarla, o null si esta cabe. El
+     * analizador descodifica la canción entera en memoria: una más larga lo mata.
+     */
+    public static function maxMinutesIfTooLong(Level $level): ?int
+    {
+        $max = Env::int('PUBLISH_MAX_MINUTES', 7);
+        $seconds = $level->durationMs !== null ? $level->durationMs / 1000 : $level->durationSec;
+        return $max > 0 && $seconds > $max * 60 ? $max : null;
+    }
+
     /**
      * Antes de subir o de volver a analizar.
      *
@@ -26,6 +52,10 @@ final class PublishPolicy
     public static function assertCanStart(User $author, Level $level, ?string $audioSha256): void
     {
         self::assertNotBlocked($author, $audioSha256);
+        $maxMinutes = self::maxMinutesIfTooLong($level);
+        if ($maxMinutes !== null) {
+            throw new PublishDenied('too_long', "Para publicar una canción no puede durar más de {$maxMinutes} minutos. Puedes seguir jugándola tú.");
+        }
         if (Moderators::includes($author)) {
             return;
         }

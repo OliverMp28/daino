@@ -31,7 +31,9 @@
 // Node sin navegador, sin servidor y sin audio real.
 
 import { ANALYZER_KEY, isUsableAnalysis } from './analyze.js';
-import { normalizeChart, seedFromSha256 } from './chartFormat.js';
+import { normalizeChart, obstacleEvents, seedFromSha256 } from './chartFormat.js';
+import { songLengthProblem } from './songLength.js';
+import { isSilent } from '../audio/silence.js';
 import { catalogChartKey } from '../../storage/levelCache.js';
 
 /** Fases que el cargador anuncia; la UI decide cómo mostrarlas. */
@@ -45,7 +47,7 @@ export const LOAD_STAGE = Object.freeze({
 
 export class LevelLoadError extends Error {
     /**
-     * @param {'network'|'not_found'|'audio_mismatch'|'audio_not_here'|'decode_failed'} code
+     * @param {'network'|'not_found'|'audio_mismatch'|'audio_not_here'|'decode_failed'|'too_short'|'too_long'|'no_rhythm'} code
      * @param {string} message
      * @param {unknown} [cause]
      */
@@ -226,9 +228,16 @@ export function createLevelLoader(deps) {
             if (level !== null) {
                 ({ chart, analysis } = await chartForLevel(level, sha256, audioBuffer, onStage, fromCache));
             } else {
+                const problem = songLengthProblem(audioBuffer.duration);
+                if (problem !== null) throw new LevelLoadError(problem.code, problem.message);
                 analysis = await analysisFor(sha256, audioBuffer, onStage, fromCache);
                 onStage(LOAD_STAGE.CHARTING);
                 chart = normalizeChart((await buildChart(analysis, { seed: opts.seed, sha256 })).chart).chart;
+                // Suena, pero sin un solo golpe que seguir (ruido, una voz hablando). Una que no
+                // suena sí se corre: es otra cosa (audio/silence.js).
+                if (obstacleEvents(chart).length === 0 && !isSilent(audioBuffer)) {
+                    throw new LevelLoadError('no_rhythm', 'En este audio no se oye ningún golpe que seguir: no hay nivel que hacer con él.');
+                }
             }
 
             return {

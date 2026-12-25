@@ -66,6 +66,8 @@ const FAILURES = Object.freeze({
     decode_failed: { message: 'El archivo no se pudo leer como audio. Borra este nivel y sube la canción en otro MP3.', retryable: false },
     audio_missing: { message: 'El audio ya no está en el servidor. Publícalo de nuevo.', retryable: false, reupload: true },
     audio_mismatch: { message: 'El audio del servidor no es el del nivel. Publícalo de nuevo.', retryable: false, reupload: true },
+    too_long: { message: 'Es demasiado larga para publicarla. Puedes seguir jugándola tú.', retryable: false },
+    no_rhythm: { message: 'No tiene ningún golpe que seguir, así que no hay nivel que publicar. Puedes seguir jugándola tú.', retryable: false },
     timeout: { message: 'La canción tardó demasiado en analizarse.', retryable: true },
     analyzer_crashed: { message: 'El analizador tuvo un problema.', retryable: true },
     lease_expired: { message: 'El analizador tuvo un problema.', retryable: true },
@@ -167,6 +169,8 @@ export function publishView(level) {
     const blocked = level?.moderation?.state === 'author_blocked';
     const analysis = state === PUBLISH_STATE.ANALYZING || state === PUBLISH_STATE.FAILED ? analysisView(level.analysis) : null;
     const submitted = state === PUBLISH_STATE.PUBLIC || state === PUBLISH_STATE.REVIEW;
+    // Dura más de lo que el servidor puede analizar (T23): se dice antes de subir nada.
+    const maxMinutes = Number.isInteger(level?.publish_max_minutes) ? level.publish_max_minutes : null;
     const view = {
         state,
         badge: own ? 'Privado' : null,
@@ -199,6 +203,9 @@ export function publishView(level) {
                 canRetry: own && !blocked && (analysis?.canRetry ?? false),
             };
         default:
+            if (own && !blocked && maxMinutes !== null) {
+                return { ...view, notice: `Para publicarla no puede durar más de ${maxMinutes} minutos. Puedes seguir jugándola tú.` };
+            }
             return { ...view, canPublish: own && !blocked };
     }
 }

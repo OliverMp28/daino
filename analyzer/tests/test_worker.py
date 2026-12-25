@@ -22,7 +22,7 @@ import pytest
 
 from daino_analyzer import ANALYZER_KEY, jobs
 from daino_analyzer.charter import chart_from_analysis
-from daino_analyzer.worker import AnalysisFailed, ChildAnalyzer, Worker, WorkerConfig
+from daino_analyzer.worker import AnalysisFailed, ChildAnalyzer, Worker, WorkerConfig, max_duration_seconds
 from tests import synth
 
 TEST_DB = "daino_test_analyzer"
@@ -381,6 +381,26 @@ def test_audio_that_is_not_the_levels_is_rejected(conn, tmp_path):
     job_id = enqueue(conn, level_id, path, sha="0" * 64)
     assert worker(_connect, tmp_path, FakeAnalyzer()).run_once() == "failed"
     assert row(conn, "SELECT error_code FROM analysis_jobs WHERE id = %s", job_id)["error_code"] == "audio_mismatch"
+
+
+def test_a_song_with_nothing_to_dodge_is_not_published(conn, tmp_path):
+    """T23: silencio, ruido o una voz. Su autor la puede jugar; al catálogo no llega un nivel vacío."""
+    analysis = {**valid_analysis(), "onsets": [], "onsetColor": [], "onsetPercussive": []}
+    level_id, path = make_level(conn, tmp_path)
+    job_id = enqueue(conn, level_id, path)
+    empty = lambda *a, **k: {**chart_from_analysis(valid_analysis(), "a" * 64), "chart": {"charter": {"version": 1}, "events": [{"t": 0, "type": "section"}]}}
+    w = worker(_connect, tmp_path, FakeAnalyzer(analysis))
+    w.charter = empty
+    assert w.run_once() == "failed"
+    assert row(conn, "SELECT error_code FROM analysis_jobs WHERE id = %s", job_id)["error_code"] == "no_rhythm"
+    assert row(conn, "SELECT is_public, pending_public FROM levels WHERE id = %s", level_id) == {"is_public": 0, "pending_public": 0}
+
+
+def test_the_longest_song_is_the_one_php_lets_in(monkeypatch):
+    monkeypatch.setenv("PUBLISH_MAX_MINUTES", "6")
+    assert max_duration_seconds() == 361
+    monkeypatch.setenv("PUBLISH_MAX_MINUTES", "0")
+    assert max_duration_seconds() == 1200
 
 
 def test_transient_failure_is_retried_with_backoff_until_exhausted(conn, tmp_path):

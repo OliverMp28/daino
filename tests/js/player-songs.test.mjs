@@ -137,6 +137,14 @@ test('su autor sabe qué pasa: en revisión, retirada (y por qué), o su cuenta 
     assert.equal(publishView(mine({ is_public: true, moderation: null })).notice, null);
 });
 
+test('T23: una canción demasiado larga para publicarla se dice antes de subirla, y se puede seguir jugando', () => {
+    const long = mine({ publish_max_minutes: 7 });
+    assert.equal(can(long), 'borrar nombre');
+    assert.match(publishView(long).notice, /7 minutos/);
+    assert.equal(publishView(mine({ publish_max_minutes: null })).canPublish, true);
+    assert.equal(publishView({ ...long, is_public: true, has_audio: true }).notice, null, 'una publicada antes del límite sigue como estaba');
+});
+
 test('cada motivo se dice, y uno desconocido no rompe la frase', () => {
     for (const r of REMOVAL_REASONS) assert.ok(removedText(r.id).includes(r.text) && reasonLabel(r.id) === r.label);
     assert.equal(removedText('nuevo-motivo'), 'Se retiró del catálogo. Solo la ves tú y no se puede volver a publicar.');

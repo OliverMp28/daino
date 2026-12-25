@@ -29,6 +29,10 @@ class DecodeError(Exception):
     """El archivo no es audio decodificable. Error permanente: reintentar no sirve."""
 
 
+class AudioTooLong(DecodeError):
+    """Dura más de lo que cabe en la memoria del contenedor (`PUBLISH_MAX_MINUTES`)."""
+
+
 @dataclass(frozen=True)
 class DecodedAudio:
     samples: np.ndarray  # float32, forma (canales, n)
@@ -87,5 +91,5 @@ def decode_file(path: str | Path, *, max_duration_sec: float = 1200.0, timeout_s
 
     duration = samples.shape[1] / SAMPLE_RATE
     if duration > max_duration_sec:
-        raise DecodeError(f"El audio dura más de {max_duration_sec / 60:.0f} minutos")
+        raise AudioTooLong(f"El audio dura más de {max_duration_sec / 60:.0f} minutos")
     return DecodedAudio(samples=samples, sample_rate=SAMPLE_RATE)

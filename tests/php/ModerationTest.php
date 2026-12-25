@@ -409,6 +409,43 @@ test('cupos: canciones en el servidor y análisis a la vez por jugador; 0 es sin
     });
 });
 
+test('T23: lo que se guarda en «Míos» tiene un tope, y una canción que ya estaba no cuenta como nueva', function (): void {
+    asModerator(function (User $moderator): void {
+        withEnv(['LEVELS_MAX_PER_USER' => '2'], function () use ($moderator): void {
+            $author = makeUser();
+            draftLevel($author, 'tope-1', 'Uno');
+            draftLevel($author, 'tope-2', 'Dos');
+            $third = store(storeBody(sha('tope-3'), ['title' => 'Tres']));
+            assertSame(409, $third->status());
+            assertSame('quota_mine', decode($third)['error']);
+            assertSame(200, store(storeBody(sha('tope-1'), ['title' => 'Uno']))->status());
+            withEnv(['LEVELS_MAX_PER_USER' => '0'], fn () => assertSame(201, store(storeBody(sha('tope-3')))->status()));
+
+            foreach (['a', 'b', 'c'] as $n) {
+                draftLevel($moderator, "tope-mod-{$n}", $n);
+            }
+        });
+    });
+});
+
+test('T23: una canción más larga de lo que aguanta el analizador no se publica, y su autor lo sabe antes de subirla', function (): void {
+    withEnv(['PUBLISH_MAX_MINUTES' => '7'], function (): void {
+        $author = makeUser();
+        $level = draftLevel($author, 'larga', 'Larga');
+        assertSame(null, LevelPresenter::one($level, $author)['publish_max_minutes']);
+        $db = Database::getInstance();
+        foreach ([420_000 => null, 420_500 => 7] as $ms => $expected) {
+            $db->prepare('UPDATE levels SET duration_ms = :ms WHERE id = :id')->execute(['ms' => $ms, 'id' => $level->id]);
+            $fresh = Level::findById($level->id);
+            assertSame($expected, LevelPresenter::one($fresh, $author)['publish_max_minutes']);
+        }
+        assertSame(null, LevelPresenter::one($fresh, makeUser())['publish_max_minutes'], 'a los demás no les dice nada');
+        assertThrows(PublishDenied::class, fn () => PublishPolicy::assertCanStart($author, $fresh, $fresh->audioSha256),
+            fn (PublishDenied $e) => assertSame(['too_long', 409], [$e->error, $e->status]));
+        withEnv(['PUBLISH_MAX_MINUTES' => '0'], fn () => PublishPolicy::assertCanStart($author, $fresh, $fresh->audioSha256));
+    });
+});
+
 // --------------------------- Listas ---------------------------
 
 test('las listas de moderación solo traen lo que pasó por publicar: ni oficiales ni privados de otros', function (): void {
