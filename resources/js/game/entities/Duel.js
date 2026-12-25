@@ -31,6 +31,8 @@ const RECOIL_PX = 26;
 /** El aro: cuánto se ve mientras toca el gigante, y el salto que da con cada una devuelta. */
 const RING = Object.freeze({ waitAlpha: 0.4, popS: 0.22, popScale: 0.55 });
 const GOLD = 0xffd24a;
+/** El de las rocas rojas: el rosa de su luz. */
+const TIGHT = 0xff7d96;
 
 /** La tecla de la ronda de ensayo: sobre el Dino, y lo que está hundida en cada golpe. */
 const KEY = Object.freeze({ cellPx: 3, abovePx: 150, downS: 0.11 });
@@ -247,7 +249,10 @@ export function createDuel({ duels, difficulty, reducedMotion = false, touch = f
             ring.alpha += (seen - ring.alpha) * (1 - Math.exp(-14 * dt));
             if (ring.alpha < 0.02) ring.alpha = 0;
             ring.position.set(RING_X, y);
-            ring.tint = ready ? 0xffffff : ON_BEAT.color;
+            // Del tamaño de lo que perdona la que viene.
+            const tight = duel.hits.find((h) => t <= h.arriveT && !returned.has(h))?.hard === true;
+            ring.texture = sheet[tight ? 'ringTight' : 'ring'];
+            ring.tint = ready ? 0xffffff : tight ? TIGHT : ON_BEAT.color;
             popT += dt;
             const burst = popT / RING.popS;
             pop.position.set(RING_X, y);

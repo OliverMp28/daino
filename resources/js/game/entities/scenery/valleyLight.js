@@ -21,14 +21,16 @@ const SUNSET = { elev: 3.5, leaf: '#4c803e', leafShade: '#1c4a48', grass: '#848e
 const BLUE = { elev: -4, leaf: '#2c5644', leafShade: '#163442', grass: '#465e46', grassShade: '#224238', earth: '#4e3242', earthShade: '#322038', trunk: '#503342', rock: '#3a305e', rockShade: '#241e48', lava: '#ff8a34', shell: '#b898a8', cloud: '#a4506a' };
 /** Noche: la luna en las hojas y la lava encendida. */
 const NIGHT = { elev: -18, leaf: '#245848', leafShade: '#0f2832', grass: '#33684c', grassShade: '#173c32', earth: '#3c2e42', earthShade: '#221b2e', trunk: '#43323e', rock: '#2d2a52', rockShade: '#191834', lava: '#ff8a30', shell: '#8e90b4', cloud: '#2e2a50' };
+// EL ALBA DE CENIZA (T12.10). Aquí solo amanece después de que caiga la Roca, así que el día no
+// vuelve: el verde se apaga, la piedra se tuesta y lo que más brilla es la lava.
 /** Primera luz. */
-const FIRST_LIGHT = { elev: -10, leaf: '#245856', leafShade: '#11303e', grass: '#366a56', grassShade: '#1a4040', earth: '#433652', earthShade: '#27213c', trunk: '#4a3a4a', rock: '#363462', rockShade: '#201f44', lava: '#f07a34', shell: '#98a0c4', cloud: '#564a78' };
-/** Alba rosa. */
-const PINK = { elev: -1.5, leaf: '#428058', leafShade: '#1e4e50', grass: '#769852', grassShade: '#356846', earth: '#865c5a', earthShade: '#50384a', trunk: '#885e52', rock: '#665c8e', rockShade: '#423e6e', lava: '#e06c3c', shell: '#ffd0c0', cloud: '#ffb090' };
-/** Sale el sol. */
-const SUNRISE = { elev: 4, leaf: '#50984e', leafShade: '#246254', grass: '#8eb04e', grassShade: '#458044', earth: '#a07052', earthShade: '#684846', trunk: '#a26e4e', rock: '#807eae', rockShade: '#565690', lava: '#d2643e', shell: '#ffe4c8', cloud: '#ffcfa4' };
-/** Primera mañana. */
-const MORNING = { elev: 14, leaf: '#52a646', leafShade: '#226852', grass: '#84bc48', grassShade: '#46883e', earth: '#a67654', earthShade: '#6e4a40', trunk: '#a6724c', rock: '#7e86b6', rockShade: '#586098', lava: '#cc6038', shell: '#fff0d6', cloud: '#fbeedc' };
+const FIRST_LIGHT = { elev: -10, leaf: '#2c4440', leafShade: '#142630', grass: '#3c5244', grassShade: '#1c3230', earth: '#402e3a', earthShade: '#251c2a', trunk: '#46343c', rock: '#372c44', rockShade: '#201a30', lava: '#ff8a32', shell: '#a48e98', cloud: '#4c323c' };
+/** El sol asoma tras el humo. */
+const PINK = { elev: -1.5, leaf: '#465444', leafShade: '#202e34', grass: '#5e6448', grassShade: '#303e38', earth: '#5e4448', earthShade: '#3a2a34', trunk: '#64484a', rock: '#554254', rockShade: '#362b40', lava: '#ff8836', shell: '#d6b0a2', cloud: '#85504a' };
+/** Un sol rojo que no calienta. */
+const SUNRISE = { elev: 4, leaf: '#565e48', leafShade: '#2a3638', grass: '#747052', grassShade: '#3e4640', earth: '#72524c', earthShade: '#48343a', trunk: '#76564c', rock: '#685060', rockShade: '#443448', lava: '#ff8a38', shell: '#e2bca6', cloud: '#9c6054' };
+/** Y así se queda. */
+const MORNING = { elev: 18, leaf: '#5e654c', leafShade: '#303a3a', grass: '#7e7858', grassShade: '#464c44', earth: '#7c5a50', earthShade: '#503a3e', trunk: '#805e52', rock: '#725868', rockShade: '#4c3a4e', lava: '#fb8638', shell: '#e8c6b0', cloud: '#a86a5c' };
 
 export const VALLEY_LIGHT = createLandLight({
     materials: VALLEY_MATERIALS,
@@ -57,7 +59,8 @@ export function dinosaurColors(state) {
         out.hide[c] = v + (air[c] - v) * HIDE.haze;
         out.lit[c] = out.hide[c] + (tmp.rock[c] - out.hide[c]) * HIDE.lit * 1.6;
         out.horn[c] = out.hide[c] + (tmp.shell[c] - out.hide[c]) * 0.7;
-        out.kin[c] = out.hide[c] + (KIN_WHITE[c] * light - out.hide[c]) * 0.9;
+        // Con la luz del sitio encima: con el alba roja, un blanco frío parecía gris.
+        out.kin[c] = out.hide[c] + (KIN_WHITE[c] * (0.35 + 0.65 * tmp.shell[c] / light) * Math.min(1, light * 1.12) - out.hide[c]) * 0.92;
     }
     return out;
 }

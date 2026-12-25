@@ -1,12 +1,12 @@
 // Capa `glacier` del escenario (T12.2): un plano de la Era glacial (Landscape.js con
-// ICE_LAND). La cueva de la costa tiene lumbre: se enciende al anochecer y tiembla
+// ICE_LAND). La cueva de la costa tiene lumbre: se enciende al caer la tarde y tiembla
 // ('iceHearth'). Se carga bajo demanda con la escena.
 
 import { Container, Sprite } from 'pixi.js';
 import { artTexture } from '../../assets/pixelart.js';
 import { hash01 } from './ridgeShape.js';
 import { HEARTH, ICE_LAND } from './glacierPlan.js';
-import { FIRE_FRAMES, SITTERS, caveLightRows, haloRows } from './hearthArt.js';
+import { FIRE_FRAMES, SITTERS, caveDarkRows, caveLightRows, haloRows } from './hearthArt.js';
 import { LAND_CELL } from './landKit.js';
 import { landscapeLayer } from './Landscape.js';
 
@@ -27,6 +27,9 @@ function createHearth({ cave }) {
     };
     const halo = light('halo', haloRows(cave));
     const wall = light('wall', caveLightRows(cave));
+    const dark = light('dark', caveDarkRows(cave));
+    dark.tint = HEARTH.dark.color;
+    dark.blendMode = 'normal';
     const figure = (key, rows, dx) => {
         const s = new Sprite(artTexture(`scene:hearth:${key}`, rows));
         s.anchor.set(0.5, 1);
@@ -39,7 +42,7 @@ function createHearth({ cave }) {
     fire.anchor.set(0.5, 1);
     fire.scale.set(C);
     fire.y = -C;
-    node.addChild(halo, wall, figure('left', SITTERS.left, -cave.w * 0.27), figure('right', SITTERS.right, cave.w * 0.24), fire);
+    node.addChild(halo, dark, wall, figure('left', SITTERS.left, -cave.w * 0.27), figure('right', SITTERS.right, cave.w * 0.24), fire);
     let amount = 0;
     let t = 0;
     let frame = 0;
@@ -48,6 +51,7 @@ function createHearth({ cave }) {
         const k = 0.84 + 0.16 * hash01(frame, 47);
         halo.alpha = HEARTH.halo * amount * k;
         wall.alpha = HEARTH.wall * amount * k;
+        dark.alpha = HEARTH.dark.amount * amount;
         fire.texture = flames[frame % flames.length];
         node.alpha = Math.min(1, amount * 3);
         node.renderable = amount > 0.01;

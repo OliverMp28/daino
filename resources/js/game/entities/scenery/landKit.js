@@ -38,6 +38,9 @@ export const INK_TONES = Object.freeze({ O: 1, o: 0.65, q: 0.36 });
  * @property {{ above: number, hours: ReadonlyArray<readonly [number, number]> }} [yields]
  *   Cede el paso a la historia que se cuenta detrás (clearing.js): a esas horas no saca piezas
  *   que lleguen más arriba de `above`, en unidades sobre el suelo.
+ * @property {{ piece: string, by: number, clearOf: (W: number) => number }} [cameo]
+ *   En un plano que cede el paso: esa pieza sale una vez a tiempo de haber pasado cuando sean las
+ *   `by` (cameo.js).
  * @property {boolean} [reflect] Sus piezas están en el agua: llevan reflejo.
  * @property {ReadonlyArray<readonly [string, number]>} items  [pieza, x de su borde izquierdo].
  */

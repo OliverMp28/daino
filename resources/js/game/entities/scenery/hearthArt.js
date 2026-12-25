@@ -1,5 +1,5 @@
 // La lumbre de la cueva (T12.2): la hoguera, su luz en las paredes y quienes se
-// calientan. De día la cueva está a oscuras; al anochecer hay alguien.
+// calientan. De día la cueva está vacía; al caer la tarde hay alguien.
 //
 // La luz va en tramas de celdas (tres tonos y sus medios tonos tramados), recortada a
 // la boca de la cueva: una luz suave de verdad desentonaría al lado del pixel art.
@@ -16,6 +16,14 @@ function tone(v, x, y) {
     return LEVELS[Math.min(LEVELS.length - 1, i + (f - i > DITHER[y & 1][x & 1] ? 1 : 0))];
 }
 
+/** La boca de la cueva. */
+const inCave = (x, up, w, h) => Math.abs((x - (w / 2 - 0.5)) / (w / 2)) ** 2.4 + (up / h) ** 2.4 < 1;
+
+/** Lo oscuro que está ahí dentro: sin esto, con sol, la lumbre no se veía. */
+export function caveDarkRows({ w, h }) {
+    return Object.freeze(Array.from({ length: h }, (_, y) => Array.from({ length: w }, (__, x) => (inCave(x, h - 1 - y, w, h) ? 'O' : '.')).join('')));
+}
+
 /** La luz dentro de la cueva: fuerte junto al fuego, muere hacia el techo. */
 export function caveLightRows({ w, h }) {
     const rows = [];
@@ -23,10 +31,8 @@ export function caveLightRows({ w, h }) {
         const up = h - 1 - y;
         let row = '';
         for (let x = 0; x < w; x++) {
-            const dx = (x - (w / 2 - 0.5)) / (w / 2);
-            const inside = Math.abs(dx) ** 2.4 + (up / h) ** 2.4 < 1;
             const d = Math.hypot((x - w * 0.5) / (w * 0.62), up / (h * 0.95));
-            row += inside ? tone(1.02 - d, x, y) : '.';
+            row += inCave(x, up, w, h) ? tone(1.02 - d, x, y) : '.';
         }
         rows.push(row);
     }

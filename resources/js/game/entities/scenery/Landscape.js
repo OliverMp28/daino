@@ -14,6 +14,7 @@
 import { Container } from 'pixi.js';
 import { seaColorAt } from '../../scenes/skyModel.js';
 import { storyHour } from '../../scenes/stories/index.js';
+import { createCameo } from './cameo.js';
 import { createClearing } from './clearing.js';
 import { INK_TONES, LAND_CELL, REFLECT_INKS, withReflection } from './landKit.js';
 import { landMist } from './landLight.js';
@@ -58,10 +59,13 @@ export function landscapeLayer(land, fixtures = {}) {
         const atlas = atlasOf(laneId);
         const painter = createPalettePainter(atlas, LAND_CELL);
 
-        /** @type {Array<{ node: import('pixi.js').Mesh, x: number, w: number, copies: number, extra: object | null, tall: boolean, away: boolean }>} */
+        /** @type {Array<{ name: string, node: import('pixi.js').Mesh, x: number, w: number, copies: number, extra: object | null, tall: boolean, away: boolean, cameo: boolean }>} */
         let placed = [];
         /** Cuándo ceder el paso a lo que se cuenta detrás. `away`: esta vuelta, esa pieza no sale. */
         const clearing = lane.yields === undefined ? null : createClearing(lane.yields.hours);
+        /** Una pieza con cita: pasa antes de que empiece otra cosa (cameo.js). */
+        const cameo = lane.cameo === undefined ? null : createCameo(lane.cameo, land.piece(lane.cameo.piece).width * LAND_CELL);
+        let until = null;
         let speed = 0;
         const extras = new Container({ label: `${def.id}:fixtures` });
         const off = new Set();
@@ -75,10 +79,12 @@ export function landscapeLayer(land, fixtures = {}) {
             for (const p of placed) p.node.destroy();
             for (const s of extras.removeChildren()) s.destroy({ children: true });
             placed = [];
-            for (const [name, x] of lane.items) {
+            const items = lane.items.map(([name, x]) => ({ name, x, once: false }));
+            if (cameo !== null) items.push({ name: cameo.piece, x: 0, once: true });
+            for (const { name, x, once } of items) {
                 const piece = land.piece(name);
                 const w = piece.width * LAND_CELL;
-                const copies = Math.max(1, Math.ceil((W + w) / lane.period));
+                const copies = once ? 1 : Math.max(1, Math.ceil((W + w) / lane.period));
                 for (let k = 0; k < copies; k++) {
                     const node = painter.mesh(name);
                     container.addChild(node);
@@ -89,7 +95,7 @@ export function landscapeLayer(land, fixtures = {}) {
                         if (last !== null) extra.light(last);
                     }
                     const tall = lane.yields !== undefined && lane.lift + piece.height * LAND_CELL > lane.yields.above;
-                    placed.push({ node, x: x + k * lane.period, w, copies, extra, tall, away: false });
+                    placed.push({ name, node, x: x + k * lane.period, w, copies, extra, tall, away: false, cameo: once });
                 }
             }
             container.addChild(extras);
@@ -104,14 +110,23 @@ export function landscapeLayer(land, fixtures = {}) {
             return x0 + land.piece(pin.piece).focus * LAND_CELL - pin.at * W - pin.perHour * (hour - PIN_HOUR);
         }
 
+        /** El borde izquierdo de una pieza, dando la vuelta cuando sale entera por la izquierda. */
+        function leftOf(p, run) {
+            if (p.cameo) return cameo.x ?? W;
+            const span = p.copies * lane.period;
+            return ((((p.x - run + p.w) % span) + span) % span) - p.w;
+        }
+
         function place() {
             const y = groundY - lane.lift;
             const run = offset();
             for (const p of placed) {
-                const span = p.copies * lane.period;
-                // El borde izquierdo, dando la vuelta cuando sale entera por la izquierda.
-                const x = ((((p.x - run + p.w) % span) + span) % span) - p.w;
-                if (x >= W && p.tall) p.away = clearing.blocks(speed > 0 ? (W * CLEAR_OF + p.w) / speed : 0);
+                const x = leftOf(p, run);
+                // Lo que está por asomar es lo que se puede quedar fuera: a la vista no se quita nada.
+                if (x >= W && !p.cameo) {
+                    p.away = (p.tall && clearing.blocks(speed > 0 ? (W * CLEAR_OF + p.w) / speed : 0))
+                        || (cameo !== null && cameo.keepsOut(p.name, p.w, speed));
+                }
                 const seen = x < W && !p.away;
                 if (seen !== p.node.visible) p.node.visible = seen;
                 const px = Math.round(x);
@@ -149,10 +164,11 @@ export function landscapeLayer(land, fixtures = {}) {
             tick(dt, worldSpeed) {
                 speed = worldSpeed * lane.parallax;
                 scroll += speed * dt;
-                if (clearing !== null && last !== null && clearing.advance(storyHour(last.hour), dt)) {
-                    for (const p of placed) p.away = p.tall && clearing.blocks(0);
+                const fresh = clearing !== null && last !== null && clearing.advance(storyHour(last.hour), dt);
+                cameo?.advance({ left: until === null ? null : until(lane.cameo.by), speed, width: W, run: scroll, fresh });
+                if (fresh) {
+                    for (const p of placed) p.away = !p.cameo && ((p.tall && clearing.blocks(0)) || (cameo !== null && cameo.meets(p.name, leftOf(p, scroll), p.w)));
                 }
-                if (scroll > lane.period * 1000) scroll -= lane.period * 1000;
                 place();
                 for (const p of placed) if (p.extra?.node.visible) p.extra.tick(dt, view.still === true);
             },
@@ -187,6 +203,10 @@ export function landscapeLayer(land, fixtures = {}) {
                 const mist = landMist(state, lane.mist);
                 painter.setMist(mist.color, mist.amount, lane.mist.reach);
                 for (const p of placed) p.extra?.light(state);
+            },
+            setForecast(fn) {
+                until = fn;
+                clearing?.setForecast(fn);
             },
             /** La silueta de un plano de una sola pieza corrida: para las barras del espectro y quien anda por ella. */
             heightAt(x) {

@@ -129,6 +129,7 @@ let fxPref = DEFAULT_FX_PREF;
 // --- Escenario (T01) ---
 let scene = resolveScene(DEFAULT_SCENE);
 let skyHour = null;              // hora que empuja la partida; null = la del menú
+let skyUntil = null;             // cuánto falta para una hora, según su plan
 const skyState = createSkyState();
 let appliedHour = NaN;           // última hora convertida en cielo
 let skyDirty = true;             // escena o vista nuevas: recalcular aunque la hora no cambie
@@ -811,6 +812,7 @@ function updateSky() {
         skyDirty = false;
         skyStateAt(hour, scene, skyState);
         // El shader lo recibe al empezar su próxima imagen (drawSky).
+        scenery.setForecast(hour === skyHour ? skyUntil : null);
         scenery.light(skyState);
         // El cielo también es una señal de los efectos: el sol late si hay sol,
         // las estrellas si es de noche, las motas se van si llueve.
@@ -833,9 +835,12 @@ function updateSky() {
  * Hora del cielo que empuja la partida (horas continuas: las 5:00 del día
  * siguiente son 29). `null` vuelve a la hora del menú de la escena.
  * @param {number | null} hour
+ * @param {((hour: number) => number) | null} [until]  Cuántos segundos faltan para una hora, si
+ *   se sabe (el plan de la canción): lo que pasa detrás se prepara con tiempo.
  */
-export function setSkyHour(hour) {
+export function setSkyHour(hour, until = null) {
     skyHour = Number.isFinite(hour) ? hour : null;
+    skyUntil = skyHour === null ? null : until;
 }
 
 /**

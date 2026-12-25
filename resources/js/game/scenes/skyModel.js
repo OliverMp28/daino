@@ -131,10 +131,10 @@ export function createSkyState() {
         sea: { far: f3(), near: f3(), crest: f3(), crestAmt: 0, sunGlint: f4(), moonGlint: f4() },
         /**
          * El arco del ambiente (T02.3/T02.4, weather.js): encapotado, lluvia,
-         * relámpagos, nieve, brasas y ventanas encendidas, en [0,1]; y el color de la
+         * relámpagos, nieve, brasas, ceniza y ventanas encendidas, en [0,1]; y el color de la
          * lluvia y de la nieve a esta hora (sale del cielo).
          */
-        arc: { overcast: 0, rain: 0, lightning: 0, snow: 0, embers: 0, windows: 0, rainColor: f3(), snowColor: f3() },
+        arc: { overcast: 0, rain: 0, lightning: 0, snow: 0, embers: 0, ash: 0, windows: 0, rainColor: f3(), snowColor: f3() },
         _p: createPaletteSample(),
     };
 }

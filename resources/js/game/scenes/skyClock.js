@@ -107,9 +107,45 @@ export const SKY_CYCLES = Object.freeze({
      * clímax aunque quede poca canción. La Roca cae con ella, y correr esos segundos
      * hasta el alba es de lo que va el nivel. (Su luna y sus estrellas casi no se mueven:
      * registry.js.)
+     *
+     * CAE CUANDO SE LA PUEDE MIRAR (`openView`, T12.10): si el clímax pilla al Dino dentro
+     * de un túnel, cae en el cambio de la canción más cercano con la vista libre. Y su
+     * alba es corta: después de eso no vuelve a hacer un buen día.
      */
-    rockfall: Object.freeze({ kind: 'journey', rules: Object.freeze({ ...SKY_RULES, nightRateMax: 0.92 }), hours: SKY_HOURS }),
+    rockfall: Object.freeze({
+        kind: 'journey',
+        rules: Object.freeze({
+            ...SKY_RULES, nightRateMax: 0.92, dawnMinS: 6, dawnMaxS: 14, dawnFraction: 0.06, dawnFallbackS: 11,
+            openView: Object.freeze({ beforeS: 6, afterS: 4.5 }),
+        }),
+        hours: SKY_HOURS,
+    }),
 });
+
+/**
+ * Los modos que tapan el cielo: un pasillo con techo o un gigante delante. En los demás se
+ * ve entero; corriendo, además, hay ojos para mirarlo.
+ */
+export const COVERED_BY = Object.freeze(['flip', 'fly', 'echo']);
+
+/**
+ * El momento más cercano a `target` en el que se puede mirar el cielo: con la vista libre
+ * desde `beforeS` antes hasta `afterS` después y, si puede ser, corriendo hasta entonces.
+ *
+ * @param {readonly [number, number]} window  Entre qué instantes puede caer.
+ * @param {ReadonlyArray<number>} moments  Los cambios de la canción que hay entre ellos.
+ * @param {ReadonlyArray<{ t: number, mode: string }>} modes
+ * @returns {number | null}
+ */
+function viewAt(target, [soonest, latest], moments, modes, { beforeS, afterS }) {
+    const changes = [{ t: 0, mode: 'run' }, ...[...modes].sort((a, b) => a.t - b.t)];
+    const free = (from, to, ok) => changes.every((c, i) => (changes[i + 1]?.t ?? Infinity) <= from || c.t >= to || ok(c.mode));
+    const open = (mode) => !COVERED_BY.includes(mode);
+    // Si ningún cambio de la canción cae a cielo abierto, justo al salir de un túnel o antes de entrar.
+    const edges = changes.flatMap((c) => [c.t + beforeS, c.t - afterS]).filter((t) => t >= soonest && t <= latest);
+    const seen = (list) => list.filter((t) => free(t - beforeS, t + afterS, open));
+    return nearest(seen(moments).filter((t) => free(t - beforeS, t, (mode) => mode === 'run')), target) ?? nearest(seen(moments), target) ?? nearest(seen(edges), target);
+}
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -125,11 +161,11 @@ function nearest(list, target) {
 /**
  * Plan del cielo de un nivel.
  *
- * @param {{ sections?: Array<{ t: number, level?: number, climax?: boolean }>, fx?: Array<{ t: number, fx: string }>, durationSec: number }} input
- *   Los eventos `section` y `fx` del chart (las historias leen también los drops).
+ * @param {{ sections?: Array<{ t: number, level?: number, climax?: boolean }>, fx?: Array<{ t: number, fx: string }>, modes?: Array<{ t: number, mode: string }>, durationSec: number }} input
+ *   Los eventos `section`, `fx` y `mode` del chart (las historias leen también los drops).
  * @param {{ kind: 'journey', rules: typeof SKY_RULES, hours: typeof SKY_HOURS } | { kind: 'fixed', hour: number } | { kind: 'story', story: object }} [cycle]
  */
-export function planSky({ sections = [], fx = [], durationSec }, cycle = SKY_CYCLES.journey) {
+export function planSky({ sections = [], fx = [], modes = [], durationSec }, cycle = SKY_CYCLES.journey) {
     const D = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 1;
     if (cycle.kind === 'fixed') {
         return buildPlan(D, [{ t: 0, hour: cycle.hour }, { t: D, hour: cycle.hour }], {}, null);
@@ -149,7 +185,10 @@ export function planSky({ sections = [], fx = [], durationSec }, cycle = SKY_CYC
     const eveningFrom = long ? Math.max(R.minDayS, R.minDayFraction * D) : R.shortDayFraction * D;
     const eveningMin = long ? R.eveningMinS : Math.min(R.eveningMinS, Math.max(5, R.eveningMinFraction * D));
     const lastS = Math.min((H.sunrise - H.nightfall) / R.nightRateMax, R.nightMaxFraction * D);
-    const nightfall = placeAt(climax?.start ?? R.noClimaxFraction * D, eveningFrom + eveningMin, D - lastS, bounds);
+    const drop = climax?.start ?? R.noClimaxFraction * D;
+    const [soonest, latest] = [eveningFrom + eveningMin, D - lastS];
+    const moments = [...bounds, ...fx.map((f) => f.t), drop].filter((t) => t >= soonest && t <= latest);
+    const nightfall = (R.openView && viewAt(drop, [soonest, latest], moments, modes, R.openView)) ?? placeAt(drop, soonest, latest, bounds);
 
     // ---------- El atardecer que la prepara ----------
     const eveningTo = nightfall - eveningMin;
@@ -190,7 +229,7 @@ function placeDawn(D, bounds, deep, climax, rate, R, H) {
     const pace = Math.max(rate, (H.sunrise - deep.hour) / (D - deep.t));
     const earliest = deep.t + (H.firstLight - deep.hour) / pace;
     const after = climax !== null && climax.end < D ? Math.max(earliest, climax.end) : earliest;
-    const candidates = bounds.filter((b) => b >= after && D - b >= R.dawnMinS && D - b <= R.dawnMaxS);
+    const candidates = bounds.filter((b) => b >= after && b !== climax?.start && D - b >= R.dawnMinS && D - b <= R.dawnMaxS);
     if (candidates.length > 0) return candidates[candidates.length - 1];
     return Math.max(earliest, D - Math.min(R.dawnFallbackS, R.dawnFraction * D));
 }
@@ -249,6 +288,12 @@ function buildPlan(D, anchors, marks, journey, extra = {}) {
         return null;
     }
 
+    /** Segundos que faltan en `t` para que sean las `hour`: negativo si ya pasó, infinito si no va a llegar. */
+    function secondsUntil(hour, t) {
+        if (hour <= pts[0].hour) return -Infinity;
+        return (timeAtHour(hour) ?? Infinity) - t;
+    }
+
     const events = Object.freeze({
         eveningStart: marks.eveningStart ?? null,
         sunDown: journey ? timeAtHour(journey.H.sunDown) : null,
@@ -265,6 +310,7 @@ function buildPlan(D, anchors, marks, journey, extra = {}) {
         story: extra.story ?? null,
         hourAt,
         timeAtHour,
+        secondsUntil,
         /** Fase del cielo (clave de SKY_PHASES) en el instante `t`. */
         phaseAt: (t) => phaseOfHour(hourAt(t)),
         /**

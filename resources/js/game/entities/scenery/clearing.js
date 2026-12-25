@@ -13,6 +13,8 @@ const JUMP = 0.5;
 /** @param {ReadonlyArray<readonly [number, number]>} hours  Las horas (continuas) que tienen que verse. */
 export function createClearing(hours) {
     let last = null;
+    /** Segundos hasta una hora, si el plan de la canción lo dice; si no, al paso que lleva la hora. */
+    let until = null;
     let pace = 0;
     return {
         /**
@@ -26,8 +28,12 @@ export function createClearing(hours) {
             last = hour;
             return jumped;
         },
+        setForecast(fn) {
+            until = fn;
+        },
         /** Si una pieza que tarda `transitS` segundos en cruzar taparía algo de lo que hay que ver. */
         blocks(transitS) {
+            if (until !== null) return hours.some(([from, to]) => until(to) > 0 && until(from) <= transitS);
             return last !== null && hours.some(([from, to]) => last < to && last + pace * transitS >= from);
         },
     };

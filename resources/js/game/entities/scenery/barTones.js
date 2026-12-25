@@ -8,7 +8,7 @@
 //   ice      de día, columnas de escarcha, algo más claras que el cielo; al atardecer, la
 //            nieve que arde; de noche, una aurora: verde, cian y violeta;
 //   valley   de día, el aire claro sobre los montes; al atardecer, los últimos rayos, del melocotón
-//            de los graves al violeta de los agudos; de noche, brasas;
+//            de los graves al violeta de los agudos; de noche y en su alba, brasas;
 //   city     de día, el aire claro sobre los tejados; al atardecer, el sol en la calima; de
 //            noche, el resplandor de la ciudad: del rosa apagado al azul.
 //
@@ -40,8 +40,8 @@ export const BAR_TONES = Object.freeze({
             [9, '#eda37c', '#d08688', '#a270a2'], [16, '#d4ac90', '#b6a0b0', '#8a9ed2'], [30, '#5c9ae0', '#6cb0e4', '#88c6e8'],
         ]),
         dawn: keys([
-            [-18, '#a8482e', '#8a3450', '#543684'], [-10, '#b25c40', '#8c4866', '#564a94'], [-1.5, '#eca874', '#cc8488', '#8674b0'],
-            [4, '#ecb88c', '#ca9ea4', '#8c9ccc'], [14, '#80a8de', '#7eb4e6', '#94c8ea'], [30, '#5c9ae0', '#6cb0e4', '#88c6e8'],
+            [-18, '#a8482e', '#8a3450', '#543684'], [-10, '#b8502e', '#943850', '#5c3a80'], [-1.5, '#dc6e3e', '#b84c54', '#7c4682'],
+            [4, '#d86c40', '#a84858', '#7a4a80'], [18, '#cc6a44', '#9c4a5c', '#744c82'], [30, '#5c9ae0', '#6cb0e4', '#88c6e8'],
         ]),
     }),
     city: createLandLight({

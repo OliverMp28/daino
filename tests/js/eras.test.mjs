@@ -10,11 +10,12 @@ import assert from 'node:assert/strict';
 
 import { ERAS, JOURNEY_LINE, eraOf } from '../../resources/js/game/scenes/eras.js';
 import { SCENES } from '../../resources/js/game/scenes/registry.js';
-import { SKY_HOURS } from '../../resources/js/game/scenes/skyClock.js';
+import { SKY_HOURS, SKY_RULES } from '../../resources/js/game/scenes/skyClock.js';
+import { createSkyState, skyStateAt } from '../../resources/js/game/scenes/skyModel.js';
 import { catalogSections } from '../../resources/js/ui/catalogModel.js';
 import { supportsText } from '../../resources/js/ui/pixel/font.js';
 import { ICE_HERD, ICE_LAND } from '../../resources/js/game/entities/scenery/glacierPlan.js';
-import { ERUPTION, ROCK, VALLEY_CAST, VALLEY_LAND } from '../../resources/js/game/entities/scenery/valleyPlan.js';
+import { ERUPTION, IMPACT, ROCK, VALLEY_CAST, VALLEY_LAND } from '../../resources/js/game/entities/scenery/valleyPlan.js';
 import { COAST_SEA_LIFE, FLEET_CAST, ONE_DAY_SEA_LIFE, PIRATE_LAND } from '../../resources/js/game/entities/scenery/piratePlan.js';
 import { FIREWORKS } from '../../resources/js/game/entities/scenery/cityHours.js';
 import { BALLOON_CAST, CITY_CAST, CITY_LAND } from '../../resources/js/game/entities/scenery/cityPlan.js';
@@ -147,7 +148,28 @@ test('la Gran Roca cae con la noche cerrada: crece, no retrocede y destella una 
     }
     assert.equal(rises, 1, 'un solo destello');
     assert.equal(at(ROCK.along, SKY_HOURS.nightfall), 1, 'cae justo cuando cae la noche: con el clímax');
-    assert.ok(at(ERUPTION, 20) > 0.9 && at(ERUPTION, 14) < 0.12 && at(ERUPTION, 30.6) < 0.1);
+    assert.ok(at(ERUPTION, 20) > 0.9 && at(ERUPTION, 14) < 0.12);
+});
+
+test('después de la Roca el mundo no vuelve a ser el de antes', () => {
+    // Playtest (T12.10): al superar el nivel salía un día azul, con el volcán en calma y los
+    // dinosaurios otra vez comiendo. "Es como si el meteorito nunca hubiera caído."
+    const last = (curve) => curve.at(-1)[1];
+    assert.ok(last(ERUPTION) > 0.6, 'el volcán sigue ardiendo');
+    assert.ok(last(IMPACT.column.thin) > 0.7 && last(ROCK.glow) > 0.2, 'y se ve dónde cayó');
+    const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const day = skyStateAt(15, SCENES.valley, createSkyState());
+    for (const hour of [SKY_HOURS.sunrise, SKY_HOURS.sunrise + SKY_RULES.settleHours]) {
+        const s = skyStateAt(hour, SCENES.valley, createSkyState());
+        for (const part of ['top', 'mid', 'horizon']) {
+            assert.ok(luma(s.sky[part]) < luma(day.sky[part]) * 0.75, `${part} a las ${hour}: no se hace de día`);
+            assert.ok(s.sky[part][0] > s.sky[part][2] * (part === 'top' ? 0.8 : 1.15), `${part} a las ${hour}: granate, no azul`);
+        }
+        assert.ok(s.arc.ash > 0.9 && s.arc.embers > 0.3, 'cae ceniza');
+    }
+    // Las demás escenas siguen amaneciendo de verdad.
+    const city = skyStateAt(SKY_HOURS.sunrise, SCENES.city, createSkyState());
+    assert.ok(city.sky.top[2] > city.sky.top[0]);
 });
 
 test('la Ciudad: el tren pasa a su hora, el globo se va con el viento y los fuegos son con la noche', () => {

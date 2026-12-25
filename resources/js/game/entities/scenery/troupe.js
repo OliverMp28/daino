@@ -34,7 +34,7 @@ export function createTroupe(cast, widthOf) {
         task: '',
         since: 0,
     }));
-    const stage = { beat: beats.id, s: 0, W: 0, ground: 0, clock: 0, people };
+    const stage = { beat: beats.id, s: 0, W: 0, ground: 0, clock: 0, people, until: null };
     const want = { x: 0, pose: 'stand', gait: 'walk', face: 0, firm: false, place: false, sight: 1, air: false, up: null, hop: 0, voice: false, busy: false };
     let askedAt = -Infinity;
 
@@ -79,19 +79,21 @@ export function createTroupe(cast, widthOf) {
         /**
          * @param {number} hour
          * @param {number} dt
-         * @param {{ W: number, ground: number, still?: boolean }} view
-         *   `ground`: a qué velocidad se va el suelo; `still`: movimiento reducido, estampas quietas.
+         * @param {{ W: number, ground: number, still?: boolean, until?: ((hour: number) => number) | null }} view
+         *   `ground`: a qué velocidad se va el suelo; `still`: movimiento reducido, estampas quietas;
+         *   `until`: cuántos segundos faltan para una hora, si se sabe.
          */
-        advance(hour, dt, { W, ground, still = false }) {
+        advance(hour, dt, { W, ground, still = false, until = null }) {
             let settle = W !== stage.W;
             if (still) {
                 beats.settle(hour);
                 settle = true;
-            } else if (beats.advance(hour, dt)) settle = true;
+            } else if (beats.advance(hour, dt, until)) settle = true;
             stage.beat = beats.id;
             stage.s = beats.s;
             stage.W = W;
             stage.ground = ground;
+            stage.until = until;
             stage.clock += dt;
             // De golpe, dos vueltas: el sitio de uno puede salir del de otro que va detrás en la lista.
             if (settle) pass(0, true);

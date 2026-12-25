@@ -696,6 +696,57 @@ const J_MORNING = {
     ground: '#fffaf2',
 };
 const J_LATE_MORNING = { ...J_AFTERNOON, elev: 24, top: '#3f86d0', horizon: '#547fbc', haze: '#fff0c8', hazeAmt: 0.1 };
+// EL ALBA DE CENIZA (T12.10), la de la Prehistoria: allí solo amanece después de la Roca. El
+// humo tapa el cielo, el sol sale rojo y sin fuerza, y no llega a hacerse de día. (Un rojo
+// tirando a granate: con uno anaranjado detrás, dos paletas de efectos se confunden.)
+const ASH_FIRST_LIGHT = {
+    ...J_NIGHT,
+    elev: -12,
+    top: '#0b0c1e', mid: '#1e1432', horizon: '#421f32', haze: '#b04a30', hazeAmt: 0.26,
+    stars: 0.35,
+    cloudBody: '#2a2034', cloudRimTop: '#8c7c9c', cloudRimTopAmt: 0.15, cloudRimBottom: '#c05a38', cloudRimBottomAmt: 0.4, cloudCover: 0.75,
+    far: '#241a30', near: '#181224', rim: '#a8644c', rimAmt: 0.2,
+};
+const ASH_BLUE_DAWN = {
+    ...ASH_FIRST_LIGHT,
+    elev: -6,
+    top: '#160f24', mid: '#381a33', horizon: '#6a2840', haze: '#dc5030', hazeAmt: 0.22,
+    stars: 0.1,
+    cloudBody: '#3e2636', cloudRimTop: '#a88890', cloudRimTopAmt: 0.12, cloudRimBottom: '#e86838', cloudRimBottomAmt: 0.6, cloudCover: 0.85,
+    far: '#33202f', near: '#221622', rim: '#e07448', rimAmt: 0.3,
+    ground: '#ead8d6',
+    vignette: 0.26,
+};
+const ASH_PINK_DAWN = {
+    ...ASH_BLUE_DAWN,
+    elev: -1.5,
+    top: '#21152e', mid: '#54233e', horizon: '#862f50', haze: '#f0623c', hazeAmt: 0.2,
+    sunCore: '#ffc078', sunEdge: '#ff4526', sunGlow: '#ff6434', sunSize: 0.112, sunSlits: 0, sunHalo: 0.24, sunGlowAmt: 0.26,
+    stars: 0,
+    cloudBody: '#5c343e', cloudRimTop: '#c89c94', cloudRimTopAmt: 0.12, cloudRimBottom: '#ff8244', cloudRimBottomAmt: 0.7, cloudCover: 0.95,
+    far: '#452634', near: '#2e1a28', rim: '#fa8448', rimAmt: 0.4,
+    ground: '#eedcd6',
+    vignette: 0.25,
+};
+const ASH_SUNRISE = {
+    ...ASH_PINK_DAWN,
+    elev: 3.5,
+    top: '#2a1b38', mid: '#602a49', horizon: '#92365a', haze: '#ff7446', hazeAmt: 0.18,
+    sunCore: '#ffcc84', sunEdge: '#ff4e2a', sunGlow: '#ff7038', sunSize: 0.11, sunHalo: 0.26, sunGlowAmt: 0.28,
+    cloudBody: '#744048', cloudRimBottom: '#ff9450', cloudCover: 1,
+    far: '#563040', near: '#3a2230', rim: '#ff9252', rimAmt: 0.42,
+    ground: '#f0e0da',
+    vignette: 0.24,
+};
+const ASH_MORNING = {
+    ...ASH_SUNRISE,
+    elev: 18,
+    top: '#35203a', mid: '#64304c', horizon: '#98425a', haze: '#ff8250', hazeAmt: 0.16,
+    sunSize: 0.09,
+    cloudBody: '#824e50',
+    far: '#613a46', near: '#432a36',
+    ground: '#f2e4de',
+};
 
 // ---------------------------------------------------------------------------
 // La paleta "urban" de la Ciudad (T12.8): un día de verano con la calima clara, un ocaso
@@ -784,7 +835,7 @@ const U_LATE_MORNING = { ...U_AFTERNOON, elev: 24, top: '#3e88d4', horizon: '#4e
  *   synthwave  La de siempre: día azul intenso, ocaso synthwave y noche de neón.
  *   golden     La de One Day (T02.6): teal y oro, sol sin rendijas.
  *   glacial    La de la Era glacial (T12.2): día celeste, ocaso rosa, noche de luna.
- *   amber      La de la Prehistoria (T12.5): día dorado, ocaso naranja, noche con brasas.
+ *   amber      La de la Prehistoria (T12.5): día dorado, ocaso naranja, noche con brasas, alba de ceniza.
  *   urban      La de la Ciudad (T12.8): día de verano, ocaso de melocotón, noche azul marino.
  */
 export const SKY_PALETTES = Object.freeze({
@@ -802,7 +853,7 @@ export const SKY_PALETTES = Object.freeze({
     }),
     amber: compilePalette({
         evening: [J_NIGHT, J_DUSK, J_BLUE_HOUR, J_SUN_DOWN, J_SUNSET, J_GOLDEN, J_LATE_AFTERNOON, J_AFTERNOON, J_NOON],
-        morning: [J_NIGHT, J_FIRST_LIGHT, J_BLUE_DAWN, J_PINK_DAWN, J_SUNRISE, J_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
+        morning: [J_NIGHT, ASH_FIRST_LIGHT, ASH_BLUE_DAWN, ASH_PINK_DAWN, ASH_SUNRISE, ASH_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
     }),
     urban: compilePalette({
         evening: [U_NIGHT, U_DUSK, U_BLUE_HOUR, U_SUN_DOWN, U_SUNSET, U_GOLDEN, U_LATE_AFTERNOON, U_AFTERNOON, U_NOON],

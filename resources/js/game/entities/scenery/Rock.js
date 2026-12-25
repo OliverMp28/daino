@@ -3,7 +3,7 @@
 //
 // Por la tarde es una luz con una cola corta que no estaba; al atardecer crece y cruza el
 // cielo; cae detrás de los montes justo con el clímax (la noche cerrada: skyClock.js) y
-// deja un resplandor que se apaga durante la noche. Por dónde y cuándo, en valleyPlan.js
+// deja un resplandor que ya no se apaga del todo. Por dónde y cuándo, en valleyPlan.js
 // (ROCK), por la hora del cielo: no sigue al beat y destella UNA vez. El golpe, en Impact.js.
 //
 // Va detrás de los montes. La misma capa, puesta delante del agua (`params.water`), pinta la
@@ -138,6 +138,7 @@ export function createRockLayer(def, view) {
     }).reverse();
     const head = sprite(texture(1));
     head.tint = 0xfff8dc;
+    const comet = [head, halo, ...tail];
     let flashes = true;
     const impact = createImpact({ flashes: () => flashes });
     impact.node.visible = false;
@@ -171,7 +172,7 @@ export function createRockLayer(def, view) {
         if (hour === null) return;
         const k = trackAt(ROCK.along, hour);
         const seen = k > 0 && k < 1;
-        for (const s of [head, halo, ...tail]) if (s.visible !== seen) s.visible = seen;
+        for (const s of comet) if (s.visible !== seen) s.visible = seen;
         impact.node.position.set(snap(ROCK.path.to[0] * W), groundY - rise);
         impact.draw(since);
         const burn = trackAt(ROCK.glow, hour);

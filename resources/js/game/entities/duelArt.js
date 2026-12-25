@@ -192,10 +192,13 @@ const recolor = (rows, map) => rows.map((r) => [...r].map((c) => map[c] ?? c).jo
 const HOT = Object.freeze({ 5: 'Q', 6: 'Q', 7: '5', ':': '6', C: 'Q', P: '^' });
 const GOLD = Object.freeze({ 5: 'Q', 6: '$', 7: '$', ':': '+', C: 'Q', P: 'Q' });
 
-/** El aro donde se devuelven, en blanco: el color lo pone el tinte. */
-const RING_R = 9;
-const ring = () => Array.from({ length: 2 * RING_R + 1 }, (_, y) => Array.from({ length: 2 * RING_R + 1 }, (__, x) => (
-    Math.abs(Math.hypot(x - RING_R, y - RING_R) - (RING_R - 0.8)) < 0.95 ? 'W' : '.'
+/**
+ * El aro donde se devuelven, en blanco: el color lo pone el tinte. El de las rojas es del
+ * tamaño de la roca (T16.10): se ve que esa hay que clavarla, sin fiarlo solo al color.
+ */
+const RING_R = Object.freeze({ ring: 9, ringTight: 7 });
+const ring = (r) => Array.from({ length: 2 * r + 1 }, (_, y) => Array.from({ length: 2 * r + 1 }, (__, x) => (
+    Math.abs(Math.hypot(x - r, y - r) - (r - 0.8)) < 0.95 ? 'W' : '.'
 )));
 
 /** El rugido: un arco que se abre. */
@@ -218,7 +221,7 @@ export function duelDrawings() {
         out[`${name}Hot`] = cells(HOT);
         out[`${name}Gold`] = cells(GOLD);
     }
-    out.ring = outlined(ring());
+    for (const [name, r] of Object.entries(RING_R)) out[name] = outlined(ring(r));
     for (const [name, word] of [['key', 'Espacio'], ['touch', 'Toca']]) {
         out[name] = capRows(word);
         out[`${name}Down`] = capRows(word, true);

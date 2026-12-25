@@ -43,6 +43,8 @@ export function createScenery(viewport, scene, opts = {}) {
     /** Elementos apagados desde el panel dev: sobreviven a un cambio de escena. */
     const hidden = new Set();
     let lastState = null;
+    /** Cuánto falta para una hora del cielo, si se sabe (T12.10). */
+    let forecast = null;
     /** Horizonte del cielo de la escena sobre el suelo (T02.2): lo usan el mar, las islas y el faro. */
     let horizonRise = 0;
     /** Cuánto tiembla el fondo (T12.9: el golpe de la Gran Roca). El suelo por el que se corre, nunca. */
@@ -92,6 +94,7 @@ export function createScenery(viewport, scene, opts = {}) {
         for (const l of layers) {
             l.setDetail?.(detail);
             l.setFlashes?.(flashes);
+            l.setForecast?.(forecast);
         }
         if (lastState) for (const l of layers) l.light(lastState);
     }
@@ -139,6 +142,13 @@ export function createScenery(viewport, scene, opts = {}) {
         light(state) {
             lastState = state;
             for (let i = 0; i < layers.length; i++) layers[i].light(state);
+        },
+
+        /** Cuántos segundos faltan para una hora del cielo (null, no se sabe): lo dice el plan de la canción. */
+        setForecast(until) {
+            if (until === forecast) return;
+            forecast = until;
+            for (const l of layers) l.setForecast?.(until);
         },
 
         /** Cambia de escena: otras capas, mismo dino ambiente. */

@@ -18,6 +18,8 @@ const JUMP = Object.freeze({ ahead: 0.5, back: 0.05 });
  * @property {string} id
  * @property {number} hour    Desde qué hora (continua: las 5:00 son 29), si el anterior ya se ha visto.
  * @property {number} [minS]  Lo que dura como poco.
+ * @property {{ hour: number, leadS: number }} [before]  Aunque no sea su hora, cuando falten `leadS`
+ *   segundos para esta otra: lo que tiene que haber pasado antes de que acabe la canción.
  */
 
 /** @param {ReadonlyArray<Beat>} beats  En orden; el primero vale desde siempre. */
@@ -40,9 +42,10 @@ export function createBeats(beats) {
         /**
          * @param {number} hour
          * @param {number} dt
+         * @param {((hour: number) => number) | null} [until]  Cuántos segundos faltan para una hora, si se sabe.
          * @returns {boolean}  Si se ha llegado de golpe: hay que colocarlo todo en su sitio.
          */
-        advance(hour, dt) {
+        advance(hour, dt, until = null) {
             if (last === null || hour - last > JUMP.ahead || hour < last - JUMP.back) {
                 settle(hour);
                 return true;
@@ -50,7 +53,8 @@ export function createBeats(beats) {
             last = hour;
             s += dt;
             const next = beats[index + 1];
-            if (next !== undefined && hour >= next.hour && s >= (beats[index].minS ?? 0)) {
+            const due = next !== undefined && (hour >= next.hour || (until !== null && next.before !== undefined && until(next.before.hour) <= next.before.leadS));
+            if (due && s >= (beats[index].minS ?? 0)) {
                 index++;
                 s = 0;
             }

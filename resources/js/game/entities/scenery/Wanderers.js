@@ -116,6 +116,7 @@ export function wanderersLayer(cast) {
         let groundY = view.groundY;
         let hour = null;
         let worldSpeed = 0;
+        let until = null;
         /** Segundos que lleva la escena. */
         let clock = 0;
         /** Cuándo se pidió la última respuesta, y cuántas van. */
@@ -155,7 +156,7 @@ export function wanderersLayer(cast) {
         const arc = { size: 0, dx: 0, alpha: 0 };
         /** Lo que hace cada uno en su historia (troupe.js). */
         function follow(dt) {
-            troupe.advance(hour, dt, { W, ground: worldSpeed * cast.parallax, still: view.still === true });
+            troupe.advance(hour, dt, { W, ground: worldSpeed * cast.parallax, still: view.still === true, until });
             people.forEach((p, k) => {
                 const now = troupe.people[k];
                 const { who: name } = p.actor;
@@ -241,6 +242,9 @@ export function wanderersLayer(cast) {
                 for (const p of people) p.sprites.forEach((s, i) => { s.tint = tints[i]; });
                 if (cast.voice !== undefined) for (const s of arcs.flat()) s.tint = rgbToNumber(Array.from(colors[cast.voice.tone], (v) => v + (1 - v) * VOICE_LIGHT));
                 update(0);
+            },
+            setForecast(fn) {
+                until = fn;
             },
             answer() {
                 askedAt = clock;

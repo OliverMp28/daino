@@ -28,6 +28,9 @@ const GLACIER_LANES = Object.freeze({
     }),
     coast: lane({
         lift: 34, parallax: 0.115, haze: 0, period: 6100, mist: { amount: 0, reach: 1 }, reflect: true, yields: OPEN_ICE,
+        // Antes de que la cría se caiga se pasa por delante de la cueva de la lumbre: la hay esa
+        // tarde en todas las canciones, y ya ha quedado atrás cuando empieza lo otro.
+        cameo: Object.freeze({ piece: 'haven', by: 17.75, clearOf: (W) => Math.max(0, calfOut(W) - 30) }),
         items: [['haven', 190], ['floesB', 1080], ['bergSmall', 1500], ['point', 1950], ['floesA', 2560], ['forest', 3100], ['bergWide', 3900], ['floesB', 4300], ['bergSmall', 4800], ['floesA', 5300]],
     }),
 });
@@ -133,6 +136,8 @@ const FAMILY = Object.freeze({
     out: Object.freeze({ at: 0.66, second: -128, mother: -250, calf: -322 }),
     home: Object.freeze({ at: 0.8, second: -126, calf: -204, mother: -302 }),
 });
+/** Dónde va la cría de día, y donde se cae. */
+const calfOut = (W) => FAMILY.out.at * W + FAMILY.out.calf;
 /** Dónde espera la cría cuando está sola, en fracción del ancho. */
 const ALONE_AT = 0.46;
 /** A qué distancia de la cría sale la madre de la niebla, y la que hay entre las dos al tocarse. */
@@ -225,17 +230,16 @@ const lost = Object.freeze({
     who: 'calf', phase: 0.4, role: 'calf',
     act({ beat, s, W, clock, people }, want, self) {
         const mother = people[BACK.mother];
-        const home = FAMILY.out.at * W + FAMILY.out.calf;
         want.x = ALONE_AT * W;
         want.busy = true;
         if (beat === 'together') {
             const t = clock % DAWDLE.everyS;
             want.busy = false;
-            want.x = home;
+            want.x = calfOut(W);
             want.pose = t < DAWDLE.from || t > DAWDLE.until ? 'walk' : t < DAWDLE.to ? 'stand' : 'run';
             if (want.pose === 'run') want.hop = hopping(t, 5);
         } else if (beat === 'stumble') {
-            want.x = home;
+            want.x = calfOut(W);
             want.pose = s < 3.4 ? 'down' : 'stand';
             want.face = 1;
             want.firm = true;
@@ -306,5 +310,5 @@ export const ICE_HERD = Object.freeze({
     actors: Object.freeze([grown('mother', 0.61), grown('second', 0.33), grown('lead', 0), lost]),
 });
 
-/** Lumbre de la cueva: se enciende al anochecer (elevación del sol, en grados) y tiembla. */
-export const HEARTH = Object.freeze({ onAtElev: 3, fullAtElev: -4, color: 0xff8a3c, wall: 0.8, halo: 0.2, frameS: 0.13 });
+/** Lumbre de la cueva: se enciende al caer la tarde (elevación del sol, en grados) y tiembla. */
+export const HEARTH = Object.freeze({ onAtElev: 32, fullAtElev: 23, color: 0xff8a3c, wall: 0.8, halo: 0.2, dark: Object.freeze({ color: 0x1a1030, amount: 0.86 }), frameS: 0.13 });

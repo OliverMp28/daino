@@ -296,6 +296,8 @@ export const CHARGE_MODE = Object.freeze({
  *               pulsa al ver SALIR la roca, y eso en Difícil cae dos décimas antes del golpe.
  *   restS       Lo que tarda en volver a rugir quien ha rugido al aire. Más que la ventana
  *               de una roca: aporreando, alguna pasa entre dos rugidos.
+ *   hoarseAt    Al tercer rugido al aire que no se compensa con una roca devuelta…
+ *   hoarseS     …se tarda más: sin rocas rojas (Normal), aporreando se pasaba una de cada tres.
  *   doubleTapS  Como en la embestida: el mismo dedo que rebota no cuenta.
  *   hardMs      Lo que perdonan, por cada lado, las rocas que hacen de acento.
  */
@@ -304,6 +306,8 @@ export const ECHO_MODE = Object.freeze({
     leadS: 0.15,
     earlyS: 0.22,
     restS: 0.42,
+    hoarseAt: 3,
+    hoarseS: 0.55,
     doubleTapS: 0.1,
     hardMs: Object.freeze([120, 105, 95, 85, 75, 68, 62, 56, 51, 47, 43]),
 });
@@ -780,7 +784,14 @@ function shards() {
         SHARD: shard(...plain, { role: 'echo' }),
         SHARD_SOFT: shard(...plain, { role: 'rehearsal', harmless: true }),
     };
-    for (const ms of ECHO_MODE.hardMs) out[`SHARD_HARD_${ms}`] = shard(ms, ms, { role: 'accent', accentOf: 'SHARD', precision: true, body: 'P' });
+    for (const ms of ECHO_MODE.hardMs) out[`SHARD_HARD_${ms}`] = shard(ms, ms, {
+        role: 'accent', accentOf: 'SHARD', precision: true, body: 'P',
+        hint: {
+            id: 'hardRock', label: 'Roca roja', color: 0xff5d7e,
+            keys: 'El aro se hace pequeño: pulsa solo cuando la roca lo llene', touch: 'El aro se hace pequeño: toca solo cuando la roca lo llene',
+            early: 'Demasiado pronto: las rojas no perdonan. Espera a que llene el aro pequeño.',
+        },
+    });
     return out;
 }
 

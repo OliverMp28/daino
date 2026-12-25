@@ -338,15 +338,21 @@ export const SCENES = deepFreeze({
         era: 'prehistory',
         kind: 'ambient',
         selectable: true,
-        blurb: 'El valle de Daino: dinosaurios a la orilla, un volcán y, con el clímax, la noche que cayó la Gran Roca.',
+        blurb: 'El valle de Daino la noche que cayó la Gran Roca. Después ya nada es igual: ceniza, lava y un alba roja.',
         palette: 'amber',
         cycle: 'rockfall',
         menuHour: 17.9,
         horizonRise: COAST_HORIZON,
         wardrobe: 'prehistory',
         sea: { deep: '#12606c', night: '#0c2c3e', bright: [0.92, 0.86] },
+        // Lo que cambia, cambia para siempre (T12.10): al superar el nivel el cielo sigue
+        // cubierto, el volcán arde y cae ceniza. Con un amanecer azul parecía que la Roca no
+        // hubiera caído (playtest).
+        overcast: { tint: '#4a2034', mix: 0.25, dark: 0.06 },
         arc: {
-            embers: [[13, 0], [19.5, 0], [19.8, 1], [26, 0.7], [28.5, 0.2], [29.5, 0]],
+            overcast: [[19.55, 0], [21, 0.4], [28, 0.5], [30, 0.3], [31, 0.3]],
+            embers: [[13, 0], [19.5, 0], [19.8, 1], [26, 0.75], [29, 0.5], [31, 0.45]],
+            ash: [[19.9, 0], [22, 0.45], [28.5, 1], [31, 1]],
         },
         ...SKY,
         // Su noche puede durar unos segundos (ciclo `rockfall`): la luna y las estrellas
@@ -366,6 +372,7 @@ export const SCENES = deepFreeze({
             { type: 'valley', id: 'valleyLagoon', label: 'Islotes', params: { lane: 'lagoon' } },
             { type: 'valley', id: 'valleyBank', label: 'Ribera cercana', params: { lane: 'bank' } },
             CLOUDS,
+            { type: 'snow', id: 'ash', label: 'Ceniza', params: { arc: 'ash', color: 0xb0a0a2, count: 110, fallPxS: [16, 40], swayPxS: 20, parallax: [0.1, 0.4], nearShare: 0.3 } },
             { type: 'snow', id: 'embers', label: 'Brasas', params: { arc: 'embers', color: 0xff8a3c, count: 70, fallPxS: [22, 54], swayPxS: 26, parallax: [0.12, 0.45], nearShare: 0.3 } },
             { type: 'ground', id: 'ground', label: 'Hierba', params: { sprite: 'groundGrass' } },
         ],

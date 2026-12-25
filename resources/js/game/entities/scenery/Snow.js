@@ -7,8 +7,8 @@
 // color es el del cielo casi blanco (`state.arc.snowColor`): de noche, azulados;
 // al atardecer, rosados.
 //
-// Las BRASAS del volcán (T12.5) son lo mismo con otra curva (`params.arc`) y su propio
-// color (`params.color`).
+// Las BRASAS del volcán (T12.5) y la CENIZA (T12.10) son lo mismo con otra curva
+// (`params.arc`) y su propio color (`params.color`).
 //
 // Con reduced motion (`view.still`) se quedan quietos. Se carga bajo demanda con
 // la escena.
@@ -26,7 +26,7 @@ const FLAKE = Object.freeze(['Q']);
 const FAR_SCALE = 0.5;
 
 /**
- * @param {{ id: string, params: { count: number, fallPxS: [number, number], swayPxS: number, parallax: [number, number], nearShare: number, arc?: 'snow' | 'embers', color?: number } }} def
+ * @param {{ id: string, params: { count: number, fallPxS: [number, number], swayPxS: number, parallax: [number, number], nearShare: number, arc?: 'snow' | 'embers' | 'ash', color?: number } }} def
  * @param {{ width: number, height: number, groundY: number, still?: boolean }} view
  */
 export function createSnowLayer(def, view) {

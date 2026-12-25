@@ -36,7 +36,6 @@ import { DUEL, RING_X, duelsOf, fistLift, giantAt, giantX, shardAt, turnAt } fro
 import { DINO_CENTER_X } from '../../resources/js/game/systems/geometry.js';
 import { buildChart } from '../../resources/js/game/levels/charter.js';
 import { buildMusicModel } from '../../resources/js/game/levels/musicModel.js';
-import { ACCENT_RULES } from '../../resources/js/game/levels/accents.js';
 import { MODE_CASTING } from '../../resources/js/game/levels/modePlan.js';
 import { DIFFICULTY_PROFILES } from '../../resources/js/game/levels/difficulty.js';
 import { CHART_FORMAT_VERSION, normalizeChart } from '../../resources/js/game/levels/chartFormat.js';
@@ -93,6 +92,18 @@ test('cualquier botón ruge, un instante; al aire cansa y devolver no; lo pulsad
     let roars = 0;
     for (let k = 0; k < 30; k++) { integrateBody(body, PHYSICS_STEP_S, GROUND); if (body.chargeT > 0) roars++; }
     assert.equal(roars, 1, 'lo pulsado poco antes de descansar no se pierde');
+
+    // Aporrear: al tercer rugido al aire, ronco; cada roca devuelta quita uno.
+    const hasty = duellist();
+    const miss = () => { applyInput(hasty, 'jump'); step(hasty, 0.03); const tired = hasty.restT; step(hasty, 1); return tired; };
+    assert.deepEqual([miss(), miss(), miss(), miss()].map((s) => s > ECHO_MODE.restS), [false, false, true, true]);
+    applyInput(hasty, 'jump');
+    strike(hasty, 0.1);
+    step(hasty, 0.2);
+    applyInput(hasty, 'jump');
+    strike(hasty, 0.1);
+    step(hasty, 0.2);
+    assert.ok(miss() <= ECHO_MODE.restS, 'y quien vuelve a acertar, como nuevo');
 });
 
 test('se entra venga de donde venga y se sale a pie; el panel sabe si fue por adelantarse', () => {
@@ -261,10 +272,13 @@ test('el ritmo es de la canción: se responde en un golpe que se oye, en el siti
         // La primera enseña: en el pulso.
         for (const h of duel.hits.filter((x) => x.round === 0)) assert.ok(model.beats.some((b) => Math.abs(b - h.t) < 0.01), `${label}: ${h.t} fuera del pulso`);
         const hard = duel.hits.filter((h) => h.hard).length;
-        assert.ok(hard <= Math.ceil(ACCENT_RULES.maxShare.echo * duel.hits.length), `${label}: ${hard} duras`);
+        assert.ok(hard <= Math.ceil(rule.hardShare * duel.hits.length), `${label}: ${hard} duras`);
         // Sin sorpresas: ni la de ensayo ni la primera que cuenta llevan una dura; la última, sí.
         assert.ok(duel.hits.every((h) => !h.hard || h.round >= MODE_CASTING.echo.plainRounds), `${label}: una dura demasiado pronto`);
-        assert.ok(hard > 0 && duel.hits.some((h) => h.hard && h.round >= duel.rounds.length - 2), `${label}: va a más`);
+        if (rule.hardShare > 0) assert.ok(hard > 0 && duel.hits.some((h) => h.hard && h.round >= duel.rounds.length - 2), `${label}: va a más`);
+        // En Normal, ninguna: quien ha aprendido con las azules pulsa al verla llegar, y con una
+        // roja eso es perder siempre en el mismo sitio (playtest, T16.10).
+        assert.equal(hard > 0, d >= 4, `${label}: ${hard} duras`);
     }
     // Más dificultad, más golpes y menos rato para mirar.
     const count = async (d) => (await chartOf('whats-up-danger', d)).chart.events.filter(isShard).length;
@@ -282,19 +296,26 @@ test('ni regalado ni injusto: lo pasa quien lleva el ritmo, a quien pulsa a ojo 
         const modes = toSimModes(chart.events);
         const level = toSimObstacles(chart.events.filter(isShard));
         const t0 = modes.find((m) => m.mode === 'echo').t;
-        const rate = (errorS, runs = 80) => {
+        const rate = (errorS, runs = 80, biasS = 0) => {
             let ok = 0;
             for (let r = 0; r < runs; r++) {
-                const off = level.map(() => errorS * gauss());
+                const off = level.map(() => biasS + errorS * gauss());
                 if (simulateRun(level, speed, { modes, pressOffset: (i) => off[i] }).ok) ok++;
             }
             return ok / runs;
         };
         const good = rate(0.03);
         assert.ok(good >= least, `${slug} d${d}: con ±30 ms lo pasa el ${Math.round(100 * good)} %`);
-        // Con ±45 ms se nota: en el playtest, con las duras repartidas al azar, era "muy fácil".
-        const loose = rate(0.045);
-        assert.ok(loose > 0.35 && loose < 0.94, `${slug} d${d}: con ±45 ms lo pasa el ${Math.round(100 * loose)} %`);
+        // Con ±45 ms se nota: en el playtest, con las duras repartidas al azar, era "muy fácil". En
+        // Normal, que no las tiene, se nota a quien pulsa a ojo.
+        const [least2, most, errorS] = d === 3 ? [0.4, 0.94, 0.075] : [0.35, 0.94, 0.045];
+        const loose = rate(errorS);
+        assert.ok(loose > least2 && loose < most, `${slug} d${d}: con ±${errorS * 1000} ms lo pasa el ${Math.round(100 * loose)} %`);
+        if (d === 3) {
+            // Quien va siempre algo pronto, porque pulsa al ver la roca entrar, también lo pasa.
+            const eager = rate(0.03, 80, -0.09);
+            assert.ok(eager > 0.9, `${slug}: adelantándose 90 ms lo pasa el ${Math.round(100 * eager)} %`);
+        }
         for (const every of [0.1, 0.13, 0.2, 0.3, 0.42]) {
             for (let k = 0; k < 4; k++) {
                 const taps = [];
@@ -307,7 +328,7 @@ test('ni regalado ni injusto: lo pasa quien lleva el ritmo, a quien pulsa a ojo 
     // Ensayar durante la llamada no cuesta nada: se descansa de sobra antes de la primera.
     const { chart } = await chartOf('mi-fiesta', 4);
     const [duel] = duelsIn(chart);
-    for (const h of duel.hits) if (h.nth === 0) assert.ok(h.t - duel.rounds[h.round].askT > ECHO_MODE.restS, `ronda ${h.round}`);
+    for (const h of duel.hits) if (h.nth === 0) assert.ok(h.t - duel.rounds[h.round].askT > ECHO_MODE.hoarseS, `ronda ${h.round}`);
 });
 
 test('lo que se ve no miente: una roca arde justo mientras un rugido la devuelve, y llega cuando choca', () => {

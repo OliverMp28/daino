@@ -7,7 +7,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { SKY_CYCLES, SKY_HOURS, SKY_RULES, planSky } from '../../resources/js/game/scenes/skyClock.js';
+import { COVERED_BY, SKY_CYCLES, SKY_HOURS, SKY_RULES, planSky } from '../../resources/js/game/scenes/skyClock.js';
+import { MOVEMENT_MODES } from '../../resources/js/game/systems/modes/index.js';
 import { playEndSec } from '../../resources/js/game/systems/runEnd.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -17,7 +18,8 @@ const BAKED = path.join(ROOT, 'database/seeds/official/baked');
 function official(slug) {
     const j = JSON.parse(readFileSync(path.join(BAKED, `${slug}.json`), 'utf8'));
     const durationSec = playEndSec(j.chart, j.audio.durationSec);
-    return { sections: j.chart.events.filter((e) => e.type === 'section' && e.t < durationSec), durationSec };
+    const of = (type) => j.chart.events.filter((e) => e.type === type && e.t < durationSec);
+    return { sections: of('section'), fx: of('fx'), modes: of('mode'), durationSec };
 }
 
 /** Lo más deprisa que corre el cielo, en horas por segundo. */
@@ -64,9 +66,41 @@ test('HOPE: la noche cae con su clímax, y lo que pasa de noche se ve jugando', 
     assert.ok(plan.timeAtHour(20.25) < 32, 'el errante ya ha salido del agua');
 });
 
-test('Running With the Wolves: su clímax llega a segundos del final; la Roca cae con él y aun así amanece', () => {
+test('la Roca cae cuando se la puede mirar: ni dentro de un pasillo ni en mitad de un duelo', () => {
+    // Playtest (T12.10): caía con el Dino en el propulsor, y se la veía cuando ya había estallado.
+    const { beforeS, afterS } = SKY_CYCLES.rockfall.rules.openView;
+    for (const file of readdirSync(BAKED).filter((f) => f.endsWith('.json'))) {
+        const input = official(file.replace('.json', ''));
+        const plan = planSky(input, SKY_CYCLES.rockfall);
+        const at = plan.events.nightfall;
+        const modeAt = (t) => input.modes.filter((m) => m.t <= t).at(-1)?.mode ?? 'run';
+        for (let t = at - beforeS + 0.01; t < at + afterS - 0.01; t += 0.1) assert.ok(!COVERED_BY.includes(modeAt(t)), `${file}: cae a los ${at.toFixed(1)} y a los ${t.toFixed(1)} hay ${modeAt(t)}`);
+        assert.ok(plan.events.dawnStart - at > 8, `${file}: la noche se ve`);
+    }
+    // Todo modo con techo la tapa: uno nuevo tiene que estar en la lista.
+    for (const [id, mode] of Object.entries(MOVEMENT_MODES)) {
+        if (mode.corridor) assert.ok(COVERED_BY.includes(id), id);
+    }
+    for (const id of COVERED_BY) assert.ok(MOVEMENT_MODES[id], id);
+    // Sin un cambio de la canción a cielo abierto, justo antes de entrar en el túnel.
+    const boxed = planSky({ sections: [{ t: 0 }, { t: 100, climax: true }, { t: 130 }], modes: [{ t: 100, mode: 'fly' }, { t: 130, mode: 'run' }], durationSec: 160 }, SKY_CYCLES.rockfall);
+    near(boxed.events.nightfall, 100 - afterS, 1e-9);
+});
+
+test('cuánto falta para una hora: en segundos, negativo si ya pasó y sin fin si no va a llegar', () => {
+    const plan = planSky(official('time'));
+    near(plan.secondsUntil(SKY_HOURS.nightfall, 100), plan.events.nightfall - 100, 1e-9);
+    assert.ok(plan.secondsUntil(SKY_HOURS.nightfall, 120) < 0);
+    assert.equal(plan.secondsUntil(8, 0), -Infinity);
+    assert.equal(plan.secondsUntil(40, 0), Infinity);
+});
+
+test('Running With the Wolves: la Roca cae en la calma de antes del propulsor, y su clímax se corre aún de noche', () => {
     const input = official('running-with-the-wolves');
-    near(planSky(input, SKY_CYCLES.rockfall).events.nightfall, 146.649);
+    const plan = planSky(input, SKY_CYCLES.rockfall);
+    near(plan.events.nightfall, 129.1, 0.1);
+    const climax = input.sections.find((s) => s.climax).t;
+    assert.ok(plan.events.dawnStart > climax + 3 && input.durationSec - plan.events.dawnStart > 6);
     // En otra escena la noche no corre tanto: cae en el drop anterior.
     near(planSky(input).events.nightfall, 134.9, 0.1);
 });

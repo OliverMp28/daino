@@ -249,6 +249,7 @@ export class GameSession {
             {
                 sections: this.chart.events.filter((e) => e.type === 'section' && e.t < this._playEndSec),
                 fx: this.chart.events.filter((e) => e.type === 'fx' && e.t < this._playEndSec),
+                modes: this.chart.events.filter((e) => e.type === 'mode'),
                 durationSec: this._playEndSec,
             },
             sceneCycle(this.engine.getScene?.() ?? resolveScene()),
@@ -268,6 +269,9 @@ export class GameSession {
         this._skyEpilogue = null;
         /** Hora del cielo que se está viendo (de ella arranca el epílogo). */
         this._skyHourNow = this._sky.hourAt(this.startAt);
+        this._skySongT = this.startAt;
+        /** Para lo que pasa detrás: cuánto falta para una hora del cielo. */
+        this._skyUntil = (hour) => this._sky.secondsUntil(hour, this._skySongT);
         // Marchas y acelerones (afinado de velocidad).
         this._speedCues = createSpeedCues(this.chart, this._speed);
         this._gearMomentAt = Infinity;
@@ -500,7 +504,7 @@ export class GameSession {
             intensity: this._director.intensity, climax: 0, build: 0, calm: 0, hue: 0, flash: 0,
             lines: 0, hush: 0, clearAbove: 0,
         });
-        this.engine.setSkyHour?.(this._skyHourNow);
+        this.engine.setSkyHour?.(this._skyHourNow, this._skyUntil);
 
         // Input. Las pulsaciones NO se aplican al leerse: se fechan en tiempo de
         // canción y cada paso de física aplica las suyas (ver inputTimeline.js).
@@ -802,8 +806,9 @@ export class GameSession {
             this._kicked = kick > 0;
         }
 
+        this._skySongT = shownTime;
         this._skyHourNow = this._sky.hourAt(shownTime);
-        this.engine.setSkyHour?.(this._skyHourNow);
+        this.engine.setSkyHour?.(this._skyHourNow, this._skyUntil);
         // Lo que la partida sabe de la música en este fotograma. Qué efecto hace
         // qué con ello lo decide el director (fx/director.js).
         //   - Con el pasillo de un modo en pantalla, las líneas de velocidad se
@@ -861,7 +866,11 @@ export class GameSession {
         // lo conoce se anuncia igual, un par de compases antes. También dentro de un
         // modo: hasta el T14 solo corriendo, y ni el muro duro ni la pinza se explicaban nunca.
         let mechanic = null;
-        if (state !== 'warn' && turn === null) {
+        if (turn === 'call') {
+            // En un duelo se explica mientras toca él: es cuando hay tiempo de leer.
+            const round = this._duels.flatMap((d) => d.rounds).find((r) => shownTime < r.endT);
+            mechanic = this._mechanicCues.find((c) => c.t > round.callT && c.t <= round.endT) ?? null;
+        } else if (state !== 'warn' && turn === null) {
             const ahead = Math.max(MODE_FX.warnMinS, MODE_FX.warnBeats * beat);
             mechanic = this._mechanicCues.find((c) => shownTime >= c.t - ahead && shownTime <= c.t + 0.3) ?? null;
         }

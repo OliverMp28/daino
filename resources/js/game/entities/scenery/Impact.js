@@ -6,7 +6,7 @@
 //   un destello, el único; un HAZ rojo que sube hasta arriba y se deshace despacio; la ONDA,
 //   que cruza los montes, enciende el volcán, hace temblar la orilla y echa a correr a todos;
 //   piedras ardiendo que vuelven a caer; y una COLUMNA de humo encendida por debajo, que
-//   sigue ahí toda la noche y se deshace con el día.
+//   sigue ahí hasta que acaba la canción.
 //
 // Todo detrás de los montes y sobre el horizonte: nunca en la franja donde se juega. Lo
 // monta la capa de la Roca (Rock.js).
@@ -30,6 +30,8 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const BEAMS = Object.freeze([5, 9, 14, 20, 27]);
 const BEAM_TALL = 250;
 const PUFFS = Object.freeze([9, 13, 17, 21]);
+/** Desde que la columna ha crecido solo deriva: se recoloca unas veces por segundo, que a pasos de celda es lo mismo. */
+const DRIFT = Object.freeze({ fromS: 9, perS: 8 });
 const EMBER = Object.freeze([0xfff0a8, 0xffb648, 0xff7a2c, 0xc23a24]);
 
 /** Todo su dibujo, en una sola textura: cae con el clímax, y ahí no se puede subir nada por primera vez. */
@@ -106,10 +108,16 @@ export function createImpact({ flashes }) {
     flash.anchor.set(0.5, 1);
     flash.tint = 0xffc9a0;
 
+    const tone = [0, 0, 0];
     /** El humo de la hora: del color del aire, oscuro. */
     const smoke = [0.2, 0.16, 0.2];
     let thin = 1;
     let shown = false;
+    /** El último paso de la columna ya crecida, y si lo del golpe se ha apagado. */
+    let drifted = null;
+    let over = false;
+    /** Con qué humo se pintó: con otra luz se repinta aunque no se mueva (movimiento reducido). */
+    const painted = [0, 0, 0];
 
     function drawBeam(s) {
         const B = IMPACT.beam;
@@ -170,7 +178,6 @@ export function createImpact({ flashes }) {
         const K = IMPACT.column;
         const drift = Math.min(s, 50);
         const heat = 0.22 + 0.78 * Math.exp(-s / 7);
-        const tone = [0, 0, 0];
         for (const p of puffs) {
             const t = clamp01((s - 0.25 - p.k * 1.4) / (K.growS * (0.5 + p.k * 0.5)));
             const alpha = Math.min(1, t * 5) * thin;
@@ -193,6 +200,7 @@ export function createImpact({ flashes }) {
             const air = airColor(state);
             for (let c = 0; c < 3; c++) smoke[c] = air[c] * 0.62 + [0.055, 0.03, 0.05][c];
             thin = trackAt(IMPACT.column.thin, state.hour);
+            if (smoke.some((v, c) => Math.abs(v - painted[c]) > 0.01)) drifted = null;
         },
         /** @param {number} s  Segundos desde el golpe; null si no ha caído. */
         draw(s) {
@@ -202,10 +210,18 @@ export function createImpact({ flashes }) {
                 node.visible = seen;
             }
             if (!seen) return;
-            flash.alpha = flashes() && s < 0.9 ? (s < 0.04 ? 0.6 : 1 - clamp01((s - 0.04) / 0.86)) ** 1.6 : 0;
-            drawBeam(s);
-            drawRing(s);
-            drawEjecta(s);
+            if (s <= IMPACT.endS || !over) {
+                flash.alpha = flashes() && s < 0.9 ? (s < 0.04 ? 0.6 : 1 - clamp01((s - 0.04) / 0.86)) ** 1.6 : 0;
+                drawBeam(s);
+                drawRing(s);
+                drawEjecta(s);
+                over = s > IMPACT.endS;
+            }
+            // Sigue ahí hasta el final del nivel: que no cueste nada.
+            const step = s < DRIFT.fromS ? null : Math.floor(s * DRIFT.perS);
+            if (step !== null && step === drifted) return;
+            drifted = step;
+            for (let c = 0; c < 3; c++) painted[c] = smoke[c];
             drawColumn(s);
         },
     };

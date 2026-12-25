@@ -170,9 +170,10 @@ export const ACCENT_RULES = Object.freeze({
     /**
      * Cuota máxima de acentos en un tramo de una sola acción que los admite todos. Un
      * muro duro cabe en cualquier golpe, y sin tope el tramo entero salía de muros duros
-     * (29 de 34 en What's Up Danger): si todo es un acento, nada lo es.
+     * (29 de 34 en What's Up Danger): si todo es un acento, nada lo es. La del duelo la
+     * pone cada dificultad (`echo.hardShare`: en Normal, ninguna).
      */
-    maxShare: Object.freeze({ charge: 0.4, echo: 0.6 }),
+    maxShare: Object.freeze({ charge: 0.4 }),
     /** En un duelo cada ronda pide más que la anterior: lo que suma un golpe por cada una que lleva. */
     roundBonus: 0.2,
     /** Presupuesto mínimo de los acentos, en fracción del de la dificultad. */
@@ -468,7 +469,8 @@ function chooseAccents(actions, ctx, rule, step = ACCENT_RULES.shareSteps[0]) {
 
     const out = new Set();
     for (const [segment, list] of bySegment) {
-        const maxShare = ACCENT_RULES.maxShare[actions[list[0]].type] ?? 1;
+        const { type } = actions[list[0]];
+        const maxShare = profile[type]?.hardShare ?? ACCENT_RULES.maxShare[type] ?? 1;
         const quota = Math.round(Math.min(maxShare, rule.share * factor * ACCENT_RULES.levelFactor[arc.segments[segment].level]) * list.length);
         const groups = new Map();
         for (const i of list) {

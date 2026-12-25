@@ -12,15 +12,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { WORLD_VIEW } from '../../resources/js/game/config.js';
+import { createCameo } from '../../resources/js/game/entities/scenery/cameo.js';
 import { createClearing } from '../../resources/js/game/entities/scenery/clearing.js';
-import { ICE_HERD } from '../../resources/js/game/entities/scenery/glacierPlan.js';
+import { HEARTH, ICE_HERD, ICE_LAND } from '../../resources/js/game/entities/scenery/glacierPlan.js';
 import { LAND_CELL } from '../../resources/js/game/entities/scenery/landKit.js';
 import { SETTLED_S, createBeats, cue } from '../../resources/js/game/entities/scenery/storyBeats.js';
 import { createTroupe } from '../../resources/js/game/entities/scenery/troupe.js';
 import { IMPACT, VALLEY_CAST } from '../../resources/js/game/entities/scenery/valleyPlan.js';
 import { VOICE, VOICE_ROWS, voiceArc } from '../../resources/js/game/entities/scenery/voice.js';
 import { createWalker, walk } from '../../resources/js/game/entities/scenery/walker.js';
+import { SCENES } from '../../resources/js/game/scenes/registry.js';
 import { SKY_CYCLES, planSky } from '../../resources/js/game/scenes/skyClock.js';
+import { sunElevation } from '../../resources/js/game/scenes/skyModel.js';
 import { storyHour } from '../../resources/js/game/scenes/stories/index.js';
 
 const DT = 1 / 30;
@@ -33,11 +36,12 @@ function songOf(song) {
     return {
         sections: chart.events.filter((e) => e.type === 'section'),
         fx: chart.events.filter((e) => e.type === 'fx'),
+        modes: chart.events.filter((e) => e.type === 'mode'),
         durationSec: Math.max(...chart.events.map((e) => e.until ?? e.t)) + 1.5,
     };
 }
 const ICE = { cast: ICE_HERD, cycle: SKY_CYCLES.journey, songs: ['time', 'last-christmas', 60, 150, 260] };
-const VALLEY = { cast: VALLEY_CAST, cycle: SKY_CYCLES.rockfall, songs: ['running-with-the-wolves', 60, 150, 260] };
+const VALLEY = { cast: VALLEY_CAST, cycle: SKY_CYCLES.rockfall, songs: ['running-with-the-wolves', 'sugar-red', 60, 150, 260] };
 
 /**
  * Recorre una canción entera y un rato del panel de resultados, y va llamando a `see` con cada
@@ -49,12 +53,15 @@ function play({ cast, cycle }, song, W, see) {
     const plan = planSky(input, cycle);
     const end = plan.epilogue(plan.hourAt(D));
     const troupe = createTroupe(cast, (who) => cast.rows(who, cast.poses[who][0])[0].length * LAND_CELL);
+    let now = 0;
+    const until = (hour) => plan.secondsUntil(hour, now);
     for (let t = 0; t < D + 20; t += DT) {
+        now = t;
         const k = Math.min(1, (t - D) / (end.durationS || 1));
         const hour = t < D ? plan.hourAt(t) : end.from + (end.to - end.from) * k * (2 - k);
         const world = t < D ? 460 + 380 * (t / D) : 60;
         const before = troupe.people.map((p) => ({ x: p.x, hidden: p.hidden }));
-        troupe.advance(storyHour(hour), DT, { W, ground: world * cast.parallax });
+        troupe.advance(storyHour(hour), DT, { W, ground: world * cast.parallax, until: t < D ? until : null });
         see({ t, over: t >= D, beat: troupe.stage.beat, s: troupe.stage.s, people: troupe.people, before, W });
     }
 }
@@ -145,6 +152,8 @@ test('la noche que cayó la Roca: la miran, huyen al llegar la onda y no vuelven
         const horned = people.filter((p) => p.actor.who === 'horned');
         if (beat === 'fell' && s > 0.1 && s < IMPACT.reachS) assert.ok(giants.every((p) => p.pose === 'look' || p.pose === 'walk'), `${where}: aún la miran`);
         if (beat === 'fell' && s > 2 && s < 4) assert.ok(giants.every((p) => p.pose === 'run' && p.face === 1), `${where}: huyen`);
+        // Y los grandes no vuelven: con el nivel superado, ni uno (los que aún salían, salen).
+        if (beat === 'dawn' && s > 9) assert.ok(people.every((p) => p.actor.who === 'kin' || p.hidden), `${where}: ha vuelto ${people.find((p) => p.actor.who !== 'kin' && !p.hidden)?.actor.who}`);
         // Con el nivel superado ya no corre nadie.
         if (over && s > 9) for (const p of [...giants, ...horned]) assert.ok(p.hidden || !['run', 'trot'].includes(p.pose), `${where}: ${p.actor.who} corre`);
     });
@@ -245,4 +254,85 @@ test('lo de delante cede el paso a la historia, y solo entonces', () => {
     c.advance(20.1, 0.1);
     assert.equal(c.blocks(0), false);
     // En los dos paisajes con historia, las piezas del horizonte no ceden: son por donde se anda.
+    // Con el plan de la canción no hay que estimar a qué paso va la hora, que cambia de golpe al atardecer.
+    let left = 40;
+    c.setForecast((hour) => left + (hour - 18) * 3);
+    assert.equal(c.blocks(39), false);
+    assert.equal(c.blocks(41), true);
+    left = -3;
+    assert.equal(c.blocks(0), true, 'mientras se cuenta');
+    left = -7;
+    assert.equal(c.blocks(60), false, 'y ya se ha contado');
+});
+
+test('lo que tiene que pasar antes del final no espera a su hora', () => {
+    const make = () => createBeats([{ id: 'a', hour: 0 }, { id: 'b', hour: 20, before: { hour: 22, leadS: 8 } }]);
+    const early = make();
+    early.advance(17, 0.1, () => 9);
+    early.advance(17, 0.1, () => 8.1);
+    assert.equal(early.id, 'a');
+    early.advance(17, 0.1, () => 7.9);
+    assert.deepEqual([early.id, early.s], ['b', 0]);
+    const alone = make();
+    alone.advance(19, 0.1);
+    alone.advance(19.1, 0.1);
+    assert.equal(alone.id, 'a', 'sin plan, a su hora');
+});
+
+test('antes de que la cría se caiga se pasa por delante de la cueva con la lumbre encendida, en cualquier canción', () => {
+    // Playtest (T12.10): la cueva y su gente dejaron de salir cuando la costa empezó a ceder el paso.
+    const lane = ICE_LAND.lanes.coast;
+    const w = ICE_LAND.piece(lane.cameo.piece).width * LAND_CELL;
+    const mouth = ICE_LAND.piece(lane.cameo.piece).cave;
+    for (const song of [...ICE.songs, 'whats-up-danger', 'sugar-red']) for (const W of WIDTHS) {
+        const plan = planSky(songOf(song), ICE.cycle);
+        const fallS = plan.timeAtHour(lane.cameo.by);
+        const cameo = createCameo(lane.cameo, w);
+        let run = 5000;
+        let litS = 0;
+        let last = null;
+        for (let t = 0; t < fallS + 6; t += DT) {
+            const speed = (480 + 200 * (t / plan.durationSec)) * lane.parallax;
+            run += speed * DT;
+            cameo.advance({ left: plan.secondsUntil(lane.cameo.by, t), speed, width: W, run, fresh: t === 0 });
+            if (cameo.x === null) continue;
+            if (last !== null) assert.ok(cameo.x < last && last - cameo.x < speed * DT + 1e-6, 'va con el paisaje, sin saltos');
+            last = cameo.x;
+            const cave = cameo.x + (mouth.x + mouth.w / 2) * LAND_CELL;
+            if (t < fallS && cave > 0 && cave < W && sunElevation(plan.hourAt(t), SCENES.snow.sun) < HEARTH.fullAtElev) litS += DT;
+            // Cuando empieza lo otro, ya no lo tapa.
+            if (t >= fallS) assert.ok(cameo.x + w < lane.cameo.clearOf(W) + 40, `${song}, ${W}: la tapa`);
+        }
+        const least = song === 'sugar-red' || song === 'last-christmas' ? 2 : 5;
+        assert.ok(litS > least, `${song}, ${W}: la lumbre se ve ${litS.toFixed(1)} s`);
+    }
+});
+
+test('una pieza con cita: sola, una vez por intento, y en el menú no', () => {
+    const plan = { piece: 'cueva', by: 18, clearOf: () => 300 };
+    const c = createCameo(plan, 200);
+    const step = (left, run, fresh = false) => c.advance({ left, speed: 50, width: 1000, run, fresh });
+    step(null, 0);
+    assert.equal(c.x, null);
+    assert.equal(c.keepsOut('cueva', 200, 50), false, 'en el menú, el paisaje de siempre');
+    // Faltan 40 s: sale cuando falten 18 (900 unidades a 50).
+    step(40, 0, true);
+    assert.equal(c.x, null);
+    assert.ok(c.keepsOut('cueva', 200, 50), 'no se repite');
+    assert.equal(c.keepsOut('pino', 200, 50), false, 'lo que cabe antes, sale');
+    step(20, 1000);
+    assert.ok(c.keepsOut('pino', 200, 50), 'lo que se le echaría encima, no');
+    step(18, 1100);
+    assert.equal(c.x, 1000, 'por el borde');
+    step(8, 1600);
+    assert.equal(c.x, 500);
+    assert.ok(c.meets('pino', 650, 100) && !c.meets('pino', 800, 100));
+    assert.equal(c.keepsOut('pino', 200, 50), false);
+    step(-10, 2500);
+    assert.equal(c.x, null, 'se ha ido');
+    // En la práctica, a mitad de camino; pasada la hora, no sale.
+    step(6, 0, true);
+    assert.equal(c.x, 400);
+    step(-1, 0, true);
+    assert.equal(c.x, null);
 });

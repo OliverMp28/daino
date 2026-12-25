@@ -8,8 +8,10 @@
 // Reglas:
 //   - Cualquier pulsación (saltar o agacharse) ruge. El rugido es un instante: devuelve la
 //     roca que esté a su alcance (`smash.windowS`) o no devuelve nada.
-//   - Rugir al aire cansa (`restS`); devolver, no. Ni mantener ni aporrear sirve. En el
-//     compás de llamada no viene ninguna: ahí se puede ensayar.
+//   - Rugir al aire cansa (`restS`); devolver, no. En el compás de llamada no viene
+//     ninguna: ahí se puede ensayar.
+//   - Quien ruge al aire una y otra vez se queda ronco (`hoarseAt`, `hoarseS`): ni mantener ni
+//     aporrear sirve. Cada roca devuelta quita uno de esos fallos.
 //   - Lo que se pulsa cansado sale en cuanto descansa, si no ha pasado mucho (jump buffer).
 //   - Una roca que llega al Dino es chocar (menos las de la primera ronda, que son de
 //     ensayo: `harmless`).
@@ -60,6 +62,7 @@ export const ECHO_MODE_DEF = Object.freeze({
         body.jumpBufferT = 0;
         body.coyoteT = 0;
         body.grounded = false;
+        body.missed = 0;
     },
 
     integrate(body, dt, groundY) {
@@ -79,7 +82,8 @@ export const ECHO_MODE_DEF = Object.freeze({
         if (body.chargeT > 0) {
             // El rugido del paso anterior no devolvió nada (`strike` lo habría apagado).
             body.chargeT = MISSED;
-            body.restT = ECHO_MODE.restS;
+            body.missed = Math.min(ECHO_MODE.hoarseAt, body.missed + 1);
+            body.restT = body.missed < ECHO_MODE.hoarseAt ? ECHO_MODE.restS : ECHO_MODE.hoarseS;
         } else if (body.chargeT === 0) {
             body.chargeT = dt;
         } else if (body.restT > 0) {
@@ -125,6 +129,7 @@ export const ECHO_MODE_DEF = Object.freeze({
         if (gapPx > def.smash.windowS * speedPxS) return null;
         body.chargeT = -1;
         body.restT = 0;
+        body.missed = Math.max(0, body.missed - 1);
         return 'smash';
     },
 

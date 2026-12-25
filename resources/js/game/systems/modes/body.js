@@ -69,6 +69,8 @@ export function bodyState(groundY) {
         chargeT: -1,
         pressT: Infinity,
         restT: 0,
+        /** Fallos al aire sin compensar (duelo de ecos). */
+        missed: 0,
     };
 }
 
