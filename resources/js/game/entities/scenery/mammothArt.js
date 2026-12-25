@@ -31,6 +31,9 @@ export const HERD_POSES = Object.freeze({
  */
 export const MOUNT_POSES = Object.freeze(['run', 'ram', 'bye'].flatMap((p) => [0, 1, 2, 3].map((k) => `${p}${k}`)));
 
+/** Su lunar, en el anca (la manta le tapa el lomo). */
+const MOUNT_SPOT = Object.freeze([7, 20, 2]);
+
 /** Turno de cada pata: al paso, cada una por su lado; al galope, las de atrás y luego las de delante. */
 const GAIT = Object.freeze({
     walk: Object.freeze({ far: [1, 3], near: [0, 2], swing: 1 }),
@@ -78,6 +81,8 @@ const SHAPES = Object.freeze({
         legs: { near: [5, 13.5], far: [8, 15.8], w: 3.4, h: 7, swing: 1.5 },
         tail: [[1.4, 11.5], [0.6, 9], [0.8, 6.4]],
         skirt: 4.2,
+        /** Un lunar claro en el anca: [cx, alto], y su radio. */
+        spot: Object.freeze([5, 13, 1.3]),
         /** Cabizbaja: la cabeza por debajo del lomo y la trompa arrastrando. */
         sad: Object.freeze({
             head: [[17.8, 9.6, 4.6, 4.7], [17.2, 13.4, 2.9, 2.2]],
@@ -94,6 +99,7 @@ const SHAPES = Object.freeze({
             trunk: { down: [[21, 4.4], [23, 2], [25, 1], [26, 1.4]], w0: 2.8, w1: 1.5 },
             legs: { near: [4.4, 14], far: [7.4, 16], w: 4, h: 2.4, swing: 0 },
             tail: [[1.4, 7], [0.6, 4.6], [0.8, 2.4]],
+            spot: Object.freeze([5, 7, 1.3]),
             skirt: 0.4,
         }),
     }),
@@ -131,6 +137,9 @@ export function mammothRows(who, pose) {
         const u0 = Math.round(M.skirt + 2.6 * hash(x >> 1, 21));
         for (let u = u0; u < M.skirt + 5; u++) if (s.get(x, u) !== '.' || u > M.skirt + 1) s.put(x, u, hash(x, 23) < 0.4 ? 'k' : 'f');
     }
+    // En rombo, como una estrella pequeña.
+    const spot = MOUNT_POSES.includes(pose) ? MOUNT_SPOT : M.spot;
+    if (spot) for (let x = -3; x <= 3; x++) for (let u = -3; u <= 3; u++) if (Math.abs(x) + Math.abs(u) <= spot[2]) s.put(spot[0] + x, spot[1] + u, 'W');
     for (const e of M.head) ellipse(e, fur);
     ellipse(M.ear, (x, u, dx) => (dx < -0.2 ? 'k' : 'f'));
     const T = M.trunk;

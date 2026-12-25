@@ -63,6 +63,8 @@ export const SCENE_ID_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
  * @property {{ to: string, hour: number, quiet: Array<[number, number]> }} [rift]  Las grietas
  *   (T17, rifts.js): a qué escena se pasa, a qué hora se la ve, y a qué horas de aquí se puede
  *   ir uno sin perderse nada. Solo entre escenas con vestuario: lo que se juega va perfilado.
+ * @property {Array<[number, number]>} [call]  A qué horas hay aquí quien haga la llamada de
+ *   lejos (T18, systems/farCall.js), sin estar en mitad de otra cosa. Sin él, no llama nadie.
  * @property {{ tint: string, mix: number, dark: number }} [overcast]  El cielo
  *   cubierto de la escena: hacia qué color va (`tint`), cuánto (`mix`) y cuánto se
  *   oscurece (`dark`) con el arco `overcast` a tope.
@@ -206,6 +208,8 @@ const ONE_DAY = bindStory(STORY_DEFS['one-day'], ONE_DAY_SKY);
 const TO_HIS_ERA = (quiet) => ({ to: 'valley', hour: 17.9, quiet });
 /** En la costa: antes de que se hunda el galeón y, con la noche, mientras el otro sale del agua: al volver, ahí está. */
 const WHILE_NO_SHIP = [[0, 18.3], [19.45, 22], [29, 40]];
+/** En el agua siempre hay quien llame, salvo mientras el galeón se hunde. */
+const ANY_TIDE = [[0, 18.2], [19.6, 28.4], [29.8, 40]];
 const TO_THE_ICE = (quiet) => ({ to: 'snow', hour: 21.5, quiet });
 
 /** @type {Record<string, SceneDef>} */
@@ -246,6 +250,7 @@ export const SCENES = deepFreeze({
         horizonRise: COAST_HORIZON,
         wardrobe: 'pirate',
         rift: TO_HIS_ERA(WHILE_NO_SHIP),
+        call: ANY_TIDE,
         sea: COAST_SEA,
         ...SKY,
         layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, COVE, CLOUDS, SAND],
@@ -266,6 +271,7 @@ export const SCENES = deepFreeze({
         horizonRise: COAST_HORIZON,
         wardrobe: 'pirate',
         rift: TO_HIS_ERA(WHILE_NO_SHIP),
+        call: ANY_TIDE,
         sea: COAST_SEA,
         overcast: { tint: '#2e3a52', mix: 0.5, dark: 0.15 },
         arc: {
@@ -292,6 +298,7 @@ export const SCENES = deepFreeze({
         horizonRise: 0,
         wardrobe: 'prehistory',
         rift: TO_THE_ICE([[0, 18.5], [29.6, 40]]),
+        call: [[20.3, 28.3]],
         overcast: { tint: '#262b3d', mix: 0.6, dark: 0.22 },
         arc: {
             overcast: [[13, 0.65], [17.25, 0.8], [19.5, 1], [28, 0.85], [30.6, 0.4]],
@@ -321,6 +328,7 @@ export const SCENES = deepFreeze({
         wardrobe: 'ice',
         // Hasta que llega la cueva de la lumbre; después, la cría.
         rift: TO_HIS_ERA([[0, 16.7]]),
+        call: [[0, 16.6], [30, 40]],
         sea: { deep: '#1560a6', night: '#0b2348', bright: [0.92, 0.84] },
         overcast: { tint: '#46587c', mix: 0.35, dark: 0.08 },
         // De noche, con la nevada entera, el cielo se cierra: los copos no se
@@ -336,7 +344,7 @@ export const SCENES = deepFreeze({
             { type: 'glacier', id: 'iceShelf', label: 'Orilla helada', params: { lane: 'shelf' } },
             { type: 'herd', id: 'mammoths', label: 'Mamuts' },
             SEA,
-            { type: 'glacier', id: 'icebergs', label: 'Icebergs y arco', params: { lane: 'sea' } },
+            { type: 'glacier', id: 'icebergs', label: 'Icebergs y arco', parts: [{ id: 'iceFallen', label: 'Siluetas del hielo' }], params: { lane: 'sea' } },
             { type: 'glacier', id: 'iceCoast', label: 'Costa helada', parts: [{ id: 'iceHearth', label: 'Lumbre de la cueva' }], params: { lane: 'coast' } },
             CLOUDS,
             SNOW,
@@ -361,6 +369,7 @@ export const SCENES = deepFreeze({
         wardrobe: 'prehistory',
         // Hasta que todos levantan la cabeza. Con la Roca ya caída no se va a ningún sitio.
         rift: TO_THE_ICE([[0, 18.3]]),
+        call: [[0, 18.2]],
         sea: { deep: '#12606c', night: '#0c2c3e', bright: [0.92, 0.86] },
         // Lo que cambia, cambia para siempre (T12.10): al superar el nivel el cielo sigue
         // cubierto, el volcán arde y cae ceniza. Con un amanecer azul parecía que la Roca no
@@ -410,6 +419,7 @@ export const SCENES = deepFreeze({
         horizonRise: 0,
         wardrobe: 'city',
         rift: TO_HIS_ERA([[0, 19.2], [25, 40]]),
+        call: [[0, 40]],
         arc: {
             windows: [[17.6, 0], [18.8, 0.45], [19.6, 0.8], [24, 0.9], [27, 0.55], [29, 0.3], [30.4, 0]],
         },

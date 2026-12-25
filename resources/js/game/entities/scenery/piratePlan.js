@@ -12,6 +12,7 @@
 //
 // Puro y sin Pixi: las capas (Cove.js, SeaFolk.js), la portada y el guardián leen lo mismo.
 
+import { FAR_CALL } from './voice.js';
 import { trackAt } from '../../scenes/stories/index.js';
 import { earthBank } from './earthArt.js';
 import { lane, pieceBook } from './landKit.js';
@@ -141,14 +142,16 @@ const orca = (dx, phase, up) => Object.freeze({
 });
 
 /** La que salta cuando se la despierta (T15.3): cada vez, en otro sitio del mar. */
-const ANSWER = Object.freeze({ lastsS: 2.1, at: Object.freeze([0.42, 0.66, 0.3, 0.56]) });
+const ANSWER = Object.freeze({ lastsS: 2.1, at: Object.freeze([0.42, 0.66, 0.3, 0.56]), callAt: 0.36 });
 const answeringWhale = Object.freeze({
     who: 'whale', phase: 0,
-    at(hour, W, out, t = 0, since = Infinity, nth = 0) {
+    at(hour, W, out, t = 0, since = Infinity, nth = 0, called = Infinity) {
         out.x = -9999;
         out.up = 90;
         out.pose = 'gone';
-        if (breach(since, 0, ANSWER.lastsS, out)) out.x = W * ANSWER.at[nth % ANSWER.at.length];
+        // Para la llamada (T18) sale despacio, y con la primera luz está en lo más alto.
+        if (breach(called, FAR_CALL.aheadS - 1.1, ANSWER.lastsS * 1.5, out)) out.x = W * ANSWER.callAt;
+        else if (breach(since, 0, ANSWER.lastsS, out)) out.x = W * ANSWER.at[nth % ANSWER.at.length];
     },
 });
 
@@ -161,6 +164,7 @@ const SEA_LIFE = Object.freeze({
     poses: SEA_LIFE_POSES,
     cycles: Object.freeze({ blow: 2 }),
     stepS: Object.freeze({ whale: 0.5, orca: 0.34, gull: 0.18 }),
+    caller: Object.freeze({ who: Object.freeze(['whale']), mouth: Object.freeze({ whale: Object.freeze([6, 34]) }) }),
     colors: seaLifeColors,
     body: 'back',
     reach: 110,

@@ -39,6 +39,7 @@ export function fakeSession(base) {
         [/\/api\/me\/token/, () => ({ access_token: 'x.y.z', expires_in: 3600, user: me })],
         [/\/api\/me$/, () => ({ user: me, ...me })],
         [/\/api\/fossils/, () => ({ levels: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 7])) })],
+        [/\/api\/finds/, () => ({ finds: ['call-ice', 'call-pirate', 'call-city', 'call-prehistory'] })],
         [/\/ranking/, () => list(ranking)],
         [/\/api\/levels\?scope=mine/, () => list(mine)],
         [/\/api\/levels\/(90\d)(\/analysis)?$/, (m) => mine.find((l) => l.id === Number(m[1]))],

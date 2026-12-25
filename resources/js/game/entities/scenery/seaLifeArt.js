@@ -147,7 +147,7 @@ const afloat = SHIP_ROWS.slice(0, SHIP_WATERLINE);
  */
 function ghostShip(flicker) {
     const big = scale2x(afloat);
-    return big.map((row, y) => [...row].map((c, x) => {
+    const rows = big.map((row, y) => [...row].map((c, x) => {
         if (c === '.') return '.';
         if (c === 'O' || c === 'o') {
             const hole = hash2(x >> 2, y >> 2, 41) + hash2(x >> 1, y >> 1, 42) * 0.5;
@@ -157,8 +157,16 @@ function ghostShip(flicker) {
         if (c === 'k' || c === 'w') return hash2(x >> 1, y >> 1, flicker ? 44 : 43) < 0.9 ? 'L' : 'n';
         if (y > big.length - 22 && hash2(x >> 2, y >> 1, 45) < 0.09) return '.';
         return hash2(x >> 1, y >> 1, 46) < 0.24 ? 'n' : 'N';
-    }).join(''));
+    }));
+    // La tripulación, en cubierta: [columna, alto de los pies]. No se están quietos.
+    CREW.forEach(([x0, up], i) => CREW_ROWS.forEach((r, y) => [...r].forEach((c, x) => {
+        const row = rows[rows.length - up - CREW_ROWS.length + y - ((i % 2 === 1) === flicker ? 1 : 0)];
+        if (c !== '.' && row?.[x0 + x] !== undefined) row[x0 + x] = 'L';
+    })));
+    return rows.map((r) => r.join(''));
 }
+const CREW = Object.freeze([[11, 24], [30, 18], [85, 20]]);
+const CREW_ROWS = Object.freeze(['....LLL', '....LLL', 'L...LL.', 'LL.LLL.', '.LLLLL.', '..LLL..', '..L.L..']);
 
 export function fleetRows(who, pose) {
     if (who === 'gull') return seaLifeRows(who, pose);

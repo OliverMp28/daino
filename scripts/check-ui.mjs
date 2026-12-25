@@ -111,6 +111,7 @@ async function panels({ page, look, vite }) {
             'lección y ropa': { ...run, lesson, fossils, reward: { id: 'explorer', label: 'Sombrero de explorador' } },
             invitado: { ...run, guest: true, previousBest: null, fossils },
             superado: { ...run, kind: 'win', percentage: 100, guest: true, fossils, reward: { id: 'pirate', label: 'Sombrero pirata' } },
+            llamada: { ...run, lesson, fossils, reward: { call: 'Mares piratas: 4 de 4' } },
             práctica: { ...run, practice: true },
             'práctica hasta el final': { ...run, practice: true, kind: 'win', percentage: 100 },
             pausa: { ...run, mode: 'pause' },

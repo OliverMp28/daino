@@ -69,6 +69,7 @@ import { createParticleLayer } from './entities/ParticleLayer.js';
 import { createRift } from './entities/Rift.js';
 import { createScenery } from './entities/Scenery.js';
 import { loadLook, lookOf, lookReady } from './assets/look.js';
+import { setFallen } from './entities/scenery/fallen.js';
 import { layerTypesReady, loadLayerTypes } from './entities/scenery/index.js';
 import { createSpeedLines } from './entities/SpeedLines.js';
 import { createWorldVeil } from './entities/WorldVeil.js';
@@ -601,6 +602,7 @@ function tick(ticker) {
     const dt = Math.min(DT_CAP_S, ticker.deltaMS / 1000);
     timeAccum += dt;
     stepRift();
+    tickRest(dt);
 
     // Scenery: vivo salvo reduced motion o presupuesto que lo congele
     // (LOADING, PAUSED, modal abierto).
@@ -947,13 +949,20 @@ function refitVeil() {
 
 // --------------------------- Escenario (T01) ---------------------------
 
+/** El cielo del menú (T18, ui/menuLife.js): su hora, o la de siempre, y la luna de hoy. */
+let menuSky = { hour: null, moon: 0.5 };
+export function setMenuSky({ hour, moon }) {
+    menuSky = { hour, moon };
+    skyDirty = true;
+}
+
 /** Hora del cielo: la del panel dev si está fijada, la de la partida o la del menú. */
 function currentSkyHour() {
     if (import.meta.env.DEV) {
         const dev = window.__daino?.sky?.hour;
         if (Number.isFinite(dev)) return dev;
     }
-    return skyHour ?? scene.menuHour;
+    return skyHour ?? (scene.id === DEFAULT_SCENE ? menuSky.hour : null) ?? scene.menuHour;
 }
 
 let cssSkyPending = false;
@@ -971,6 +980,7 @@ function updateSky() {
         skyDirty = false;
         skyStateAt(hour, scene, skyState);
         // El shader lo recibe al empezar su próxima imagen (drawSky).
+        skyShader?.setUniforms({ moonPhase: skyHour === null ? menuSky.moon : 0.5 });
         scenery.setForecast(hour === skyHour ? skyUntil : null);
         scenery.light(skyState);
         // El cielo también es una señal de los efectos: el sol late si hay sol,
@@ -1162,6 +1172,20 @@ export function setWorldSpeed(pxPerSec) {
     worldSpeed = pxPerSec;
 }
 
+/** El Dino del menú descansa (T18): el mundo se va parando y entonces se sienta o se duerme. `null`, a correr. */
+let rest = null;
+const REST_BRAKE = 70;
+export function restDino(how) {
+    if (how === null && rest !== null) worldSpeed = SCENERY.menuSpeed;
+    rest = how;
+    if (how === null) scenery?.setAmbientRest(null);
+}
+function tickRest(dt) {
+    if (rest === null || worldSpeed === 0) return;
+    worldSpeed = Math.max(0, worldSpeed - REST_BRAKE * dt);
+    if (worldSpeed === 0) scenery.setAmbientRest(rest);
+}
+
 /**
  * Congela/reanuda el render loop COMPLETO (rAF de Pixi incluido). Lo usa
  * AppController durante LOADING: el análisis offline del MP3 corre en el
@@ -1215,6 +1239,16 @@ export function answerWorld(level) {
     if (!REDUCED_MOTION && budget.sceneryAnimated) scenery?.answer(level);
 }
 
+/** Alguien del fondo va a llamar (T18, systems/farCall.js). */
+export function callWorld() {
+    scenery?.call();
+}
+
+/** De dónde sale esa llamada, o null si no se ve a nadie. */
+export function getCallSpot() {
+    return scenery?.callSpot() ?? null;
+}
+
 /** Ráfaga de líneas de velocidad en un acelerón, si el efecto se está viendo. */
 export function speedBurst() {
     if (fxDirector.levels.speedLines > 0.5) speedLines?.burst();
@@ -1231,6 +1265,11 @@ function getApi() {
         setMusic,
         speedBurst,
         answerWorld,
+        callWorld,
+        getCallSpot,
+        setFallen,
+        setMenuSky,
+        restDino,
         silenceWorld,
         muteWorld,
         pulseWorld,

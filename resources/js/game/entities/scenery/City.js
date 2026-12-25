@@ -10,6 +10,7 @@ import { SPRITES } from '../../assets/sprites.js';
 import { rgbToNumber } from '../../scenes/color.js';
 import { bonesRows } from './cityFolkArt.js';
 import { cityFolkColors } from './cityLight.js';
+import { fallenAt, fallenRows } from './fallen.js';
 import { CITY_LAND } from './cityPlan.js';
 import { glowRows } from './fireArt.js';
 import { LAND_CELL } from './landKit.js';
@@ -43,6 +44,15 @@ function createExhibit({ hall: [x, up] }) {
     bones.anchor.set(0.5, 1);
     bones.scale.set(C);
     node.addChild(light, bones);
+    const { outfit } = fallenAt(0);
+    if (outfit !== null) {
+        const worn = new Sprite(artTexture(`scene:fallen:museum:${outfit}`, fallenRows(outfit).clothes));
+        worn.anchor.set(0.5, 1);
+        // La calavera va algo más adelante que su cabeza.
+        worn.position.set(5 * C, 2 * C);
+        worn.scale.set(C);
+        node.addChild(worn);
+    }
     return {
         node,
         dx: x * C,

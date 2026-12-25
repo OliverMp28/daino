@@ -266,6 +266,7 @@ export const VALLEY_CAST = Object.freeze({
     }),
     slack: 0.15,
     voice: Object.freeze({ tone: 'horn', kin: Object.freeze([9, 17]) }),
+    caller: Object.freeze({ who: Object.freeze(['giant', 'young']), pose: 'look', mouth: Object.freeze({ giant: Object.freeze([9, 60]), young: Object.freeze([5, 34]) }) }),
     greet: Object.freeze({
         giant: Object.freeze({ pose: 'look' }), young: Object.freeze({ pose: 'look', hop: 7 }), horned: Object.freeze({ hop: 8 }),
         flyer: Object.freeze({ hop: 26 }), kin: Object.freeze({ hop: 16 }),

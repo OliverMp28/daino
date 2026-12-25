@@ -110,7 +110,20 @@ En los grandes cambios de la canción el cielo se rasga y se sigue corriendo en 
 
 ### T18 — Secretos
 
-Cosas que se descubren jugando.
+Cosas que se descubren jugando. Aquí va lo que hace falta para mantenerlas, no lo que significan. Ninguna hace falta para jugar, ninguna da puntos ni ventaja, y ningún chart ni marca cambia.
+
+- [x] **T18.1 La llamada** (`systems/farCall.js`, puro; `entities/FarCall.js`). En un rato tranquilo, alguien del fondo llama: cuatro luces en el cielo, una por golpe de la canción. Quien clava los cuatro golpes siguientes le ha contestado, las luces se llenan de oro y vuelan hasta el Dino. **Se ve y no se oye:** con la canción sonando no suena nada que no sea suyo. Las reglas:
+  - Corriendo, en la frase más tranquila, con quien llama a la vista (`call` de cada escena, en horas de su cielo) y con acciones que clavar justo después. Nunca cerca de una grieta ni de un cambio de modo. Como mucho tres por nivel.
+  - No se explica mientras se juega, y dejarla pasar no cuesta nada. Practicando se ve y contesta igual, pero no se guarda, como todo en práctica.
+- [x] **T18.2 Lo encontrado se guarda** (`finds.js`, `storage/localFinds.js`; en el servidor, `Find`, `/api/finds` y la migración 022). Con sesión, en la cuenta (lo encontrado sin conexión se manda después); sin ella, en el navegador y no se sube al entrar, como los fósiles. «Tu Dino» tiene un hueco por era y un botón para escuchar lo que se lleva.
+- [x] **T18.3 El paisaje se acuerda** (`scenery/fallen.js`, `storage/localFalls.js`). Hay detalles en el hielo, en la vitrina del museo y en el mar que dependen de quién juega y de cuánto ha jugado. Todo queda en su navegador.
+- [x] **T18.4 El menú sabe qué hora es** (`ui/menuLife.js`). De noche es de noche, con la luna de ese día; el Dino se cansa de esperar; sin internet vuelve el desierto, y tras muchos días sin jugar el gris ha avanzado y se va al tocar algo. No quita nada: el menú funciona igual en todos los casos.
+- [x] **T18.5 Una canción en silencio** (`audio/silence.js`) también es un nivel.
+- [ ] **T18.6 Con el user.** ¿Se ven las luces y se entiende que se pueden contestar sin que nadie lo diga? ¿Son demasiado fáciles? ¿Se nota lo del paisaje, o hay que saberlo?
+
+**En los oficiales, la llamada:** Time 0:14 y 0:41, HOPE 0:09, Running With the Wolves 0:09 y 0:35, Dawn of Faith 2:36, Sugar Red 0:16 y What's Up Danger 0:08, 1:24 y 2:02. Se pueden encontrar las cuatro.
+
+**Lo que cambió respecto al plan:** iba a ser un sonido, y desde el T22 no puede serlo: en partida se ve. La melodía entera no se adelanta (T21); hasta entonces, las cuatro eras hacen la misma llamada del principio del juego, cada una a su altura.
 
 ### T19 — No estás solo
 

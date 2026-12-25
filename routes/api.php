@@ -69,6 +69,9 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
         $r->post('/progress', 'Api\\ProgressApiController@store');
         // Los fósiles encontrados (T14): se guardan con la partida y aquí se leen.
         $r->get('/fossils', 'Api\\FossilApiController@index');
+        // Lo encontrado que no es de un nivel (T18).
+        $r->get('/finds',  'Api\\FindApiController@index');
+        $r->post('/finds', 'Api\\FindApiController@store');
 
         $r->post('/levels',                  'Api\\LevelApiController@store');
         $r->post('/levels/{id}/upload',      'Api\\LevelApiController@upload');

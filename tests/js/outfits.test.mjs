@@ -12,6 +12,7 @@ import { FOSSILS_PER_LEVEL } from '../../resources/js/game/systems/fossils.js';
 import { runPanelView } from '../../resources/js/ui/runPanelModel.js';
 
 const POSES = Object.keys(SPRITES).filter((n) => n.startsWith('dino'));
+const RESTING = ['dinoSit', 'dinoDuckSleep'];
 const day = (m, d) => new Date(2026, m - 1, d, 12);
 
 test('en Navidad el Dino se pone solo el gorro, y en Reyes la corona; el resto del año, nada', () => {
@@ -55,7 +56,8 @@ test('vestido, los pies siguen en su sitio y debajo está el mismo Dino', () => 
             assert.ok(rows.every((r) => r.length === rows[0].length), `${id} ${name}: filas desiguales`);
             assert.ok([...new Set(rows.join(''))].every((c) => c === '.' || PALETTE[c]), `${id} ${name}: un color que no existe`);
             // Ni las patas ni la cola se tapan: la mitad de abajo es la de siempre.
-            for (let y = Math.ceil(bare.length / 2); y < bare.length; y++) {
+            // (Sentado o echado, el cuello le queda una celda por debajo de la mitad.)
+            for (let y = Math.ceil(bare.length / 2) + (RESTING.includes(name) ? 1 : 0); y < bare.length; y++) {
                 assert.equal(rows[top + y].slice(side, side + bare[0].length), bare[y].padEnd(bare[0].length, '.'), `${id} ${name}: fila ${y}`);
             }
         }

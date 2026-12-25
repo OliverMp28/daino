@@ -2,6 +2,8 @@
 // se alejan creciendo. Con la canción sonando el juego no canta encima (T22), así que una
 // llamada y su respuesta se tienen que VER. Puro y sin Pixi.
 
+import { CALL_RULES } from '../../systems/farCall.js';
+
 /** Medio alto y panza de cada arco, en celdas, del que sale de la boca al que llega lejos. */
 const SHAPES = Object.freeze([[3, 1], [5, 2], [8, 3]]);
 
@@ -11,6 +13,12 @@ const SHAPES = Object.freeze([[3, 1], [5, 2], [8, 3]]);
  *   lengthS  Lo que dura una llamada entera; si sigue llamando, otra detrás.
  */
 export const VOICE = Object.freeze({ arcs: 3, everyS: 0.2, lifeS: 0.95, reach: 46, lengthS: 1.9 });
+
+/**
+ * La llamada de lejos (T18, systems/farCall.js): cuánto antes de la primera luz se prepara
+ * quien llama (el tren entra, la ballena sube, la trompa se levanta), y lo que aguanta así.
+ */
+export const FAR_CALL = Object.freeze({ aheadS: CALL_RULES.aheadS, poseS: 0.7, holdS: 5 });
 
 /** El dibujo de un arco `)`, de dos celdas de grueso: se tiene que ver desde lejos. */
 function arc([half, belly]) {

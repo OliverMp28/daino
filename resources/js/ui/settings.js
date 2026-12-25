@@ -296,6 +296,16 @@ export function openingSeen() {
     try { return localStorage.getItem(KEY_OPENING) !== null; } catch { return true; }
 }
 
+const KEY_LAST_PLAYED = 'daino:last_played';
+/** Cuándo se jugó por última vez, en este navegador (ms), o null (T18, menuLife.js). */
+export function lastPlayed() {
+    const at = Number(safeGet(KEY_LAST_PLAYED));
+    return at > 0 ? at : null;
+}
+export function markPlayed() {
+    safeSet(KEY_LAST_PLAYED, String(Date.now()));
+}
+
 export function markOpeningSeen() {
     safeSet(KEY_OPENING, '1');
 }

@@ -29,6 +29,7 @@ export const TITAN_CAST = Object.freeze({
     poses: TITAN_POSES,
     stepS: Object.freeze({ titan: 0.62 }),
     colors: titanColors,
+    caller: Object.freeze({ who: Object.freeze(['titan']), pose: 'look', mouth: Object.freeze({ titan: Object.freeze([92, 62]) }) }),
     body: 'lit',
     reach: 252,
     actors: Object.freeze([Object.freeze({

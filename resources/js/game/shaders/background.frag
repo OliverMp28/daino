@@ -86,6 +86,7 @@ uniform float uSunFlash;
 uniform vec2  uMoonPos;
 uniform float uMoonRadius;
 uniform vec4  uMoonColor;
+uniform float uMoonPhase;
 uniform float uStarVis;
 uniform float uStarRot;
 uniform vec4  uLucero;
@@ -390,7 +391,10 @@ void main(void) {
             b = floor(clamp(b, 0.0, 1.2) * 5.0 + 0.5) / 5.0;
             // Sombra fría y luz cálida: la luna no es gris plano.
             vec3 mc = mix(uMoonColor.rgb * vec3(0.55, 0.62, 0.9), uMoonColor.rgb * vec3(1.04, 1.02, 0.96), clamp(b, 0.0, 1.0)) * max(b, 0.55);
-            col = mix(col, mc, a);
+            // La parte a oscuras (solo en el menú: en un nivel siempre está llena).
+            float edge = cos(6.2832 * uMoonPhase) * sqrt(1.0 - m.y * m.y);
+            float night = step(uMoonPhase < 0.5 ? m.x : -m.x, edge);
+            col = mix(col, mix(mc, mix(col, mc, 0.16), night), a);
         }
         // Destello: una cruz fina de celdas que titila en el borde encendido.
         vec2 gp = mp + vec2(0.62, -0.62) * mr;

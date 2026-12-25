@@ -68,13 +68,16 @@ export const CITY_CAST = Object.freeze({
     rows: cityFolkRows,
     poses: CITY_FOLK_POSES,
     stepS: Object.freeze({ train: 1, balloon: 1 }),
+    caller: Object.freeze({ who: Object.freeze(['train']), mouth: Object.freeze({ train: Object.freeze([-132, 20]) }) }),
     colors: cityFolkColors,
     body: 'train',
     reach: 90,
     actors: Object.freeze([Object.freeze({
         who: 'train', phase: 0,
-        at(hour, W, out, t = 0) {
-            const k = ((t + TRAIN.everyS - TRAIN.firstS) % TRAIN.everyS) / TRAIN.crossS;
+        at(hour, W, out, t = 0, since = Infinity, nth = 0, called = Infinity) {
+            const due = (at) => ((at + TRAIN.everyS - TRAIN.firstS) % TRAIN.everyS) / TRAIN.crossS;
+            // Si lo llaman, viene uno: salvo que ya estuviera pasando.
+            const k = called < TRAIN.crossS && due(t - called) >= 1 ? called / TRAIN.crossS : due(t);
             out.x = k < 1 ? W - (W + TRAIN.length) * k : -9999;
             out.pose = 'stand';
         },
@@ -84,6 +87,7 @@ export const CITY_CAST = Object.freeze({
 /** El globo, por encima de los tejados: sus cuerdas bajan hasta la calle de detrás. */
 export const BALLOON_CAST = Object.freeze({
     ...CITY_CAST,
+    caller: undefined,
     id: 'balloon',
     footing: null,
     lift: 80,

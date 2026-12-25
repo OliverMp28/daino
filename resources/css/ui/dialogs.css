@@ -255,6 +255,40 @@ label.daino-field__label { cursor: pointer; }
 
 .daino-skin > .px-words { --cell: var(--u1); }
 
+/* Las llamadas de cada era (T18). */
+.daino-calls__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+/* Las cuatro en fila si en cada una cabe su palabra más larga («Prehistoria», 72 celdas);
+   si no, de dos en dos, nunca tres y una. */
+.daino-calls__row {
+    --quarter: calc((100% - 3 * var(--u2)) / 4);
+    --half: calc((100% - var(--u2)) / 2);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(max(var(--quarter), min(var(--half), (var(--u1) * 76 - var(--quarter)) * 999)), 1fr));
+    gap: var(--u2);
+}
+
+.daino-calls__slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.8rem 0 0.6rem;
+    background: var(--d-raise);
+    border-bottom: var(--u1) solid transparent;
+}
+
+.daino-calls__lights { --cell: var(--u2); }
+.daino-calls__era { --cell: var(--u1); color: var(--d-mute); text-align: center; }
+.daino-calls__slot[data-found="true"] .daino-calls__era { color: var(--d-bone); }
+.daino-calls__slot.is-sounding { border-bottom-color: var(--d-spike); }
+
 /* ----- PERFIL ----- */
 
 .daino-profile {

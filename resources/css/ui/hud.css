@@ -59,15 +59,18 @@
     --cell: var(--u1);
     color: var(--d-spike);
     opacity: 0;
+    position: relative;
     transition: opacity 0.25s linear;
 }
 .daino-hud__streak:not([data-level="0"]) { opacity: 1; }
 .daino-hud__streak[data-level="0"] { transition-duration: 0.6s; }
 .daino-hud__streak[data-level="4"] { color: var(--d-gold); }
 .daino-hud__streak[data-up="true"] { animation: daino-streak-up 0.3s steps(3, end); }
+/* Con `top` y no con `transform`: la primera animación de `transform` de la página le pide al
+   navegador una capa nueva, y eso eran 70 ms de parón justo en el golpe que sube la racha. */
 @keyframes daino-streak-up {
-    from { transform: translateY(calc(var(--u1) * -3)); }
-    to { transform: none; }
+    from { top: calc(var(--u1) * -3); }
+    to { top: 0; }
 }
 
 .daino-hud__value {
@@ -107,6 +110,7 @@
 .daino-hud__gear {
     --cell: var(--u2);
     display: inline-flex;
+    position: relative;
     align-items: center;
     gap: var(--u1);
 }
@@ -127,14 +131,16 @@
     color: var(--d-bone);
 }
 
-.daino-hud__gear[data-bump="true"] {
-    transform-origin: left center;      /* crece hacia fuera, no encima del tiempo */
-    animation: daino-gear-bump 360ms steps(3, end);
-}
+.daino-hud__gear[data-bump="true"] { animation: daino-gear-bump 360ms steps(3, end); }
+.daino-hud__gear[data-bump="true"] .daino-hud__chev[data-on="true"] { animation: daino-gear-flash 360ms steps(3, end); }
 
+/* A saltos desde arriba y en blanco. Con `top`, como la racha: ni una capa nueva. */
 @keyframes daino-gear-bump {
-    0%   { transform: scale(1.75); }
-    100% { transform: scale(1); }
+    from { top: calc(var(--u2) * -3); }
+    to { top: 0; }
+}
+@keyframes daino-gear-flash {
+    from { color: var(--d-bone); }
 }
 
 /* La barra: la canción entera. Cada tramo más claro cuanto más intenso, el clímax

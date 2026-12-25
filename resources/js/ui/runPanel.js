@@ -17,6 +17,7 @@
 
 import { RUN_ACTION, keyAction } from './runPanelModel.js';
 import { button, el, range, setLabel } from './kit.js';
+import { callLightsEl } from './callStrip.js';
 import { fossilRow, fossilSlots } from './fossilRow.js';
 import { myDinoLook } from './myDino.js';
 import { setOutfit } from './settings.js';
@@ -169,7 +170,7 @@ function renderCard(view, handlers, fire) {
     card.appendChild(summary);
     if (view.lesson) card.appendChild(lessonRow(view.lesson));
     if (view.rotate) card.appendChild(rotateRow(summary));
-    if (view.reward) card.appendChild(rewardRow(view.reward));
+    if (view.reward) card.appendChild(view.reward.call === undefined ? rewardRow(view.reward) : callRow(view.reward.call));
 
     const stats = el('dl', 'daino-run__stats');
     for (const s of view.stats) {
@@ -258,6 +259,15 @@ function lessonRow({ label, text }) {
  * Ropa recién conseguida (T14): puesta en el Dino, para verla, y un botón para llevarla ya.
  * No se pone sola: puede que quien juega ya haya elegido otra.
  */
+/** Se ha contestado a la llamada de una era (T18): dónde se guarda. */
+function callRow(label) {
+    const row = el('div', 'daino-run__reward');
+    const text = el('div');
+    text.append(pixelText('Te ha oído'), el('span', null, `${label}. Está en «Tu Dino».`));
+    row.append(callLightsEl(true), text);
+    return row;
+}
+
 function rewardRow({ id, label }) {
     const row = el('div', 'daino-run__reward');
     const text = el('div');

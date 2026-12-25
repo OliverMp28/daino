@@ -81,6 +81,9 @@ import { SCORE_VERSION, createScore, scoreTargets, triggerTimes } from './system
 import { VERDICTS, beatMarksOf, markToExplain } from './systems/beatMarks.js';
 import { createStreak } from './systems/streak.js';
 import { createWake } from './entities/Wake.js';
+import { createFarCallView } from './entities/FarCall.js';
+import { createFarCall, planCalls } from './systems/farCall.js';
+import { createSilentRun, isSilent } from './audio/silence.js';
 import { createBeatMarks } from './entities/BeatMarks.js';
 import { createVerdict } from './entities/Verdict.js';
 import { createTimingLog } from './systems/timingLog.js';
@@ -160,6 +163,7 @@ export class GameSession {
      * @param {number | null} [cfg.fossils]   Los fósiles de este nivel que ya se tenían (máscara,
      *        systems/fossils.js); null: aquí no se cuentan, así que no hay.
      * @param {(id: number) => void} [cfg.onFossil]  Uno nuevo, en el momento de cogerlo.
+     * @param {(era: string) => void} [cfg.onCall]  Has contestado a la llamada de una era (T18).
      * @param {() => void} [cfg.onGameOver]   Callback cuando el run termina (lose/win).
      */
     constructor(cfg) {
@@ -175,6 +179,7 @@ export class GameSession {
         this._fossilsHad = cfg.fossils ?? null;
         this._fossilsFound = 0;
         this._onFossilFound = cfg.onFossil ?? (() => {});
+        this._onCallAnswered = cfg.onCall ?? (() => {});
         this._fossils = null;
         /** La estela del Dino (T15.3). */
         this._wake = null;
@@ -263,6 +268,10 @@ export class GameSession {
         this._rifts = planRifts(riftSong(this.chart, this._playEndSec), this._homeScene, this._sky);
         this._riftAway = false;
         this._riftBannerT = 0;
+        this._callView = null;
+        this._whisperT = 0;
+        /** Solo en una canción que no suena (audio/silence.js). */
+        this._silent = null;
         /** Rótulos de la historia de autor (T02.6): instante de canción, texto y duración. */
         this._captions = this._sky.story?.captions ?? [];
         this._captionAt = -1;
@@ -331,6 +340,8 @@ export class GameSession {
         this._cleared = false;        // ya no quedan obstáculos por cruzar
         /** Las acciones del nivel: con ellas se cuentan los puntos y se reconocen las pulsaciones en el golpe. */
         this._targets = scoreTargets(this.chart, this._speed);
+        /** La llamada de lejos (T18): cuándo, y si se le contesta. */
+        this._calls = createFarCall(planCalls({ ...riftSong(this.chart, this._playEndSec), beats: this.chart.music.beats }, this._homeScene, { sky: this._sky, rifts: this._rifts, targets: this._targets.map((x) => x.t) }));
         this._scoring = createScore(this._targets, { triggers: triggerTimes(this.chart) });
         /** Golpes clavados seguidos (T15.3): el mundo despierta con ellos. */
         this._streak = createStreak(this._targets.length);
@@ -443,6 +454,8 @@ export class GameSession {
         const marks = beatMarksOf(this.chart);
         this._marks = createBeatMarks({ marks, speed: this._speed });
         layers.gameLayer.addChildAt(this._marks.container, 2);
+        this._callView = createFarCallView({ still: this.engine.reducedMotion === true });
+        layers.gameLayer.addChildAt(this._callView.container, 0);
 
         // Bursts (polvo de aterrizaje, estallido de muerte) sobre el gameLayer.
         this._bursts = createBurstEmitter(layers.burstLayer ?? layers.gameLayer);
@@ -556,7 +569,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...(this.engine.sceneryPrewarm?.() ?? []), ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._callView.container, this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...(this.engine.sceneryPrewarm?.() ?? []), ...this.spawner.prewarm()]);
         }
 
         // Ticker.
@@ -568,7 +581,13 @@ export class GameSession {
         // tiempo de canción en vez de comerse los primeros milisegundos.
         this.audioEngine.play(this.audioBuffer, { fromS: this.startAt });
         // El mundo está en ceniza hasta que suena la canción: el color sale del Dino.
-        this.engine.openWorld?.(this.dino.x + DINO_SIZE.w / 2, this.dino.y + DINO_SIZE.h / 2);
+        if (isSilent(this.audioBuffer) && this.engine.muteWorld?.() === true) {
+            this._silent = createSilentRun({
+                sound: (name, opts) => this._sound(name, opts),
+                pulse: (reach, lengthS) => this.engine.pulseWorld?.(this.dino.x + DINO_SIZE.w / 2, this.dino.y + DINO_SIZE.h / 2, reach, lengthS),
+            });
+        }
+        else this.engine.openWorld?.(this.dino.x + DINO_SIZE.w / 2, this.dino.y + DINO_SIZE.h / 2);
     }
 
     /** Vista del mundo vigente (engine); sin engine con vista, la de la ventana a escala 1. */
@@ -730,7 +749,9 @@ export class GameSession {
         this._tickJetpack(dt);
 
         // Lo que ya ha pasado entero, cobrado (systems/scoring.js).
-        for (let loose = this._scoring.advance(songTime); loose > 0; loose--) this._streak.miss();
+        for (let loose = this._scoring.advance(songTime); loose > 0; loose--) this._onLoose();
+        this._tickFarCall(songTime, dt, view);
+        this._silent?.tick(dt);
         this.hud.setStreak?.(this._streak.count, this._streak.level);
         this.hud.update(this.score, Math.min(shownTime, this._playEndSec), this._playEndSec);
 
@@ -859,6 +880,8 @@ export class GameSession {
         if (!this._cleared && this._targets.length > 0 && !this.spawner.hasPendingCrossing(songTime - 0.15) && songTime - 0.15 >= this._course.lastEnd) {
             this._onCleared();
         }
+        // En una canción en silencio no hay nada que cruzar: el color vuelve al final.
+        if (!this._cleared && this._silent !== null && songTime > this._playEndSec - 2.5) this._onCleared();
     }
 
     /**
@@ -1122,6 +1145,11 @@ export class GameSession {
     _onCleared() {
         this._cleared = true;
         this.hud.setBanner?.('¡Superado!');
+        if (this._silent !== null) {
+            // El color vuelve, y se queda.
+            this._silent.end();
+            this.engine.openWorld?.(this.dino.x + DINO_SIZE.w / 2, this.dino.y + DINO_SIZE.h / 2, { delayS: 0, lengthS: 0.9, all: true });
+        }
         this._songAnswers(this._physics.time ?? this._playEndSec, { open: true });
         if (this.engine.reducedMotion || this.dino === null) return;
         const x = this.dino.x + DINO_SIZE.w * 0.5;
@@ -1172,6 +1200,45 @@ export class GameSession {
         const { level, answer } = this._streak.hit();
         this._songAnswers(t, { level });
         if (answer) this.engine.answerWorld?.(level);
+        if (this._calls.hit(t)) this._onAnswered(t);
+        this._callView?.answered(this._calls.now?.answered ?? 0);
+    }
+
+    /** Uno que se ha pasado sin clavarlo. */
+    _onLoose() {
+        this._streak.miss();
+        this._calls.miss();
+        this._callView?.answered(this._calls.now?.answered ?? 0);
+    }
+
+    /** La llamada de lejos (T18): quien llama se prepara, sus luces salen y se quedan esperando. */
+    _tickFarCall(t, dt, view) {
+        if (this._whisperT > 0) {
+            this._whisperT -= dt;
+            if (this._whisperT <= 0) this.hud.setCaption?.('');
+        }
+        const step = this._calls.tick(t);
+        if (step === 'stirs') this.engine.callWorld?.();
+        else if (step === 'starts') this._callView.begin(this.engine.getCallSpot?.() ?? null, view);
+        else if (step === 'fades') this._callView.fade();
+        if (step === 'starts' || step === 'note') this._callView.note();
+        this._callView.tick(dt, { width: view.width, height: view.height, groundY: view.groundY, phase: this._beatClock.phaseAt(t) });
+    }
+
+    /** Cuatro seguidos: te ha oído. */
+    _onAnswered(t) {
+        this._callView.answered(this._calls.now.answered);
+        this._callView.take(this.dino);
+        this._songAnswers(t, { open: true });
+        this.engine.answerWorld?.(4);
+        if (this._captions.length === 0) {
+            this.hud.setCaption?.('Te ha oído.');
+            this._whisperT = 2.6;
+        }
+        const era = eraOf(this._homeScene)?.id;
+        if (era !== undefined && !this._assisted && !this.practice) this._onCallAnswered(era);
+        if (this.engine.reducedMotion) return;
+        this._bursts.burst({ x: this.dino.x + DINO_SIZE.w * 0.5, y: this.dino.y + DINO_SIZE.h * 0.4, count: 14, color: 0xffd24a, speedMin: 90, speedMax: 300, gravity: 120, lifeS: 0.8, upBias: 0.5 });
     }
 
     /** La propia canción contesta a lo que se hace a ritmo (audio/songAnswer.js). */
@@ -1250,6 +1317,7 @@ export class GameSession {
         );
         this._inputs.push(action === 'jump' && payload?.remote === true ? 'jumpGesture' : action, at);
         if (starts) this._checkOnBeat(action, at);
+        if (this._silent !== null && action === 'jump' && this.dino.grounded) this._silent.jump();
         if (action === 'jump') this._timing.record(at);
     }
 
@@ -1355,7 +1423,7 @@ export class GameSession {
         if (again) return;
         this._bumps++;
         this._say('bump', t);
-        this._streak.miss();
+        this._onLoose();
         if (this.engine.reducedMotion || this.dino === null) return;
         this._bursts.burst({ x: this.dino.x + DINO_SIZE.w * 0.6, y: this.dino.y + DINO_SIZE.h * 0.5, count: 12, color: VERDICTS.bump.color, speedMin: 120, speedMax: 320, gravity: 700, lifeS: 0.4, upBias: 0.4 });
     }
@@ -1713,6 +1781,8 @@ export class GameSession {
         if (this.spawner) this.spawner.dispose();
         if (this._gates) this._gates.dispose();
         if (this._tunnel) this._tunnel.dispose();
+        this._callView?.dispose();
+        this._callView = null;
         if (this._fossils) this._fossils.dispose();
         this._fossils = null;
         if (this._mount) this._mount.dispose();

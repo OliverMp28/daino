@@ -2,13 +2,15 @@
 //
 // Arriba, el Dino trotando tal como va a jugar; debajo, lo que se le puede cambiar. Lo que
 // aún no se tiene se enseña en silueta con los fósiles que pide: se ve qué hay por
-// conseguir sin tener que explicarlo. Cambiar algo se ve al momento, aquí y en el menú.
+// conseguir sin tener que explicarlo. Cambiar algo se ve al momento, aquí y en el menú. Al
+// final, las llamadas a las que ha contestado (T18, callStrip.js).
 
 import { DINO_SKINS } from '../game/assets/pixelart.js';
 import { NO_OUTFIT, OUTFITS, nextOutfit, outfitUnlocked } from '../game/assets/outfits.js';
+import { createCallStrip } from './callStrip.js';
 import { el, segmented } from './kit.js';
 import { createModal } from './modals.js';
-import { DINO_EVENT, myDinoLook, myFossils } from './myDino.js';
+import { DINO_EVENT, myDinoLook, myFinds, myFossils } from './myDino.js';
 import { runningDinoEl, silhouetteEl, spriteEl } from './pixel/sprite.js';
 import { pixelText } from './pixel/text.js';
 import { setOutfit, setSkin } from './settings.js';
@@ -22,7 +24,9 @@ export function openDinoModal() {
     const fossils = el('div', 'daino-dressing__fossils');
     const colour = el('section', 'daino-field');
     const clothes = el('section', 'daino-field');
-    body.append(stage, fossils, colour, clothes);
+    const calls = createCallStrip(myFinds);
+    let heard = myFinds.all().length;
+    body.append(stage, fossils, colour, clothes, calls.node);
 
     const paintStage = () => {
         const { skin, outfit } = myDinoLook();
@@ -86,6 +90,10 @@ export function openDinoModal() {
     let shown = `${myDinoLook().skin}/${myFossils.total()}`;
     const refresh = () => {
         paintStage();
+        if (myFinds.all().length !== heard) {
+            heard = myFinds.all().length;
+            calls.refresh();
+        }
         const now = `${myDinoLook().skin}/${myFossils.total()}`;
         if (now === shown) return;
         shown = now;
@@ -95,6 +103,9 @@ export function openDinoModal() {
     window.addEventListener(DINO_EVENT, refresh);
 
     const dialog = createModal('dino', { title: 'Tu Dino', body });
-    dialog.addEventListener('close', () => window.removeEventListener(DINO_EVENT, refresh), { once: true });
+    dialog.addEventListener('close', () => {
+        window.removeEventListener(DINO_EVENT, refresh);
+        calls.stop();
+    }, { once: true });
     dialog.showModal();
 }

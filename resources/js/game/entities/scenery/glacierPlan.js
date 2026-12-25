@@ -301,6 +301,7 @@ export const ICE_HERD = Object.freeze({
     slack: 0.2,
     /** De dónde sale su voz, en celdas desde el centro y desde los pies. */
     voice: Object.freeze({ tone: 'tusk', adult: Object.freeze([19, 29]), calf: Object.freeze([12, 18]) }),
+    caller: Object.freeze({ who: Object.freeze(['adult', 'calf']), pose: 'call', mouth: Object.freeze({ adult: Object.freeze([19, 31]), calf: Object.freeze([12, 19]) }) }),
     /** Con la trompa en alto, uno detrás de otro; la cría, además, brinca. */
     greet: Object.freeze({ adult: Object.freeze({ pose: 'call', voice: true }), calf: Object.freeze({ pose: 'call', voice: true, hop: 9 }) }),
     colors: (state) => herdColors(state),

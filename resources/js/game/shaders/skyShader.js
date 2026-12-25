@@ -49,7 +49,7 @@ function skyProgram(fragment, vertex) {
  *     shader: Shader,
  *     fftBuffer: Uint8Array,
  *     fftSource: BufferImageSource,
- *     setUniforms: (u: { time?: number, debugMode?: number, horizon?: number, frame?: number[], cell?: number, band?: number[] }) => void,
+ *     setUniforms: (u: { time?: number, debugMode?: number, horizon?: number, frame?: number[], cell?: number, band?: number[], moonPhase?: number }) => void,
  *     setFrameRect: (x: number, y: number, w: number, h: number) => void,
  *     setFx: (amounts: { a: Float32Array, b: Float32Array, c: Float32Array, d: Float32Array }, colors: { warm: number[], cool: number[] }) => void,
  *     uploadFft: () => void,
@@ -118,6 +118,7 @@ export function createSkyShader() {
                 uMoonPos:    { value: new Float32Array([0.5, 1.2]), type: 'vec2<f32>' },
                 uMoonRadius: { value: 0.04, type: 'f32' },
                 uMoonColor:  { value: new Float32Array(4), type: 'vec4<f32>' },
+                uMoonPhase:  { value: 0.5, type: 'f32' },
                 uStarVis:    { value: 0.0, type: 'f32' },
                 uStarRot:    { value: 0.0, type: 'f32' },
                 uLucero:     { value: new Float32Array(4), type: 'vec4<f32>' },
@@ -141,7 +142,7 @@ export function createSkyShader() {
     // datos y el sample devuelve memoria sin inicializar.
     fftSource.update();
 
-    function setUniforms({ time, debugMode, horizon, frame, cell, band }) {
+    function setUniforms({ time, debugMode, horizon, frame, cell, band, moonPhase }) {
         const u = shader.resources.audioUniforms.uniforms;
         if (frame     !== undefined) {
             u.uFrame[0] = frame[0];
@@ -152,6 +153,7 @@ export function createSkyShader() {
         if (debugMode !== undefined) u.uDebugMode = debugMode;
         if (horizon   !== undefined) u.uHorizon   = horizon;
         if (band      !== undefined) u.uFxBand.set(band);
+        if (moonPhase !== undefined) shader.resources.skyUniforms.uniforms.uMoonPhase = moonPhase;
     }
 
     /** La uv de pantalla (esquina y lo que abarca) de lo que se va a pintar. */

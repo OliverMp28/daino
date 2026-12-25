@@ -87,6 +87,32 @@ const dinoDead = [
 
 // Muerto en el aire: el mismo ojo, con las patas recogidas del salto (la imagen
 // congelada del choque no debe estirarle las patas hacia lo que tenía debajo).
+// En el menú, si nadie toca nada (T18): sentado, y de madrugada, dormido. La cabeza y el
+// lomo, en su columna de siempre: la ropa le cae igual que de pie o agachado.
+const dinoSit = [
+    ...DINO_HEAD.slice(0, 8),
+    '.........WWWWWWWW....',
+    '........WWWWWWWWWW...',
+    '.......WWWWWWWWWW....',
+    '......WWWWWWWWWw.....',
+    '.....WWWWWWWWWWw.....',
+    '.C..WWWWWWWWWWww.....',
+    '.WWWWWWWWWWWWWw......',
+    '..WWWWWWWWWWWWWWWW...',
+    '....WWWWWWW.wWWWWW...',
+];
+const dinoDuckSleep = [
+    '..................WWWWWWW.',
+    '.................WWWWWWWWW',
+    '...CC.....WWWWWWWKKWWWWWWW',
+    '.WWWWWWWWWWWWWWWWWWWWWWWW.',
+    'WWWWWWWWWWWWWWWWWWWWwwwww.',
+    '.WWWWWWWWWWWWWWWWWWwwww...',
+    '..WWWWWWWWWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWWWWWWWWW..',
+];
+const snore = ['WWWW', '..W.', '.W..', 'WWWW'];
+
 const dinoJumpDead = [...dinoDead.slice(0, 17), ...dinoJump.slice(17)];
 
 /**
@@ -672,7 +698,7 @@ const chevronDown = chevronUp.slice().reverse();
  * pruebas de colisión los leen tal cual para comparar lo que se ve con lo que choca.
  */
 export const SPRITES = Object.freeze(withLazy({
-    dinoRunA, dinoRunB, dinoRoarA, dinoRoarB, dinoJump, dinoDead, dinoJumpDead, dinoDuckA, dinoDuckB, dinoDuckDead,
+    dinoRunA, dinoRunB, dinoRoarA, dinoRoarB, dinoJump, dinoDead, dinoJumpDead, dinoDuckA, dinoDuckB, dinoDuckDead, dinoSit, dinoDuckSleep, snore,
     jetpack, jetFlameA, jetFlameB, jetFlameIdle,
     cactusSmall, cactusWide, ...cactusRows,
     pteroA, pteroM, pteroB, jellyA, jellyB,

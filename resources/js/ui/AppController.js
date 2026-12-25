@@ -52,7 +52,10 @@ import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { sha256Hex } from '../storage/hash.js';
 import { mergeBest } from '../storage/localBests.js';
 import { myBests } from './myBests.js';
-import { followMyDino, myDinoLook, myFossils } from './myDino.js';
+import { createMenuLife } from './menuLife.js';
+import { followMyDino, keepFind, myDinoLook, myFalls, myFinds, myFossils } from './myDino.js';
+import { callFind } from '../game/finds.js';
+import { ERAS } from '../game/scenes/eras.js';
 import { OUTFITS, outfitsWon } from '../game/assets/outfits.js';
 import { isDevMode } from './devMode.js';
 import * as menu from './menu.js';
@@ -77,7 +80,7 @@ import { fetchBinary, getUser, init as clientInit, request as apiRequest } from 
 import { invalidateLevels } from '../api/levelsCache.js';
 import {
     countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, getPracticeSafe, setPracticeSafe, countRunAndShouldHint,
-    getFxLevel, FX_LEVEL_EVENT, openingSeen,
+    getFxLevel, FX_LEVEL_EVENT, lastPlayed, markPlayed, openingSeen,
 } from './settings.js';
 import { openRunPanel, closeRunPanel } from './runPanel.js';
 import { RUN_ACTION, runPanelView, createAttemptCounter } from './runPanelModel.js';
@@ -131,6 +134,8 @@ let pendingExit = null;
 
 /** El router (T06) y la baja de su aviso del catálogo. */
 let router = null;
+/** Lo que el menú sabe de quien está delante (T18, menuLife.js). */
+let menuLife = null;
 let offCatalogView = null;
 /**
  * Lo que se está cargando para jugar, antes de que exista `run`: el nivel del
@@ -258,8 +263,12 @@ export function start(cfg) {
     offCatalogView = onCatalogView(() => router?.sync());
     const place = router.start();
     // Un enlace a un nivel va a ese nivel; el principio, la primera vez que se llega al menú.
+    menuLife = createMenuLife({ engine: engineApi, inMenu: () => state === STATE.MENU, say: (text) => showToast(text, 'info'), lastPlayed: lastPlayed() });
     if (place.route.name === 'menu' && !openingSeen() && !engineApi.reducedMotion) void runOpening();
-    else void openInitialPlace(place);
+    else {
+        menuLife.enter({ first: place.route.name === 'menu' });
+        void openInitialPlace(place);
+    }
 }
 
 export function dispose() {
@@ -270,6 +279,8 @@ export function dispose() {
     if (onAudioPause) window.removeEventListener('audio:pause', onAudioPause);
     cancelResume();
     if (onViewportChange) window.removeEventListener('resize', onViewportChange);
+    menuLife?.dispose();
+    menuLife = null;
     offCatalogView?.();
     offCatalogView = null;
     router?.dispose();
@@ -554,6 +565,7 @@ async function handlePlayRequest(request) {
 
     // El escenario del nivel (T02): sus capas se descargan ahora, con el aviso de
     // carga aún en pantalla, y se pone al empezar, bajo el fundido.
+    engineApi.setFallen?.(myFalls.get());
     const scene = await engineApi.loadScene(playSceneId(levelMeta));
     if (seq !== playRequestSeq) return;
     // Y el de la otra era, si en esta canción se rasga el cielo (T17).
@@ -604,6 +616,8 @@ async function handlePlayRequest(request) {
         attempt: 0,
         /** Ropa conseguida con los fósiles de este intento, aún sin anunciar (T14). */
         won: [],
+        /** La era de la llamada que se ha contestado por primera vez en este intento (T18). */
+        heard: null,
         practice,
         sections: loaded.chart.events.filter((e) => e.type === 'section'),
         scene,
@@ -678,9 +692,13 @@ function startAttempt() {
             const before = myFossils.total();
             if (myFossils.add(run.catalogLevelId, id)) run.won.push(...outfitsWon(before, before + 1));
         },
+        onCall: (era) => {
+            if (keepFind(callFind(era))) run.heard = era;
+        },
         attempt: run.attempt,
         showControls: practice === null && countRunAndShouldHint(),
     });
+    markPlayed();
     activeSession.start();
     setState(STATE.PLAYING);
 }
@@ -817,12 +835,18 @@ function handleGameState(ev) {
         return;
     }
 
+    if (kind === 'collision') myFalls.add(myDinoLook().outfit);
     const reachedSec = detail.reachedSec ?? 0;
     const checkpoint = checkpointAt(reachedSec);
     const reward = run.won.at(-1) ?? null;
     run.won = [];
+    const { heard } = run;
+    run.heard = null;
+    const answered = ERAS.filter((e) => myFinds.has(callFind(e.id))).length;
+    // El panel enseña una cosa cada vez.
+    if (reward !== null && (heard !== null || (kind === 'collision' && getAutoRetry()))) showToast(`Ropa nueva para tu Dino: ${OUTFITS[reward].label}.`, 'info');
     if (kind === 'collision' && getAutoRetry()) {
-        if (reward !== null) showToast(`Ropa nueva para tu Dino: ${OUTFITS[reward].label}.`, 'info');
+        if (heard !== null) showToast(`Has contestado a la llamada. Mírala en «Tu Dino» (${answered} de ${ERAS.length}).`, 'info');
         // Practicando, el reintento es del tramo: vuelve al punto de control.
         void retry(run.practice !== null ? { ...run.practice, checkpoint } : null);
         return;
@@ -846,7 +870,7 @@ function handleGameState(ev) {
         onBeat: detail.onBeat ?? null,
         habit: detail.habit ?? null,
         fossils: detail.fossils ?? null,
-        reward: reward === null ? null : { id: reward, label: OUTFITS[reward].label },
+        reward: heard !== null ? { call: `${ERAS.find((e) => e.id === heard).label}: ${answered} de ${ERAS.length}` } : reward === null ? null : { id: reward, label: OUTFITS[reward].label },
         lesson: detail.lesson && countLesson(detail.lesson.id) ? detail.lesson : null,
         checkpointSec: checkpoint?.at ?? null,
         // Invitado del portal: se le dice que su marca solo queda en este navegador.
@@ -1100,6 +1124,7 @@ async function transitionToMenu(onMenu) {
 // --------------------------- Helpers ---------------------------
 
 function setState(next) {
+    const from = state;
     state = next;
     // `<body data-app-state>` permite al CSS mostrar/ocultar UI por modo. También
     // en <html>: los gestos del navegador (tirar para recargar) se permiten o no
@@ -1121,7 +1146,9 @@ function setState(next) {
         engineApi?.setScene?.(DEFAULT_SCENE);
         engineApi?.setFxIdentity?.(null);
         engineApi?.setSkyHour?.(null);
-    }
+        // Recién salido el sol del principio, no se hace de noche de golpe.
+        menuLife?.enter({ sky: from !== STATE.OPENING });
+    } else menuLife?.leave();
 
     // Presupuesto de render del estado (Ola 1). Las claves de STATE y de
     // RENDER_PROFILES coinciden a propósito.

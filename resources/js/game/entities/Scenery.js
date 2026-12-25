@@ -18,6 +18,9 @@ import { GROUND_OFFSET_PX, DINO_X, DINO_SIZE } from '../config.js';
 import { getTexture, normalizeSkinId, PIXEL_SCALE } from '../assets/pixelart.js';
 import { layerFactory } from './scenery/index.js';
 
+/** Las zetas de quien duerme, en unidades de mundo desde su centro y desde el suelo. */
+const SNORE = Object.freeze({ count: 3, lifeS: 3.6, x: 44, y: 40, drift: 34, rise: 76 });
+
 /** Periodo fijo del trote del dino ambiente del menú (no depende del BPM). */
 const AMBIENT_RUN_PERIOD_S = 0.3;
 
@@ -43,6 +46,8 @@ export function createScenery(viewport, scene, opts = {}) {
     /** Elementos apagados desde el panel dev: sobreviven a un cambio de escena. */
     const hidden = new Set();
     let lastState = null;
+    /** La capa donde está quien hace la llamada de lejos (T18). */
+    let caller = null;
     /** Cuánto falta para una hora del cielo, si se sabe (T12.10). */
     let forecast = null;
     /** Horizonte del cielo de la escena sobre el suelo (T02.2): lo usan el mar, las islas y el faro. */
@@ -63,10 +68,30 @@ export function createScenery(viewport, scene, opts = {}) {
     let ambientLook = { skin: 'classic', outfit: null };
     let ambientFrame = 0;
     let ambientT = 0;
-    container.addChild(ambientDino);
+    /** Cansado de esperar (T18): 'sit', 'sleep' o null, y lo que sale de quien duerme. */
+    let ambientRest = null;
+    const snores = Array.from({ length: SNORE.count }, () => {
+        const s = new Sprite(getTexture('snore'));
+        s.anchor.set(0.5);
+        s.alpha = 0;
+        return s;
+    });
+    container.addChild(ambientDino, ...snores);
 
     function paintAmbientDino() {
-        ambientDino.texture = getTexture(ambientFrame === 0 ? 'dinoRunA' : 'dinoRunB', ambientLook.skin, ambientLook.outfit);
+        const pose = ambientRest === 'sleep' ? 'dinoDuckSleep' : ambientRest === 'sit' ? 'dinoSit' : ambientFrame === 0 ? 'dinoRunA' : 'dinoRunB';
+        ambientDino.texture = getTexture(pose, ambientLook.skin, ambientLook.outfit);
+    }
+
+    /** Las zetas: salen de una en una, suben y se van. */
+    function tickSnores(dt) {
+        ambientT += dt;
+        snores.forEach((s, i) => {
+            const k = still ? (i + 1) / (SNORE.count + 1) : ((ambientT / SNORE.lifeS + i / SNORE.count) % 1);
+            s.position.set(Math.round(ambientDino.x + SNORE.x + SNORE.drift * k + 6 * Math.sin(k * 9)), Math.round(groundY - SNORE.y - SNORE.rise * k));
+            s.scale.set(k < 0.4 ? 2 : k < 0.75 ? 3 : 4);
+            s.alpha = Math.min(1, k * 6) * Math.min(1, (1 - k) * 3) * 0.9;
+        });
     }
 
     function layoutAmbientDino() {
@@ -78,6 +103,7 @@ export function createScenery(viewport, scene, opts = {}) {
      * Sus tipos de capa tienen que estar cargados (engine.loadScene).
      */
     function build(sceneDef) {
+        caller = null;
         for (const l of layers) l.dispose();
         shaken = 0;
         byId.clear();
@@ -117,7 +143,8 @@ export function createScenery(viewport, scene, opts = {}) {
             }
 
             // Dino ambiente: trote a periodo fijo mientras esté visible.
-            if (ambientDino.visible) {
+            if (ambientDino.visible && ambientRest === 'sleep') tickSnores(dt);
+            else if (ambientDino.visible && ambientRest === null) {
                 ambientT += dt;
                 if (ambientT >= AMBIENT_RUN_PERIOD_S) {
                     ambientT -= AMBIENT_RUN_PERIOD_S;
@@ -191,6 +218,15 @@ export function createScenery(viewport, scene, opts = {}) {
         setAmbientDinoVisible(visible) {
             ambientDino.visible = visible;
             if (visible) paintAmbientDino();
+            for (const s of snores) s.visible = visible;
+        },
+
+        /** Cómo descansa (T18): 'sit', 'sleep' o null, corriendo. */
+        setAmbientRest(rest) {
+            ambientRest = rest;
+            ambientT = 0;
+            for (const s of snores) s.alpha = 0;
+            paintAmbientDino();
         },
 
         /**
@@ -210,6 +246,16 @@ export function createScenery(viewport, scene, opts = {}) {
         /** El fondo contesta a la racha (T15.3). @param {number} level  El de la racha. */
         answer(level) {
             for (let i = 0; i < layers.length; i++) layers[i].answer?.(level);
+        },
+
+        /** Va a haber una llamada de lejos (T18): alguien del fondo se prepara. */
+        call() {
+            caller = null;
+            for (const l of layers) if (l.call?.() === true) caller = l;
+        },
+        /** De dónde sale, en unidades de mundo; null si no se ve a nadie. */
+        callSpot() {
+            return caller?.callSpot() ?? null;
         },
 
         /**
