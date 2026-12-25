@@ -10,28 +10,30 @@
 export function fakeChallenges(base) {
     const level = { ...base, title: 'Una canción con un título verdaderamente largo', artist: 'Orquesta Sinfónica Internacional' };
     const entry = (id, points, over = {}) => ({
-        id, name: `Usuario_con_nombre_largo_${id}`, guest: null, host: false, me: false, points, percentage: 87, reached_ms: 191_000,
+        id, name: `Usuario_con_nombre_largo_${id}`, account: true, guest: null, host: false, me: false, points, percentage: 87, reached_ms: 191_000,
         skin: ['classic', 'beat', 'gold'][id % 3], outfit: id % 2 ? 'explorer' : null, set_at: '1', ...over,
     });
-    const crowd = Array.from({ length: 11 }, (_, i) => entry(i + 1, 1234567 - i * 1000, i === 6 ? { name: null, guest: 12 } : {}));
+    const crowd = Array.from({ length: 11 }, (_, i) => entry(i + 1, 1234567 - i * 1000, i === 6 ? { name: null, account: false, guest: 12 } : {}));
     const me = (points, over) => entry(50, points, { me: true, ...over });
     const all = {
         invitacion: { state: 'open', days_left: 30, entries: [entry(1, 1234567, { host: true })] },
         muchos: { state: 'open', days_left: 5, entries: [...crowd, entry(12, 900, { host: true })] },
         segundo: { state: 'open', days_left: 1, entries: [crowd[0], me(1200000), ...crowd.slice(5), entry(12, 900, { host: true })] },
-        sinnombre: { state: 'open', days_left: 30, entries: [crowd[0], me(1200, { name: null, guest: 3 }), entry(12, 900, { name: null, host: true })] },
+        sinnombre: { state: 'open', days_left: 30, entries: [crowd[0], me(1200, { name: null, account: false, guest: 3 }), entry(12, 900, { name: null, account: false, host: true })] },
+        retado: { state: 'open', days_left: 30, entries: [entry(12, 900, { name: null, account: false, host: true })] },
         mio: { state: 'open', days_left: 30, entries: [me(1234567, { host: true }), crowd[4]] },
         cambiado: { state: 'changed', days_left: 30, entries: [crowd[0], me(1200000), entry(12, 900, { host: true })] },
     };
     for (const [code, c] of Object.entries(all)) Object.assign(c, { code, level });
     const items = Object.values(all).map((c) => {
         const at = c.entries.findIndex((e) => e.me);
-        return at < 0 ? null : { code: c.code, state: c.state, level, total: c.entries.length, rank: at + 1, me: c.entries[at], next: c.entries[at === 0 ? 1 : at - 1], days_left: 5 };
+        return at < 0 ? null : { code: c.code, state: c.state, level, total: c.entries.length, rank: at + 1, me: c.entries[at], next: c.entries[at === 0 ? 1 : at - 1], host: c.entries.find((e) => e.host)?.name ?? null, days_left: 5 };
     }).filter(Boolean);
     const realFetch = window.fetch;
     window.fetch = async (input, init) => {
         const m = /\/api\/challenges(?:\/(\w+))?$/.exec(String(input.url ?? input));
         if (!m) return realFetch(input, init);
+        if (m[1] === 'name') return new Response('{"name":"x"}', { status: 200, headers: { 'Content-Type': 'application/json' } });
         const answer = init?.method === 'POST' ? all.mio : m[1] ? all[m[1]] : { items };
         return new Response(JSON.stringify(answer), { status: 200, headers: { 'Content-Type': 'application/json' } });
     };

@@ -47,7 +47,11 @@ function publicLevelTitled(string $title): Level
 }
 
 test('direcciones: el catálogo y «Míos» sirven la página del juego', function (): void {
-    foreach (['/niveles', '/niveles/mios'] as $path) {
+    // Las direcciones que usa el juego, leídas de él: una pestaña nueva no se puede quedar sin página.
+    preg_match('/TAB_PATHS = Object\.freeze\(\{(.+?)\}\)/', (string) file_get_contents(__DIR__ . '/../../resources/js/ui/routeModel.js'), $m);
+    preg_match_all("/'([a-z]+)'/", $m[1] ?? '', $tabs);
+    assertTrue(count($tabs[1]) >= 3, 'se leen las pestañas');
+    foreach (['/niveles', ...array_map(static fn (string $tab): string => "/niveles/{$tab}", $tabs[1])] as $path) {
         $res = page($path);
         assertSame(200, $res->status(), $path);
         assertSame('Niveles · Daino', pageTitle($res), $path);

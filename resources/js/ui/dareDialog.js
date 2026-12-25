@@ -4,10 +4,14 @@
 // carrera de quien juega en ese nivel. Son dos pasos a propósito: primero se crea el enlace y
 // después se manda. La hoja de compartir del móvil solo se abre dentro de un toque, y el
 // enlace no existe hasta que el servidor contesta.
+//
+// Quien reta sin cuenta dice cómo se llama: «Edwin te reta» se entiende, y «te han retado», en
+// un grupo, no. No se obliga: a la segunda pulsación sale sin nombre, y el botón lo avisa.
 
-import { isAuthenticated } from '../api/client.js';
+import { getUser } from '../api/client.js';
 import { formatPoints } from './catalogModel.js';
-import { shareText } from './challengeModel.js';
+import { cleanName, shareText } from './challengeModel.js';
+import { guestNameField } from './guestName.js';
 import { button, el, setLabel } from './kit.js';
 import { createModal } from './modals.js';
 import { myChallenges, myRuns } from './myChallenges.js';
@@ -70,10 +74,48 @@ export function openDareDialog({ level, onPlay = null, onSee }) {
         mine.append(runningDinoEl({ skin: run.skin, outfit: run.outfit }), text);
 
         const create = button('Crear enlace', 'daino-btn daino-btn--primary daino-btn--lg');
-        const lead = el('p', null, 'Quien abra el enlace verá correr a tu Dino a su lado, tal como lo hiciste tú. Vale para un grupo entero: cada quien juega cuando puede y todos salen en la misma tabla.');
-        const who = el('p', 'daino-dare__who');
-        if (!isAuthenticated()) who.append('Saldrás como «Un amigo». ', ...signInNote(' antes para salir con tu nombre.', () => myRuns.offer(level.id)));
+        const lead = el('p', null, 'Quien abra el enlace correrá con tu Dino al lado. Vale para un grupo entero: cada quien juega cuando puede.');
+        const who = el('div', 'daino-dare__who');
+        const orSignIn = el('p', 'daino-dare__who');
+        /** El campo del nombre: solo sin cuenta. */
+        let field = null;
+        let asked = false;
+        const label = () => (asked && field !== null && cleanName(field.read()) === null ? 'Crear sin nombre' : 'Crear enlace');
+        const paintWho = () => {
+            const typed = field?.read() ?? myChallenges.name ?? '';
+            const user = getUser();
+            field = null;
+            if (user !== null) {
+                const p = el('p', null, 'Te verán como ');
+                p.append(el('strong', null, user.username), '.');
+                who.replaceChildren(p);
+                orSignIn.replaceChildren();
+            } else {
+                field = guestNameField({ label: '¿Quién reta?', value: typed, onEnter: () => create.click() });
+                field.input.addEventListener('input', () => { if (!create.disabled) setLabel(create, label()); });
+                who.replaceChildren(field.node);
+                orSignIn.replaceChildren(...signInNote(' y sale el nombre de tu cuenta.', () => myRuns.offer(level.id)));
+            }
+            if (!create.disabled) setLabel(create, label());
+        };
+        paintWho();
+        // La sesión puede llegar tarde, o acabarse con esto abierto.
+        const events = ['daino:auth:ready', 'daino:auth:login', 'daino:auth:logout'];
+        for (const name of events) window.addEventListener(name, paintWho);
+        dialog.addEventListener('close', () => { for (const name of events) window.removeEventListener(name, paintWho); }, { once: true });
+
         create.addEventListener('click', async () => {
+            if (field !== null) {
+                if (field.complain()) return;
+                if (cleanName(field.read()) === null && !asked) {
+                    asked = true;
+                    field.say('Ponlo y sabrán quién les reta. Si no quieres, pulsa otra vez.');
+                    setLabel(create, label());
+                    return;
+                }
+                myChallenges.setName(field.read());
+            }
+            const by = myChallenges.who();
             create.disabled = true;
             setLabel(create, 'Creando…');
             status.textContent = '';
@@ -81,13 +123,15 @@ export function openDareDialog({ level, onPlay = null, onSee }) {
             if (!dialog.open) return;
             if (!res.ok) {
                 create.disabled = false;
-                setLabel(create, 'Crear enlace');
-                status.textContent = res.message;
+                setLabel(create, label());
+                status.textContent = by !== myChallenges.who()
+                    ? 'Tu sesión ha terminado. Inicia sesión otra vez, o reta sin cuenta con tu nombre.'
+                    : res.message;
                 return;
             }
             created(res.data);
         });
-        body.append(mine, lead, who, create, status);
+        body.append(mine, lead, who, create, orSignIn, status);
     }
 
     function created(challenge) {
@@ -111,6 +155,11 @@ export function openDareDialog({ level, onPlay = null, onSee }) {
     return new Promise((resolve) => {
         dialog.addEventListener('close', () => resolve(), { once: true });
         if (!dialog.open) dialog.showModal();
-        queueMicrotask(() => body.querySelector('button')?.focus());
+        queueMicrotask(() => {
+            // En un móvil no: saldría el teclado encima antes de leer nada.
+            const name = window.matchMedia('(pointer: fine)').matches ? body.querySelector('input') : null;
+            if (name !== null && name.value === '') name.focus();
+            else body.querySelector('button')?.focus();
+        });
     });
 }

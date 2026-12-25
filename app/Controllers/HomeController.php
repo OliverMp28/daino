@@ -20,6 +20,7 @@ use App\Services\PublishService;
  *   /                      el menú
  *   /niveles               el catálogo
  *   /niveles/mios          el catálogo, en «Míos»
+ *   /niveles/retos         el catálogo, en «Retos» (T20)
  *   /niveles/moderar       el catálogo, en «Moderar» (T07)
  *   /niveles/12-one-day    la ficha de un nivel: lo que se comparte
  *   /reto/k7m2xw9q4hbt     un reto (T20)
@@ -41,6 +42,9 @@ final class HomeController
     /** Los nombres de las dificultades, como en el juego (resources/js/game/levels/difficulty.js). */
     private const DIFFICULTY_NAMES = [1 => 'Relajado', 2 => 'Fácil', 3 => 'Normal', 4 => 'Difícil', 5 => 'Extremo'];
 
+    /** Las pestañas del catálogo con dirección propia: las mismas que `TAB_PATHS` (ui/routeModel.js). */
+    private const TABS = ['mios', 'retos', 'moderar'];
+
     public function index(Request $req): Response
     {
         return self::page('Daino', self::DESCRIPTION, '/');
@@ -53,7 +57,7 @@ final class HomeController
     }
 
     /**
-     * `/niveles/{ref}`: «Míos» o la ficha de un nivel (`12` o `12-su-titulo`; lo
+     * `/niveles/{ref}`: una pestaña del catálogo o la ficha de un nivel (`12` o `12-su-titulo`; lo
      * que sigue al número es solo para leerlo).
      *
      * Un nivel privado y uno que no existe reciben LA MISMA página, la del
@@ -65,7 +69,7 @@ final class HomeController
     public function level(Request $req, array $params): Response
     {
         $ref = $params['ref'] ?? '';
-        if ($ref === 'mios' || $ref === 'moderar') {
+        if (in_array($ref, self::TABS, true)) {
             return self::catalogPage();
         }
         if (preg_match('/^([1-9]\d{0,9})(?:-.*)?$/', $ref, $m) !== 1) {
@@ -105,7 +109,7 @@ final class HomeController
         $page = $c === null
             ? self::page('Un reto · Daino', self::DESCRIPTION, '/')
             : self::page(
-                ($c['host'] ?? 'Alguien') . " te reta en «{$c['title']}» · Daino",
+                ($c['host'] === null ? 'Te han retado' : "{$c['host']} te reta") . " en «{$c['title']}» · Daino",
                 // Como en el juego: los miles, con punto solo a partir de cinco cifras.
                 'Hay que superar ' . number_format($c['points'], 0, ',', $c['points'] >= 10_000 ? '.' : '') . ' puntos'
                     . ($c['others'] > 0 ? ' (ya lo ' . ($c['others'] === 1 ? 'ha intentado una persona' : "han intentado {$c['others']} personas") . ')' : '')

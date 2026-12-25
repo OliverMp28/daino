@@ -20,10 +20,12 @@ use App\Services\RateLimiter;
  *   GET    /api/challenges/{code}               el reto y su tabla.
  *   POST   /api/challenges/{code}/runs          dejar una carrera: { chart_hash, run }.
  *   GET    /api/challenges/{code}/runs/{id}     la cinta de una, para correr contra ella.
- *   POST   /api/challenges/{code}/claim         ponerle mi nombre a la que dejé sin cuenta.
+ *   POST   /api/challenges/{code}/claim         la que dejé aquí sin cuenta es mía.
+ *   PUT    /api/challenges/name                 cómo me llamo sin cuenta: { name }.
  *   DELETE /api/challenges/{code}               cerrarlo (quien lo abrió) o quitarme de él.
  *
- * `run`: { points, percentage, scoring, tape, skin, outfit }.
+ * `run`: { points, percentage, scoring, tape, skin, outfit }. Al abrir uno y al dejar una
+ * carrera, `name`: el de quien juega sin cuenta, si se ha puesto uno.
  */
 final class ChallengeApiController
 {
@@ -70,6 +72,14 @@ final class ChallengeApiController
     {
         $id = Validator::int($params['id'] ?? null, ['min' => 1, 'field' => 'id']);
         return self::answer(static fn (): Response => Response::json(['tape' => ChallengeService::tape($params['code'] ?? '', $id)]));
+    }
+
+    public function rename(Request $req): Response
+    {
+        return self::answer(static function () use ($req): Response {
+            self::limit('challenge-name', $req, self::MAX_RUNS);
+            return Response::json(['name' => ChallengeService::rename(Challenger::of($req))]);
+        });
     }
 
     /** @param array<string, string> $params */

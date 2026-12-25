@@ -7,9 +7,10 @@
 // Va en su propio trozo: se descarga al abrir un reto o la pestaña. Qué se dice lo decide
 // `challengeModel.js`; los datos, `myChallenges.js`.
 
-import { init as whenIdentityKnown, isAuthenticated } from '../api/client.js';
-import { challengeView, itemView, pickRival, rowView, shareText } from './challengeModel.js';
+import { getUser, init as whenIdentityKnown, isAuthenticated } from '../api/client.js';
+import { challengeView, itemView, pickRival, renamed, rowView, shareText, whoView } from './challengeModel.js';
 import { cardView } from './catalogModel.js';
+import { guestNameField } from './guestName.js';
 import { button, confirmButton, difficulty, el, px, pxWords, setLabel, tag } from './kit.js';
 import { myChallenges } from './myChallenges.js';
 import { paintCover } from './pixel/coverImage.js';
@@ -75,14 +76,22 @@ export function mountChallengeList(main, { onOpen, onLevels }) {
                 text: 'Juega un nivel y pulsa «Retar»: le mandas un enlace y corre contra tu carrera, tal como la hiciste. Vale para un grupo entero, con cuenta o sin ella. Tus retos salen aquí.',
                 action: 'Elegir un nivel',
                 onAction: onLevels,
-            }));
+            }), ...awayNote());
             return;
         }
         const list = el('ul', 'daino-dare__list');
         list.append(...items.map(itemRow));
-        main.replaceChildren(list);
+        main.replaceChildren(list, ...awayNote());
         // Ya se han visto: los que tenían algo nuevo siguen marcados hasta salir de aquí.
         myChallenges.markSeen(items);
+    }
+
+    /** Los que se jugaron con una cuenta no están en la lista de quien juega sin ella: que no parezcan perdidos. */
+    function awayNote() {
+        if (!myChallenges.accountsAway) return [];
+        const note = el('p', 'daino-dare__status');
+        note.append(...signInNote(' para ver también los retos que jugaste con tu cuenta.'));
+        return [note];
     }
 
     function itemRow(item) {
@@ -95,7 +104,7 @@ export function mountChallengeList(main, { onOpen, onLevels }) {
         open.dataset.code = item.code;
         const cover = paintCover(el('span', 'daino-dare__thumb'), cardView(item.level).cover);
         const text = el('span', 'daino-dare__item-text');
-        text.append(el('strong', null, view.title), el('span', null, view.line));
+        text.append(el('strong', null, view.title), el('span', null, `${view.by}. ${view.line}`));
         const place = px(view.place, 'daino-dare__place');
         if (view.first) place.dataset.first = 'true';
         open.append(cover, text, place);
@@ -123,6 +132,9 @@ export function mountChallenge(main, { code, data = null }, { onBack, onLevels, 
     let picked = null;
     let painted = '';
     let timer = 0;
+    /** El campo del nombre, mientras se enseña; `naming`: se ha pedido cambiarlo. */
+    let nameField = null;
+    let naming = false;
 
     if (challenge === null) main.replaceChildren(el('p', 'daino-dare__status', 'Abriendo el reto…'));
     else paint({ focus: true });
@@ -159,8 +171,10 @@ export function mountChallenge(main, { code, data = null }, { onBack, onLevels, 
     }
 
     function paint({ focus = false } = {}) {
-        // Sin nada nuevo no se toca: se perdería el foco cada veinte segundos.
-        const now = JSON.stringify([challenge, picked, isAuthenticated()]);
+        // Escribiendo el nombre no se toca nada: se pinta al acabar.
+        if (nameField !== null && document.activeElement === nameField.input) return;
+        // Sin nada nuevo tampoco: se perdería el foco cada veinte segundos.
+        const now = JSON.stringify([challenge, picked, getUser()?.username ?? null, myChallenges.name, naming]);
         if (now === painted) return;
         painted = now;
         const had = document.activeElement instanceof HTMLElement && main.contains(document.activeElement) ? document.activeElement.dataset.id : undefined;
@@ -189,10 +203,14 @@ export function mountChallenge(main, { code, data = null }, { onBack, onLevels, 
             info.appendChild(rivalBox(rival));
             const play = button(view.play, 'daino-btn daino-btn--primary daino-btn--lg daino-detail__play', { before: '▶' });
             play.dataset.id = 'play';
-            play.addEventListener('click', () => requestCatalogPlay(level, { challenge: { data: challenge, rivalId: picked } }));
+            play.addEventListener('click', () => {
+                if (keepName()) requestCatalogPlay(level, { challenge: { data: challenge, rivalId: picked } });
+            });
             const practice = button('Practicar');
             practice.dataset.id = 'practice';
-            practice.addEventListener('click', () => requestCatalogPlay(level, { practice: true, challenge: { data: challenge, rivalId: picked } }));
+            practice.addEventListener('click', () => {
+                if (keepName()) requestCatalogPlay(level, { practice: true, challenge: { data: challenge, rivalId: picked } });
+            });
             const send = button(sendLabel());
             send.dataset.id = 'send';
             send.addEventListener('click', async () => {
@@ -207,7 +225,10 @@ export function mountChallenge(main, { code, data = null }, { onBack, onLevels, 
             actions.appendChild(open);
         }
         info.append(actions, status);
-        if (view.playable) info.append(...whoNote(view, status));
+        // Lo escrito a medias no se pierde porque alguien acabe de jugar.
+        const draft = nameField?.read() ?? null;
+        nameField = null;
+        if (view.playable) info.appendChild(whoBox(status, draft));
 
         const hero = el('div', 'daino-detail__hero');
         hero.append(paintCover(el('div', 'daino-detail__cover daino-cut'), card.cover), info);
@@ -267,31 +288,113 @@ export function mountChallenge(main, { code, data = null }, { onBack, onLevels, 
         return li;
     }
 
-    /** Con qué nombre sale quien mira, y cómo ponerse el suyo. */
-    function whoNote(view, status) {
-        if (isAuthenticated()) {
-            if (!view.nameless) return [];
-            const name = button('Poner mi nombre', 'daino-btn daino-btn--sm');
-            name.dataset.id = 'claim';
-            name.addEventListener('click', async () => {
-                name.disabled = true;
-                const res = await myChallenges.claim(code);
-                if (!alive) return;
-                if (res.ok) {
-                    challenge = res.data;
-                    paint();
-                } else {
-                    name.disabled = false;
-                    status.textContent = res.message;
-                }
-            });
-            const row = el('p', 'daino-dare__who', 'Jugaste este reto sin tu cuenta. ');
-            row.appendChild(name);
-            return [row];
+    /** Lo que se haya escrito, guardado antes de irse a jugar. false: no sirve de nombre, y se dice. */
+    function keepName() {
+        if (nameField === null) return true;
+        if (nameField.complain()) return false;
+        if (nameField.read().trim() !== '' || naming) rename(nameField.read());
+        return true;
+    }
+
+    /** @returns {Promise<void>}  Cuando ya lo saben los demás. */
+    function rename(text) {
+        const { name, sent } = myChallenges.setName(text);
+        naming = false;
+        challenge = renamed(challenge, name);
+        return sent;
+    }
+
+    /** Con qué nombre juega quien mira: se dice siempre, y se cambia aquí mismo. */
+    function whoBox(status, draft) {
+        const who = whoView(challenge, {
+            username: getUser()?.username ?? null,
+            guestName: myChallenges.name,
+            accountHere: myChallenges.accountIn(code),
+        });
+        const box = el('div', 'daino-dare__who');
+        const line = (...parts) => {
+            const p = el('p');
+            p.append(...parts);
+            box.appendChild(p);
+            return p;
+        };
+        const leaving = () => myChallenges.offer(code);
+
+        if (who.back !== null) {
+            line('Aquí jugó ', el('strong', null, who.back), ' con su cuenta. ¿Eres tú? ', ...signInNote(' y sigues con tu carrera. Si no, saldrás aparte.'));
         }
-        const note = el('p', 'daino-dare__who');
-        note.append(view.hosting ? 'Tus amigos te ven como «Un amigo». ' : 'Se juega sin cuenta: saldrás como «Invitado». ', ...signInNote(' para salir con tu nombre.'));
-        return [note];
+        if (who.as !== null && !naming) {
+            const p = line('Juegas como ', el('strong', null, who.as), `, ${who.how}. `);
+            if (!isAuthenticated()) {
+                const change = button('Cambiar nombre', 'daino-btn daino-btn--sm');
+                change.dataset.id = 'rename';
+                change.addEventListener('click', () => {
+                    naming = true;
+                    nameField = null;
+                    paint();
+                    nameField?.input.focus();
+                    nameField?.input.select();
+                });
+                p.appendChild(change);
+                if (who.back === null) line(...signInNote(' para seguir tus retos desde cualquier sitio.', leaving));
+            }
+        } else {
+            nameField = guestNameField({
+                label: '¿Cómo te llamas?',
+                value: myChallenges.name ?? '',
+                hint: who.hint,
+                onSave: async (text) => {
+                    const sent = rename(text);
+                    nameField = null;
+                    paint();
+                    main.querySelector('[data-id="play"]')?.focus({ preventScroll: true });
+                    // Si ya había alguien que se llama igual, la tabla dice cómo queda.
+                    await sent;
+                    if (alive) void load();
+                },
+                onCancel: () => {
+                    naming = false;
+                    nameField = null;
+                    paint();
+                },
+            });
+            if (draft !== null) nameField.input.value = draft;
+            // Lo que haya llegado mientras se escribía se pinta al salir del campo.
+            nameField.input.addEventListener('blur', () => { setTimeout(() => { if (alive && nameField !== null) paint(); }, 200); });
+            box.appendChild(nameField.node);
+            if (who.back === null) line(...signInNote(' y sale el nombre de tu cuenta.', leaving));
+        }
+        if (who.question !== null) box.appendChild(wasItYou(who.question, status));
+        return box;
+    }
+
+    /** Hay una carrera hecha aquí sin cuenta: ¿es de quien ha entrado, o de otra persona? */
+    function wasItYou(question, status) {
+        const row = el('div', 'daino-dare__ask');
+        const yes = button('Sí, era yo', 'daino-btn daino-btn--sm');
+        const no = button('No', 'daino-btn daino-btn--sm');
+        yes.dataset.id = 'claim';
+        no.dataset.id = 'disown';
+        yes.addEventListener('click', async () => {
+            yes.disabled = true;
+            no.disabled = true;
+            const res = await myChallenges.claim(code);
+            if (!alive) return;
+            if (res.ok) {
+                challenge = res.data;
+                paint();
+            } else {
+                yes.disabled = false;
+                no.disabled = false;
+                status.textContent = res.message;
+            }
+        });
+        no.addEventListener('click', () => {
+            myChallenges.disown(code);
+            void load();
+        });
+        row.append(el('span', null, question), yes, no);
+        return row;
     }
 
     function foot(view, status) {

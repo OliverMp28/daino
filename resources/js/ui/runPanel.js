@@ -20,6 +20,7 @@ import { button, el, range, setLabel } from './kit.js';
 import { KIN } from '../game/assets/kin.js';
 import { callLightsEl, kinEl } from './callStrip.js';
 import { fossilRow, fossilSlots } from './fossilRow.js';
+import { guestNameField } from './guestName.js';
 import { myDinoLook } from './myDino.js';
 import { setOutfit } from './settings.js';
 import { runningDinoEl, spriteEl } from './pixel/sprite.js';
@@ -56,6 +57,7 @@ function fitLayout() {
  * @property {(action: string) => void} onAction
  * @property {{ checked: boolean, onChange: (checked: boolean) => void }} [autoRetry]
  * @property {{ value: number, onInput: (value: number) => void }} [volume]
+ * @property {(text: string) => string | null} [onName]  Se pone un nombre en el reto; devuelve cómo queda.
  */
 
 /**
@@ -170,6 +172,7 @@ function renderCard(view, handlers, fire) {
     if (!view.note && !view.signInHint) summary.hidden = true;
     card.appendChild(summary);
     if (view.challenge) card.appendChild(rivalRow(view.challenge));
+    if (view.askName && handlers.onName) card.appendChild(nameRow(handlers.onName));
     if (view.lesson) card.appendChild(lessonRow(view.lesson));
     if (view.rotate) card.appendChild(rotateRow(summary));
     if (view.reward) card.appendChild(view.reward.call === undefined ? rewardRow(view.reward) : callRow(view.reward.call));
@@ -262,6 +265,25 @@ function rivalRow({ rival, won, title, text }) {
     // El nombre es de quien es: en la letra del sistema, que las tiene todas.
     words.append(el('strong', null, title), el('span', null, text));
     row.append(spriteEl(won && !rival.me ? 'dinoDead' : 'dinoRunA', { skin: rival.skin, outfit: rival.outfit }), words);
+    return row;
+}
+
+/** Ya sales en la tabla del reto, pero nadie sabe quién eres: tu nombre, como en una recreativa. */
+function nameRow(onName) {
+    const row = el('div', 'daino-run__name');
+    const again = () => ui.dialog?.querySelector('.daino-run__primary')?.focus({ preventScroll: true });
+    const { node } = guestNameField({
+        label: '¿Cómo te llamas?',
+        hint: 'Para que sepan quién eres en la tabla.',
+        onSave: (text) => {
+            const name = onName(text);
+            if (name === null) return;
+            row.replaceChildren(el('p', null, `Listo: sales en la tabla como «${name}».`));
+            again();
+        },
+        onCancel: again,
+    });
+    row.appendChild(node);
     return row;
 }
 

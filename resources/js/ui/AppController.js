@@ -83,7 +83,7 @@ import { practiceSpots } from './practiceModel.js';
 import { DEFAULT_SCENE, playSceneId, resolveScene } from '../game/scenes/registry.js';
 import { riftSceneOf } from '../game/scenes/rifts.js';
 import { resolveFxIdentity } from '../game/fx/identity.js';
-import { fetchBinary, getUser, init as clientInit, request as apiRequest } from '../api/client.js';
+import { fetchBinary, getUser, init as clientInit, isIdentityKnown, request as apiRequest } from '../api/client.js';
 import { invalidateLevels } from '../api/levelsCache.js';
 import {
     countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, getPracticeSafe, setPracticeSafe, countRunAndShouldHint,
@@ -973,6 +973,7 @@ function handleGameState(ev) {
         dare: run.chartHash !== null,
         inChallenge: run.challenge !== null,
         challenge: versus,
+        nameless: isIdentityKnown() && getUser() === null && myChallenges.name === null,
         reward: told ? { call: { id: heard.era, got: answered, of: ERAS.length } } : reward === null ? null : { id: reward, label: OUTFITS[reward].label },
         lesson: detail.lesson && countLesson(detail.lesson.id) ? detail.lesson : null,
         checkpointSec: checkpoint?.at ?? null,
@@ -987,6 +988,7 @@ function handleGameState(ev) {
     }), {
         onAction: (action) => handleRunAction(action, reachedSec),
         autoRetry: { checked: getAutoRetry(), onChange: setAutoRetry },
+        onName: (text) => run?.challenge?.rename(text) ?? null,
     });
 }
 

@@ -144,6 +144,45 @@
 }
 
 .daino-dare__who:empty { display: none; }
+div.daino-dare__who { display: grid; gap: 0.6rem; }
+.daino-dare__who > p { margin: 0; }
+.daino-dare__who strong { overflow-wrap: anywhere; color: var(--d-bone); }
+
+/* Lo que se jugó aquí sin cuenta: ¿era quien ha entrado con ella? */
+.daino-dare__ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border-left: var(--u3) solid var(--d-spike);
+    background: var(--d-raise);
+    color: var(--d-bone);
+}
+
+.daino-dare__ask > span { flex: 1 1 14rem; overflow-wrap: anywhere; }
+
+/* ----- Ponerse un nombre (guestName.js): en el reto, al retar y al acabar ----- */
+
+.daino-name { display: grid; gap: 0.4rem; max-width: 26rem; }
+
+.daino-name__row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+
+.daino-name__field {
+    flex: 1 1 auto;
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.daino-name__label { --cell: var(--u1); color: var(--d-bone); }
+.daino-name__row > .daino-btn { flex: none; min-height: 2.5rem; }
+.daino-name__hint { margin: 0; font-size: 0.85rem; line-height: 1.4; color: var(--d-mute); }
+.daino-name__hint:empty { display: none; }
 
 .daino-dare__board h4 {
     --cell: var(--u2);
@@ -238,6 +277,17 @@
 .daino-run__rival strong { font-size: 1rem; line-height: 1.25; color: var(--d-bone); }
 .daino-run__rival[data-won="true"] strong { color: var(--d-gold); }
 
+/* Con la tabla recién estrenada: cómo te llamas. */
+.daino-run__name {
+    padding: 0.6rem 0.9rem;
+    border: var(--d-line) solid var(--d-spike);
+    background: var(--d-raise);
+    text-align: left;
+}
+
+.daino-run__name .daino-name { max-width: none; }
+.daino-run__name p { margin: 0; font-size: 0.9rem; line-height: 1.4; overflow-wrap: anywhere; }
+
 /* Y en el camino de la canción: su Dino, donde llegó. */
 .daino-run__theirs {
     position: absolute;
@@ -252,7 +302,7 @@
 }
 
 @media (max-width: 400px) {
-    .daino-dare__send .daino-btn--lg { padding-inline: 0.5rem; }
+    .daino-dare__send .daino-btn--lg { --cell: var(--u2); padding-inline: 0.5rem; }
 }
 
 @media (max-width: 560px) {
@@ -271,5 +321,8 @@
 
 @media (max-height: 520px) and (min-width: 560px) {
     .daino-run__rival { --cell: var(--u1); padding: 0.4rem 0.7rem; font-size: 0.82rem; }
+    .daino-run__name { padding: 0.4rem 0.7rem; }
     .daino-dare__send { gap: 0.6rem; }
+    .daino-dare__send .daino-dare__rival { padding-block: 0.4rem; }
+    .daino-dare__send .daino-dare__rival strong { white-space: nowrap; }
 }

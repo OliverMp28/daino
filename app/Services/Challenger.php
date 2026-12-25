@@ -13,12 +13,15 @@ use App\Models\User;
  * Sin cuenta se le reconoce por un número al azar que guarda su navegador y manda en la
  * cabecera `X-Daino-Key`. No dice quién es: solo que vuelve la misma persona. Aquí se queda
  * en su hash: con la base de datos en la mano no se puede escribir en nombre de nadie.
+ *
+ * Cómo se llama lo dice su cuenta o, sin ella, lo que quiera poner (GuestName).
  */
 final class Challenger
 {
     public function __construct(
         public readonly ?User $user,
         public readonly ?string $guestKey,
+        public readonly ?string $guestName = null,
     ) {
     }
 
@@ -35,6 +38,7 @@ final class Challenger
         return new self(
             AuthContext::tryUser(),
             preg_match('/^[0-9a-f]{32}$/D', $key) === 1 ? hash('sha256', $key) : null,
+            GuestName::clean($req->input('name')),
         );
     }
 
@@ -63,5 +67,25 @@ final class Challenger
             }
         }
         return $asGuest;
+    }
+
+    /**
+     * Con cuenta: la fila que se dejó sin ella en este navegador. Puede ser suya, de antes de
+     * entrar, o de quien comparte el ordenador: por eso se pregunta (ChallengeService::claim).
+     *
+     * @param list<array<string, mixed>> $entries
+     * @return array<string, mixed>|null
+     */
+    public function leftHere(array $entries): ?array
+    {
+        if ($this->user === null || $this->guestKey === null) {
+            return null;
+        }
+        foreach ($entries as $e) {
+            if ($e['guest_key'] === $this->guestKey) {
+                return $e;
+            }
+        }
+        return null;
     }
 }

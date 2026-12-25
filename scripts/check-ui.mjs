@@ -107,7 +107,7 @@ async function panels({ page, look, vite }) {
         };
         const lesson = { label: 'Muro duro', text: 'Demasiado pronto: espera a que sus grietas ardan en blanco y dale justo ahí.' };
         const fossils = { had: 1, found: 3 };
-        const versus = { rival: { me: false, skin: 'gold', outfit: 'explorer' }, at: 0.4, fell: true };
+        const versus = { rival: { me: false, skin: 'gold', outfit: 'explorer' }, at: 0.4, fell: true, rank: 12 };
         const all = {
             récord: run,
             lección: { ...run, previousBest: { points: 9, percentage: 80 }, lesson, fossils },
@@ -118,6 +118,7 @@ async function panels({ page, look, vite }) {
             'reto ganado': { ...run, lesson, fossils, dare: true, inChallenge: true, challenge: { ...versus, won: true, title: '¡Pasas a Usuario_con_nombre_largo!', text: 'Le sacas 123.456 puntos. Vas 12.º de 100. Ahora, a por Otra_persona_con_nombre_largo.' } },
             'reto perdido': { ...run, reward: { call: { id: 'city', got: 4, of: 4 } }, fossils, inChallenge: true, challenge: { ...versus, won: false, title: 'Usuario_con_nombre_largo sigue delante', text: 'Te han faltado 123.456 puntos. Vas 100.º de 100.' } },
             'reto superado': { ...run, kind: 'win', percentage: 100, fossils, inChallenge: true, challenge: { ...versus, won: true, title: '¡Te superas!', text: '1234 puntos más que en tu mejor carrera. Vas en cabeza de 100.' } },
+            'reto sin nombre': { ...run, fossils, nameless: true, inChallenge: true, reward: { call: { id: 'city', got: 4, of: 4 } }, challenge: { ...versus, won: false, title: 'Usuario_con_nombre_largo sigue delante', text: 'Te han faltado 123.456 puntos. Vas 100.º de 100.' } },
             retar: { ...run, dare: true },
             práctica: { ...run, practice: true },
             'práctica hasta el final': { ...run, practice: true, kind: 'win', percentage: 100 },
@@ -127,7 +128,7 @@ async function panels({ page, look, vite }) {
         };
         window.__openPanel = (name) => {
             closeRunPanel();
-            openRunPanel(runPanelView(all[name]), { onAction() {}, autoRetry: { checked: true, onChange() {} }, volume: { value: 0.5, onInput() {} } });
+            openRunPanel(runPanelView(all[name]), { onAction() {}, autoRetry: { checked: true, onChange() {} }, onName: (t) => t, volume: { value: 0.5, onInput() {} } });
         };
         return Object.keys(all);
     }, vite);
@@ -163,9 +164,25 @@ async function challenges({ page, look, vite, base }) {
         });
         if (leaves) await look(`reto: ${code}, dejarlo`);
     }
-    for (const step of ['sin carrera', 'con carrera', 'enlace listo']) {
+    // Con nombre puesto, cambiándolo, y donde ya jugó alguien con su cuenta.
+    for (const [what, code] of [['con nombre', 'segundo'], ['cambiar nombre', 'segundo'], ['de otra sesión', 'retado']]) {
+        await page.run(async (from, step) => {
+            const { myChallenges } = await import(`${from}ui/myChallenges.js`);
+            if (step === 'con nombre') myChallenges.setName('WWWWWWWW WWWWWWW');
+            if (step === 'de otra sesión') {
+                myChallenges.setName('');
+                Object.defineProperty(myChallenges, 'accountIn', { value: () => 'Bartolomeo_Fernandez_99', configurable: true });
+            }
+        }, vite, what);
+        if (what !== 'cambiar nombre') await open({ challenge: { code } });
+        await page.until(() => document.querySelector('.daino-dare__who') !== null, 20000);
+        await sleep(200);
+        if (what === 'cambiar nombre') await page.run(() => document.querySelector('.daino-dare [data-id="rename"]').click());
+        await look(`reto: ${what}`);
+    }
+    for (const step of ['sin carrera', 'con carrera', 'sin nombre', 'enlace listo']) {
         await page.run(async (from, id, hash, what) => {
-            if (what === 'enlace listo') {
+            if (what === 'sin nombre' || what === 'enlace listo') {
                 document.querySelector('#modal-dare .daino-btn--primary').click();
                 return;
             }

@@ -23,7 +23,10 @@ use App\Models\Level;
  *     llegó por falta de red se puede volver a mandar.
  *   - Lo que se guarda lo ha mandado un navegador: se comprueba que la carrera cuadra
  *     (RunTape) y que ese nivel da esos puntos (Scoring).
- *   - Nadie escribe su nombre: se enseña el de la cuenta, o «Invitado». No hay nada que moderar.
+ *   - Con cuenta sale su nombre; sin ella, el que cada quien se ponga, si quiere (GuestName).
+ *     Solo lo ve quien tiene el enlace, y se borra con el reto.
+ *   - Lo jugado aquí sin cuenta pasa a la cuenta con la que se entra: es la misma persona, salvo
+ *     que diga que no (`here`, `claim`).
  *   - Caduca `DAYS` días después de la última carrera.
  */
 final class ChallengeService
@@ -110,6 +113,9 @@ final class ChallengeService
                     Challenge::giveEntryTo((int) $own['id'], $who->user->id);
                 }
             }
+            if ($who->user === null && $who->guestName !== null) {
+                Challenge::nameGuest((string) $who->guestKey, $who->guestName);
+            }
             $locked->touch();
             return self::present($locked, $level, $who) + ['kept' => $kept];
         });
@@ -134,8 +140,19 @@ final class ChallengeService
         return $bytes === null ? throw self::unknown() : RunTape::encode($bytes);
     }
 
+    /** Quien juega sin cuenta se pone un nombre, lo cambia o se lo quita, en todos sus retos. */
+    public static function rename(Challenger $who): ?string
+    {
+        if ($who->user !== null || $who->guestKey === null) {
+            throw new ValidationException(['key' => 'Required.']);
+        }
+        Challenge::nameGuest($who->guestKey, $who->guestName);
+        return $who->guestName;
+    }
+
     /**
-     * Pone el nombre de la cuenta a la carrera que se dejó sin ella en este navegador.
+     * «Era yo»: lo que se dejó sin cuenta en este navegador pasa a la cuenta. Si con ella ya
+     * se había jugado, se queda la mejor de las dos.
      *
      * @return array<string, mixed>
      */
@@ -144,9 +161,22 @@ final class ChallengeService
         [$challenge, $level] = self::find($code);
         return Database::transaction(static function () use ($who, $challenge, $level): array {
             $locked = Challenge::findByCode($challenge->code, lock: true) ?? throw self::unknown();
-            $own = $who->own($locked->entries());
-            if ($who->user !== null && $own !== null && $own['user_id'] === null) {
-                Challenge::giveEntryTo((int) $own['id'], $who->user->id);
+            $entries = $locked->entries();
+            $guest = $who->leftHere($entries);
+            if ($guest !== null) {
+                // Van de mejor a peor: la primera de las dos es la buena.
+                $both = array_values(array_filter($entries, static fn (array $e): bool => $e['id'] === $guest['id']
+                    || ($e['user_id'] !== null && (int) $e['user_id'] === $who->user->id)));
+                [$best, $other] = [$both[0], $both[1] ?? null];
+                if ($other !== null) {
+                    Challenge::deleteEntry((int) $other['id']);
+                    if ((bool) $other['is_host']) {
+                        Challenge::makeHost((int) $best['id']);
+                    }
+                }
+                if ($best['user_id'] === null) {
+                    Challenge::giveEntryTo((int) $best['id'], $who->user->id);
+                }
             }
             return self::present($locked, $level, $who);
         });
@@ -196,6 +226,7 @@ final class ChallengeService
                 continue;
             }
             $rows = self::rows($entries[$c->id], $who);
+            $host = array_values(array_filter($rows, static fn (array $r): bool => $r['host']))[0] ?? null;
             $rank = array_search(true, array_column($rows, 'me'), true) + 1;
             $out[] = [
                 'code'   => $c->code,
@@ -204,6 +235,8 @@ final class ChallengeService
                 'total'  => count($rows),
                 'rank'   => $rank,
                 'me'     => $rows[$rank - 1],
+                // De quién es el reto. null: de alguien sin nombre.
+                'host'   => $host['name'] ?? null,
                 // A quien hay que ganar: el de justo encima; para quien va en cabeza, quien le sigue.
                 'next'   => $rows[$rank === 1 ? 1 : $rank - 2] ?? null,
                 'days_left' => self::daysLeft($c),
@@ -228,7 +261,7 @@ final class ChallengeService
         $host = array_values(array_filter($entries, static fn (array $e): bool => (bool) $e['is_host']))[0] ?? null;
         return $host === null ? null : [
             'title'  => $level->title,
-            'host'   => $host['username'],
+            'host'   => GuestName::apart($entries)[(int) $host['id']],
             'points' => (int) $entries[0]['points'],
             'others' => count($entries) - 1,
         ];
@@ -294,15 +327,15 @@ final class ChallengeService
      * abre el reto no: es quien reta.
      *
      * @param list<array<string, mixed>> $entries
-     * @return array{user_id: ?int, guest_key: ?string, guest_no: ?int, is_host: bool}
+     * @return array{user_id: ?int, guest_key: ?string, guest_no: ?int, guest_name: ?string, is_host: bool}
      */
     private static function identity(Challenger $who, bool $host, array $entries = []): array
     {
         if ($who->user !== null) {
-            return ['user_id' => $who->user->id, 'guest_key' => null, 'guest_no' => null, 'is_host' => $host];
+            return ['user_id' => $who->user->id, 'guest_key' => null, 'guest_no' => null, 'guest_name' => null, 'is_host' => $host];
         }
         $number = 1 + max([0, ...array_map(static fn (array $e): int => (int) $e['guest_no'], $entries)]);
-        return ['user_id' => null, 'guest_key' => $who->guestKey, 'guest_no' => $host ? null : $number, 'is_host' => $host];
+        return ['user_id' => null, 'guest_key' => $who->guestKey, 'guest_no' => $host ? null : $number, 'guest_name' => $who->guestName, 'is_host' => $host];
     }
 
     /**
@@ -351,11 +384,15 @@ final class ChallengeService
     /** @return array<string, mixed> */
     private static function present(Challenge $c, Level $level, Challenger $who): array
     {
+        $entries = $c->entries();
+        $here = $who->leftHere($entries);
         return [
             'code'      => $c->code,
             'state'     => self::state($c, $level),
             'level'     => LevelPresenter::one($level, $who->user),
-            'entries'   => self::rows($c->entries(), $who),
+            'entries'   => self::rows($entries, $who),
+            // Con cuenta: la fila que se dejó sin ella en este navegador, por si es suya.
+            'here'      => $here === null ? null : (int) $here['id'],
             'days_left' => self::daysLeft($c),
         ];
     }
@@ -367,10 +404,12 @@ final class ChallengeService
     private static function rows(array $entries, Challenger $who): array
     {
         $own = $who->own($entries)['id'] ?? null;
+        $names = GuestName::apart($entries);
         return array_map(static fn (array $e): array => [
             'id'         => (int) $e['id'],
-            // null: juega sin cuenta. Cómo se le llama lo dice el juego (ui/challengeModel.js).
-            'name'       => $e['username'],
+            // null: sin cuenta y sin ponerse nombre. Cómo se le llama lo dice el juego (ui/challengeModel.js).
+            'name'       => $names[(int) $e['id']],
+            'account'    => $e['user_id'] !== null,
             'guest'      => $e['guest_no'] === null ? null : (int) $e['guest_no'],
             'host'       => (bool) $e['is_host'],
             'me'         => $e['id'] === $own,

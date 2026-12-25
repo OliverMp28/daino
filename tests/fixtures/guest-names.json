@@ -1,0 +1,19 @@
+[
+    ["Ana", "Ana"],
+    ["  Ana   María ", "Ana María"],
+    ["Ñoño", "Ñoño"],
+    ["Дима", "Дима"],
+    ["小明", "小明"],
+    ["D’Artagnan", "D'Artagnan"],
+    ["el_crack-7", "el_crack-7"],
+    ["Fran 🔥🔥", "Fran"],
+    ["🔥🔥", null],
+    ["", null],
+    ["   ", null],
+    ["---", null],
+    ["<b>Leo</b>", "b Leo b"],
+    ["https://malo.example", "https malo examp"],
+    ["Un nombre larguísimo de verdad", "Un nombre larguí"],
+    ["Ana\nBea\u0000\u202e", "Ana Bea"],
+    ["q\u0301\u0301\u0301\u0301\u0301algo", "q\u0301\u0301algo"]
+]

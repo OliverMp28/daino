@@ -163,7 +163,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18, T20, T22 y T23. El T17 no pide nada al desplegar; el T18 y el T20, solo su migración; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
+> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18, T20, T22 y T23. El T17 no pide nada al desplegar; el T18 y el T20, solo sus migraciones; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 
@@ -183,6 +183,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - `021_level_tone.sql` (T15): la tonalidad de cada canción, una columna que la base de datos saca sola del análisis que ya tiene. Nada que repartir; un nivel sin análisis del servidor se queda sin nota afinada y suena un toque sin altura.
 - `022_finds.sql` (T18): tabla de lo que encuentra cada persona fuera de los niveles. Vacía; no toca nada más.
 - `023_challenges.sql` (T20): los retos, sus carreras y la cuenta de intentos por conexión. Tablas nuevas y vacías. Se limpian solas (30 días sin jugarse); en el peor caso, unos cientos de MB.
+- `024_guest_names.sql` (T20.9): el nombre que se pone quien juega un reto sin cuenta. Una columna vacía.
 
 **A mano, en la Terminal de `daino-php` de Coolify, después de desplegar:**
 1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan).

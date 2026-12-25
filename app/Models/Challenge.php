@@ -16,7 +16,7 @@ use App\Core\Database;
  */
 final class Challenge
 {
-    private const ENTRY_COLUMNS = 'e.id, e.challenge_id, e.user_id, e.guest_key, e.guest_no, e.is_host,
+    private const ENTRY_COLUMNS = 'e.id, e.challenge_id, e.user_id, e.guest_key, e.guest_no, e.guest_name, e.is_host,
         e.points, e.percentage, e.reached_ms, e.skin, e.outfit, e.set_at, u.username';
 
     /** El orden de la tabla: puntos, hasta dónde se llegó y, a igualdad, quien lo hizo antes. */
@@ -100,14 +100,14 @@ final class Challenge
     }
 
     /**
-     * @param array{user_id: ?int, guest_key: ?string, guest_no: ?int, is_host: bool} $who
+     * @param array{user_id: ?int, guest_key: ?string, guest_no: ?int, guest_name: ?string, is_host: bool} $who
      * @param array{points: int, percentage: int, reached_ms: int, skin: string, outfit: ?string, tape: string} $run
      */
     public function addEntry(array $who, array $run): void
     {
         Database::getInstance()->prepare(
-            'INSERT INTO challenge_entries (challenge_id, user_id, guest_key, guest_no, is_host, points, percentage, reached_ms, skin, outfit, tape)
-             VALUES (:challenge_id, :user_id, :guest_key, :guest_no, :is_host, :points, :percentage, :reached_ms, :skin, :outfit, :tape)',
+            'INSERT INTO challenge_entries (challenge_id, user_id, guest_key, guest_no, guest_name, is_host, points, percentage, reached_ms, skin, outfit, tape)
+             VALUES (:challenge_id, :user_id, :guest_key, :guest_no, :guest_name, :is_host, :points, :percentage, :reached_ms, :skin, :outfit, :tape)',
         )->execute(['challenge_id' => $this->id, 'is_host' => $who['is_host'] ? 1 : 0] + $who + $run);
     }
 
@@ -120,10 +120,22 @@ final class Challenge
         )->execute($run + ['id' => $entryId]);
     }
 
+    /** Quien juega sin cuenta se cambia el nombre: en todos sus retos. */
+    public static function nameGuest(string $guestKey, ?string $name): void
+    {
+        Database::getInstance()->prepare('UPDATE challenge_entries SET guest_name = :name WHERE guest_key = :guest_key')
+            ->execute(['name' => $name, 'guest_key' => $guestKey]);
+    }
+
+    public static function makeHost(int $entryId): void
+    {
+        Database::getInstance()->prepare('UPDATE challenge_entries SET is_host = TRUE WHERE id = :id')->execute(['id' => $entryId]);
+    }
+
     /** Una carrera hecha sin cuenta pasa a ser de una. */
     public static function giveEntryTo(int $entryId, int $userId): void
     {
-        Database::getInstance()->prepare('UPDATE challenge_entries SET user_id = :user_id, guest_key = NULL, guest_no = NULL WHERE id = :id')
+        Database::getInstance()->prepare('UPDATE challenge_entries SET user_id = :user_id, guest_key = NULL, guest_no = NULL, guest_name = NULL WHERE id = :id')
             ->execute(['user_id' => $userId, 'id' => $entryId]);
     }
 

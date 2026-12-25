@@ -65,6 +65,7 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
         // escribir sin cuenta va con tope por conexión (RateLimiter).
         $r->get('/challenges',                   'Api\\ChallengeApiController@index');
         $r->post('/challenges',                  'Api\\ChallengeApiController@store');
+        $r->put('/challenges/name',              'Api\\ChallengeApiController@rename');
         $r->get('/challenges/{code}',            'Api\\ChallengeApiController@show');
         $r->delete('/challenges/{code}',         'Api\\ChallengeApiController@destroy');
         $r->post('/challenges/{code}/claim',     'Api\\ChallengeApiController@claim');

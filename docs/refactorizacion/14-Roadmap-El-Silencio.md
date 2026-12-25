@@ -137,7 +137,7 @@ Que se note que hay más gente, sin nombres y sin inventar a nadie: quienes supe
 
 ### T20 — Retar a un amigo
 
-Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic 2026): **cada quien juega cuando puede** (nada en directo), **un enlace vale para todo un grupo**, y **con cuenta o sin ella** (con ella sale el nombre; sin ella, «Un amigo» o «Invitado 2»). Nadie escribe nada: no hay nada que moderar.
+Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic 2026): **cada quien juega cuando puede** (nada en directo), **un enlace vale para todo un grupo**, y **con cuenta o sin ella** (con ella sale su nombre; sin ella, el que cada quien se ponga, si quiere: T20.9).
 
 - [x] **T20.1 La cinta** (`systems/tape.js`, `systems/runStep.js`, `systems/ghostRun.js`). No se guarda un vídeo ni posiciones: las pulsaciones y en qué paso de la física entró cada una. La física va a paso fijo, así que la misma cinta da la misma carrera en cualquier equipo, pantalla o a cualquier ritmo de fotogramas. Tres minutos ocupan menos de 5 KB. Lleva también lo que se cobró en cada acción: con eso se sabe cuántos puntos llevaba en cada instante.
   - Lo que le pasa al Dino en un paso vive ahora en un solo sitio, `runStep.js`, que usan la partida y el fantasma.
@@ -148,9 +148,18 @@ Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic
 - [x] **T20.5 El enlace y la tabla** (`/reto/…`, `ui/challengeView.js`, `ui/dareDialog.js`). «Retar» en los resultados y en la ficha de un nivel, con tu mejor carrera. Quien abre el enlace ve quién le reta, en qué canción, cuánto hay que superar y un botón. En «Niveles», la pestaña «Retos» guarda los tuyos; al volver al juego se dice si alguien te ha pasado.
 - [x] **T20.6 El servidor** (`ChallengeService`, migración 023). Una carrera por persona, la mejor. Comprueba que la cinta cuadra con sus puntos y que ese nivel los da. 30 días sin que nadie juegue y se borra; 100 personas por reto, 30 retos por persona y un tope por conexión.
 - [x] **T20.7 Lo que puede salir mal.** Sin red al acabar, la carrera se guarda y se manda sola al volver. Si el reto se cierra, el nivel cambia o se retira, se dice y se sigue jugando. Si el rival mejora mientras miras la tabla, se corre contra su carrera nueva. Quien se va a iniciar sesión vuelve a su reto, y puede ponerle su nombre a lo que jugó sin ella.
-- [ ] **T20.8 Con el user**, y con un amigo de verdad. ¿Se entiende qué es ese Dino de detrás? ¿Pica lo bastante como para reintentar? ¿Y para mandárselo a alguien más?
+- [x] **T20.9 Quién es quién** (`ui/guestName.js`, `App\Services\GuestName`, migración 024). El user lo probó y le mareaba: «Un amigo» puede ser quien reta, quien juega u otra persona. Ahora:
+  - **Quien juega sin cuenta puede ponerse un nombre**, en tres sitios y nunca a la fuerza: al retar (a la segunda pulsación el botón dice «Crear sin nombre»), en la pantalla del reto y en el panel al acabar, que es cuando apetece. Se recuerda y vale para todos sus retos.
+  - **Sin nombre se sale por lo que se es en ese reto**, no por algo que pueda ser cualquiera: «Quien te reta», «Invitado 2». Al abrir el enlace, «Edwin te reta» o «Te han retado». En la lista, de quién es cada reto. Y siempre se dice con qué nombre se juega.
+  - Dos iguales se distinguen («Ana» y «Ana 2»); el de una cuenta es suyo. Letras de cualquier idioma, números y - _ ', hasta 16: cabe un apodo y no una dirección web. Solo lo ve quien tiene el enlace y se borra con el reto.
+  - **Una carrera es de quien la empezó.** Si la sesión se acaba jugando, espera guardada a que esa persona vuelva a entrar; antes se apuntaba como de un invitado. Mientras tanto se dice quién jugó ahí y qué pasa si se sigue sin cuenta.
+  - Quien entra con su cuenta y había jugado ahí sin ella: si se fue a iniciar sesión desde el reto, pasa a su nombre sola; si no, se pregunta «¿Eras tú?» (en un ordenador puede jugar más de una persona). Si con la cuenta ya tenía otra, se queda la mejor.
+  - De paso: recargar en la pestaña «Retos» daba un error 404.
+- [ ] **T20.8 Con el user**, y con un amigo de verdad. En local lo ha probado (25 dic 2026): funciona, y de ahí salió el T20.9. Falta con un amigo, ya desplegado. ¿Se entiende qué es ese Dino de detrás? ¿Pica lo bastante como para reintentar? ¿Y para mandárselo a alguien más?
 
 **Se puede hacer trampa, si se sabe cómo.** El servidor comprueba que la carrera cuadra, pero no vuelve a jugarla: alguien que sepa programar podría inventarse una. Por eso un reto es entre amigos y no cuenta para el ranking.
+
+**Lo que no se puede arreglar sin cuenta:** quien borra los datos del navegador, cambia de móvil o abre el enlace dentro de otra aplicación es alguien nuevo en la tabla. Con cuenta, no: por eso se ofrece.
 
 **Lo que no hace, a propósito:** avisos fuera del juego (se ve al volver), jugar los dos en directo y retar con un nivel sin publicar.
 

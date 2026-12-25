@@ -4,9 +4,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
-    challengeNews, challengeView, entryName, fallenOf, improves, itemView, pickRival, resultView, rowView, shareText, withRun,
+    asStranger, challengeNews, challengeView, cleanName, entryName, fallenOf, improves, inSentence, itemView, pickRival, renamed, resultView, rowView,
+    shareText, whoView, withRun,
 } from '../../resources/js/ui/challengeModel.js';
 import { createChallengeRun } from '../../resources/js/ui/challengeRun.js';
 import { MENU, parsePath, placeChain, placeKey, placeOfKey, placeTitle, routePath } from '../../resources/js/ui/routeModel.js';
@@ -19,7 +21,7 @@ const HASH = 'a'.repeat(64);
 const LEVEL = { id: 7, title: 'One Day', chart_hash: HASH, difficulty: 3 };
 
 const entry = (id, points, over = {}) => ({
-    id, name: `P${id}`, guest: null, host: false, me: false, points, percentage: 60, reached_ms: 60_000, skin: 'classic', outfit: null, set_at: '1', ...over,
+    id, name: `P${id}`, account: true, guest: null, host: false, me: false, points, percentage: 60, reached_ms: 60_000, skin: 'classic', outfit: null, set_at: '1', ...over,
 });
 const challenge = (entries, over = {}) => ({ code: 'k7m2xw9q4hbt', state: 'open', level: LEVEL, entries, days_left: 30, ...over });
 
@@ -28,13 +30,55 @@ const tapeWorth = (points) => encodeTape({ t0: 0, steps: 100, events: [], ledger
 
 // --------------------------- Qué se dice ---------------------------
 
-test('nadie escribe su nombre: el de su cuenta, «Un amigo» quien reta y «Invitado» los demás', () => {
+test('cada quien sale con su nombre; sin él, por lo que es en ese reto, nunca como «un amigo»', () => {
     assert.equal(entryName(entry(1, 0, { name: 'Frank' })), 'Frank');
-    assert.equal(entryName(entry(1, 0, { name: null, host: true })), 'Un amigo');
+    assert.equal(entryName(entry(1, 0, { name: null, host: true })), 'Quien te reta');
+    assert.equal(`¡Pasas a ${inSentence(entry(1, 0, { name: null, host: true }))}!`, '¡Pasas a quien te reta!');
     assert.equal(entryName(entry(1, 0, { name: null, guest: 2 })), 'Invitado 2');
     assert.equal(rowView(entry(1, 0, { name: null, guest: 2, me: true }), 1).name, 'Tú');
     const named = rowView(entry(1, 0, { name: 'Ana', me: true }), 1);
     assert.deepEqual([named.name, named.me], ['Ana', true], 'con nombre propio, el nombre y la etiqueta «Tú»');
+});
+
+test('un nombre se limpia igual aquí que en el servidor', () => {
+    const cases = JSON.parse(readFileSync(new URL('../fixtures/guest-names.json', import.meta.url), 'utf8'));
+    for (const [typed, name] of cases) assert.equal(cleanName(typed), name, JSON.stringify(typed));
+    for (const [, name] of cases) if (name !== null) assert.equal(cleanName(name), name, 'limpiar dos veces no cambia nada');
+    assert.equal(cleanName(null), null);
+    assert.equal(cleanName('José'), 'José', 'la tilde suelta del móvil y la letra entera son el mismo nombre');
+});
+
+test('siempre se dice con qué nombre se juega, y qué pasa si no se pone ninguno', () => {
+    const frank = entry(1, 5000, { name: 'Frank', host: true });
+    const nobody = { username: null, guestName: null, accountHere: null };
+    const mine = (over) => entry(3, 100, { me: true, account: false, name: null, guest: 2, ...over });
+
+    let v = whoView(challenge([frank, entry(2, 10, { name: null, account: false, guest: 1 })]), nobody);
+    assert.deepEqual([v.as, v.hint], [null, 'Si no lo pones, saldrás como «Invitado 2».']);
+    v = whoView(challenge([frank, mine()]), nobody);
+    assert.equal(v.hint, 'Ahora sales como «Invitado 2».');
+    v = whoView(challenge([mine({ host: true, guest: null })]), nobody);
+    assert.match(v.hint, /solo ven que les han retado/);
+
+    // Con el nombre puesto. Si ya había alguien que se llama igual, el de la tabla lleva número.
+    assert.deepEqual([whoView(challenge([frank]), { ...nobody, guestName: 'Leo' }).as, whoView(challenge([frank]), { ...nobody, guestName: 'Leo' }).how], ['Leo', 'sin cuenta']);
+    assert.equal(whoView(challenge([frank, mine({ name: 'Leo 2' })]), { ...nobody, guestName: 'Leo' }).as, 'Leo 2');
+
+    // Con cuenta, manda la cuenta; si aquí se jugó sin ella, se pregunta.
+    const signed = { username: 'ana_99', guestName: 'Ana', accountHere: null };
+    v = whoView(challenge([frank]), signed);
+    assert.deepEqual([v.as, v.how, v.question], ['ana_99', 'con tu cuenta', null]);
+    assert.equal(whoView(challenge([frank, mine({ name: 'Ana' })], { here: 3 }), signed).question, 'Aquí también se jugó sin cuenta, como «Ana». ¿Eras tú?');
+    assert.equal(whoView(challenge([frank, mine()], { here: 3 }), signed).question, 'Aquí también se jugó sin cuenta. ¿Eras tú?');
+
+    // La sesión se acabó: su carrera sigue en la tabla, y se le dice cómo volver a ella.
+    assert.equal(whoView(challenge([frank]), { ...nobody, accountHere: 'Frank' }).back, 'Frank');
+    assert.equal(whoView(challenge([frank, mine()]), { ...nobody, accountHere: 'Frank' }).back, null, 'ya juega aparte');
+
+    const c = challenge([frank, mine()], { here: 3 });
+    assert.equal(renamed(c, 'Leo').entries[1].name, 'Leo');
+    assert.equal(renamed(challenge([entry(1, 1, { me: true })]), 'Leo').entries[0].name, 'P1', 'el de una cuenta no se cambia');
+    assert.deepEqual([asStranger(c).entries.some((e) => e.me), asStranger(c).here], [false, null]);
 });
 
 test('se corre contra quien reta; después, contra quien se tiene delante; en cabeza, contra uno mismo', () => {
@@ -55,11 +99,11 @@ test('la pantalla de un reto dice qué hay que hacer, en cada caso', () => {
     const say = (c) => { const v = challengeView(c); return [v.heading, v.line, v.play]; };
 
     assert.deepEqual(say(challenge([frank])), ['Frank te reta', 'Hay que superar 5000 puntos.', 'Aceptar reto']);
-    assert.deepEqual(say(challenge([guestHost])), ['Un amigo te reta', 'Hay que superar 5000 puntos.', 'Aceptar reto']);
+    assert.deepEqual(say(challenge([guestHost])), ['Te han retado', 'Hay que superar 5000 puntos.', 'Aceptar reto']);
     assert.deepEqual(say(challenge([entry(2, 8000, { name: null, guest: 1 }), guestHost])),
-        ['Un amigo te reta', 'Hizo 5000 puntos. Ahora va en cabeza Invitado 1, con 8000.', 'Aceptar reto']);
+        ['Te han retado', 'Quien te reta hizo 5000 puntos. Ahora va en cabeza Invitado 1, con 8000.', 'Aceptar reto']);
     assert.deepEqual(say(challenge([guestHost, me(4999)])),
-        ['El reto de un amigo', 'Vas 2.º de 2. Un amigo va delante, a 1 punto.', 'Revancha']);
+        ['El reto', 'Vas 2.º de 2. Quien te reta va delante, a 1 punto.', 'Revancha']);
     assert.deepEqual(say(challenge([me(5000), frank])),
         ['Reto de Frank', 'Vas en cabeza. Te sigue Frank, con los mismos puntos.', 'Jugar otra vez']);
     assert.deepEqual(say(challenge([me(5000, { host: true })])),
@@ -127,6 +171,7 @@ test('una carrera entra en la tabla en su sitio, y solo si mejora la que había'
     assert.equal(withRun(after, { ...run, points: 4000 }), after);
     assert.equal(improves(after, { ...run, reached_ms: 61_000 }), true, 'los mismos puntos llegando más lejos');
     assert.equal(withRun(after, { ...run, points: 9001 }).entries[0].me, true);
+    assert.equal(withRun(c, run, { name: 'Leo', account: false }).entries[2].name, 'Leo');
 });
 
 test('al pasar por donde cayó alguien: ni el rival, ni quien llegó al final, ni uno mismo', () => {
@@ -137,13 +182,17 @@ test('al pasar por donde cayó alguien: ni el rival, ni quien llegó al final, n
 
 test('«Retos»: cómo va cada uno y qué hay de nuevo', () => {
     const me = entry(1, 5000, { me: true, host: true });
-    const item = (over) => ({ code: 'a', state: 'open', level: LEVEL, total: 2, rank: 1, me, next: entry(2, 4000), days_left: 20, ...over });
+    const item = (over) => ({ code: 'a', state: 'open', level: LEVEL, total: 2, rank: 1, me, next: entry(2, 4000), host: 'P1', days_left: 20, ...over });
     assert.deepEqual([itemView(item()).place, itemView(item()).line], ['1.º de 2', 'Te sigue P2, a 1000 puntos']);
     assert.equal(itemView(item({ total: 1, next: null })).line, 'Nadie lo ha jugado todavía');
     assert.equal(itemView(item({ rank: 2, next: entry(2, 5100, { name: null, guest: 3 }) })).line, 'Invitado 3 va delante, a 100 puntos');
 
+    const joinedMe = entry(1, 5000, { me: true });
+    assert.deepEqual([item(), item({ me: joinedMe, host: 'Frank' }), item({ me: joinedMe, host: null })].map((i) => itemView(i).by), ['Tu reto', 'Reto de Frank', 'Te han retado']);
+
     const seen = { a: { rank: 1, total: 1 }, b: { rank: 1, total: 2 } };
-    assert.deepEqual(challengeNews([item(), item({ code: 'b' })], seen), { codes: ['a'], text: 'Alguien ha jugado tu reto de «One Day», y sigues por delante.' });
+    assert.deepEqual(challengeNews([item(), item({ code: 'b' })], seen), { codes: ['a'], text: 'P2 ha jugado tu reto de «One Day», y sigues por delante.' });
+    assert.equal(challengeNews([item({ total: 3, me: joinedMe })], { a: { rank: 1, total: 2 } }).text, 'Alguien ha jugado el reto de «One Day», y sigues por delante.');
     assert.deepEqual(challengeNews([item({ code: 'b', rank: 2, next: entry(2, 1, { name: 'Ana' }) })], seen), { codes: ['b'], text: 'Ana te ha pasado en «One Day».' });
     assert.deepEqual(challengeNews([item({ code: 'nuevo' })], seen), { codes: [], text: null }, 'uno que este navegador no conocía no es una noticia');
 });
@@ -155,9 +204,14 @@ function fakeApi({ tapes = {}, submit = null, open = null } = {}) {
     const calls = [];
     return {
         calls,
+        person: null,
+        name: null,
+        who() { return this.person; },
+        get me() { return { name: this.name, account: this.person !== null }; },
+        setName(text) { this.name = cleanName(text); return { name: this.name, sent: Promise.resolve() }; },
         tape: async (code, e) => { calls.push(['tape', e.id]); return tapes[e.id] ?? null; },
         open: async (code) => { calls.push(['open', code]); return open?.() ?? { ok: false, retry: true, gone: false, message: 'sin red' }; },
-        submit: (code, hash, run) => { calls.push(['submit', hash, run.points]); return submit?.(run) ?? Promise.resolve({ ok: false, retry: true, gone: false, message: 'sin red' }); },
+        submit: (code, hash, run, by) => { calls.push(by === null ? ['submit', hash, run.points] : ['submit', hash, run.points, by]); return submit?.(run) ?? Promise.resolve({ ok: false, retry: true, gone: false, message: 'sin red' }); },
     };
 }
 const noRuns = { get: () => null };
@@ -234,11 +288,49 @@ test('sin la carrera del rival se juega igual, y se dice', async () => {
     const said = [];
     const c = createChallengeRun({ data: challenge([entry(1, 5000, { name: null, host: true })]), api: fakeApi(), runs: noRuns, say: (t) => said.push(t) });
     await c.ready();
-    assert.deepEqual(said, ['No se ha podido traer la carrera de un amigo: esta la corres sin verla.']);
+    assert.deepEqual(said, ['No se ha podido traer la carrera de quien te reta: esta la corres sin verla.']);
     const start = c.start();
     assert.equal(start.rival, null);
-    assert.deepEqual(start.fallen, [{ name: 'un amigo', t: 60 }], 'donde cayó sí se sabe');
-    assert.equal(c.finish(run(6000)).title, '¡Pasas a un amigo!');
+    assert.deepEqual(start.fallen, [{ name: 'quien te reta', t: 60 }], 'donde cayó sí se sabe');
+    assert.equal(c.finish(run(6000)).title, '¡Pasas a quien te reta!');
+});
+
+test('ponerse el nombre al acabar: sale ya en la tabla, y en las carreras que vengan', async () => {
+    const api = fakeApi({ tapes: { 1: tapeWorth(5000) } });
+    const c = createChallengeRun({ data: challenge([entry(1, 5000, { host: true })]), api, runs: noRuns, say: () => {} });
+    await c.ready();
+    c.start();
+    c.finish(run(1000));
+    assert.equal(c.data.entries[1].name, null);
+    assert.equal(c.rename('  Leo 🔥 '), 'Leo');
+    assert.equal(c.data.entries[1].name, 'Leo');
+});
+
+test('si la sesión se acaba en plena carrera, es de quien la empezó, y desde ahí juega otra persona', async () => {
+    const said = [];
+    const host = entry(1, 5000, { host: true });
+    const mine = entry(3, 6000, { me: true, name: 'ana_99' });
+    let answer = { ok: false, retry: true, signedOut: true, gone: false, message: '' };
+    const api = fakeApi({ tapes: { 1: tapeWorth(5000), 3: tapeWorth(6000) }, submit: async () => answer, open: () => ({ ok: true, data: challenge([{ ...mine, me: false }, host]) }) });
+    api.person = 'cuenta-de-ana';
+    const c = createChallengeRun({ data: challenge([mine, host]), api, runs: noRuns, say: (t) => said.push(t) });
+    await c.ready();
+    c.start();
+    api.person = null;
+    c.finish(run(7000));
+    assert.equal(c.data.entries.some((e) => e.me), false, 'desde ya, sin esperar a que conteste nadie');
+    await settle();
+    assert.deepEqual(api.calls.filter((x) => x[0] === 'submit'), [['submit', HASH, 7000, 'cuenta-de-ana']]);
+    assert.deepEqual(said.length, 1);
+    assert.match(said[0], /Tu carrera está guardada aquí/);
+    assert.equal(c.data.entries.some((e) => e.me), false, 'ya no es la suya');
+
+    // El siguiente intento lo hace quien juega sin cuenta: contra quien reta, y a su nombre.
+    answer = { ok: true, data: challenge([mine, host]) };
+    assert.notEqual(c.start().rival.name, 'Tu mejor');
+    c.finish(run(1000));
+    await settle();
+    assert.deepEqual(api.calls.filter((x) => x[0] === 'submit').at(-1), ['submit', HASH, 1000]);
 });
 
 test('sin red al mandarla se avisa una vez y se sigue jugando; con el reto cerrado, ya no se manda más', async () => {
@@ -391,10 +483,65 @@ test('la clave del navegador es siempre la misma; lo que no llegó espera a su d
     a.forget('uno');
     assert.equal(a.any, false);
 
-    storage.setItem('daino:challenges:1', '{roto');
+    storage.setItem('daino:challenges:2', '{roto');
     storage.setItem('daino:guest_key', 'no vale');
     assert.match(make().key(), /^[0-9a-f]{32}$/);
     assert.deepEqual(make().seen, {});
+});
+
+test('con cuenta y sin ella en el mismo navegador: cada quien, lo suyo', () => {
+    const storage = fakeStorage();
+    let who = null;
+    let t = 0;
+    const local = createLocalChallenges({ storage, who: () => who, now: () => t });
+
+    // Sin cuenta: se pone un nombre, y falta decírselo al servidor.
+    assert.deepEqual([local.name, local.nameWaits], [null, false]);
+    local.setName('Leo');
+    assert.deepEqual([local.name, local.nameWaits], ['Leo', true]);
+    local.nameArrived('otro');
+    assert.equal(local.nameWaits, true, 'llegó uno viejo');
+    local.nameArrived('Leo');
+    assert.equal(local.nameWaits, false);
+    local.look('reto', { rank: 1, total: 2 });
+    local.keep('reto', HASH, { points: 100 });
+
+    // Entra Ana: ni ve lo de Leo como suyo, ni lo pisa.
+    who = 'ana';
+    assert.deepEqual([local.any, local.seen, local.unsent()], [false, {}, []]);
+    local.look('reto', { rank: 4, total: 5 });
+    local.joined('reto', 'ana_99');
+    local.keep('reto', HASH, { points: 50 });
+    assert.equal(local.accountIn('reto'), null, 'está ella');
+    assert.equal(local.accountsAway, false);
+
+    who = null;
+    assert.deepEqual([local.seen, local.unsent()[0][1].run.points], [{ reto: { rank: 1, total: 2 } }, 100]);
+    assert.deepEqual([local.accountIn('reto'), local.accountsAway], ['ana_99', true]);
+    // Su carrera se acabó cuando ya no estaba: la espera a ella.
+    local.keep('otro', HASH, { points: 70 }, 'ana');
+    assert.equal(local.unsent().length, 1);
+    who = 'ana';
+    assert.deepEqual(local.unsent().map(([code, u]) => [code, u.run.points]).sort(), [['otro', 70], ['reto', 50]]);
+
+    // «No era yo» vale para Ana y para ese reto.
+    local.disown('reto');
+    assert.deepEqual([local.disowned('reto'), local.disowned('otro')], [true, false]);
+    who = 'eva';
+    assert.equal(local.disowned('reto'), false);
+
+    // Irse a iniciar sesión desde un reto es decir que lo jugado ahí es de uno: una vez y no mucho después.
+    who = null;
+    local.offer('reto');
+    assert.equal(local.takeOffer('reto'), false, 'no ha entrado');
+    who = 'ana';
+    assert.equal(local.takeOffer('reto'), true);
+    assert.equal(local.takeOffer('reto'), false);
+    who = null;
+    local.offer('reto');
+    who = 'ana';
+    t = 2 * 60 * 60_000;
+    assert.equal(local.takeOffer('reto'), false, 'horas después ya puede ser otra persona');
 });
 
 // --------------------------- Direcciones y panel ---------------------------
@@ -423,5 +570,14 @@ test('panel: «Retar» en un nivel publicado; en un reto, Esc y el botón llevan
     assert.equal(view.exit, RUN_ACTION.CHALLENGE, 'también practicando');
     assert.equal(keyAction('results', { key: 'Escape' }, { exit: view.exit }), RUN_ACTION.CHALLENGE);
     assert.equal(keyAction('results', { key: 'Escape' }), RUN_ACTION.LEVELS);
+    // Sin nombre se pide uno, si ya se está en la tabla; y no se piden dos cosas a la vez.
+    const versus = { rank: 2, rival: {}, at: 0, fell: true };
+    const ask = (over) => { const v = runPanelView({ ...base, inChallenge: true, guest: true, nameless: true, challenge: versus, ...over }); return [v.askName, v.signInHint !== null]; };
+    assert.deepEqual(ask({}), [true, false]);
+    assert.deepEqual(ask({ nameless: false }), [false, true]);
+    assert.deepEqual(ask({ challenge: { ...versus, rank: 0 } }), [false, true], 'sin puntos no está en la tabla');
+    assert.deepEqual(ask({ challenge: null, inChallenge: false }), [false, true]);
+    const [lesson, reward] = [{ label: 'x', text: 'y' }, { id: 'cap', label: 'Gorra' }];
+    assert.deepEqual([ask({ lesson })[0], ask({ reward })[0], ask({ lesson, reward })[0]], [true, true, false], 'con dos cosas que contar, espera');
     assert.deepEqual(runPanelView({ ...base, mode: 'pause', dare: true }).secondary.map((a) => a.action), [RUN_ACTION.RETRY, RUN_ACTION.PRACTICE, RUN_ACTION.LEVELS, RUN_ACTION.MENU], 'en la pausa aún no hay carrera');
 });

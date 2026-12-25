@@ -21,6 +21,7 @@ use App\Models\Challenge;
 use App\Models\Level;
 use App\Models\User;
 use App\Services\ChallengeService;
+use App\Services\GuestName;
 use App\Services\RateLimiter;
 use App\Services\RunTape;
 use App\Services\Scoring;
@@ -352,7 +353,7 @@ test('retos: hay tope de retos abiertos, de jugadores en cada uno y de intentos 
     $full = Challenge::findByCode($c['code']);
     $run = ['points' => 1, 'percentage' => 1, 'reached_ms' => 1, 'skin' => 'classic', 'outfit' => null, 'tape' => 'x'];
     for ($i = 1; $i < ChallengeService::MAX_ENTRIES; $i++) {
-        $full->addEntry(['user_id' => null, 'guest_key' => sha("lleno{$i}"), 'guest_no' => $i, 'is_host' => false], $run);
+        $full->addEntry(['user_id' => null, 'guest_key' => sha("lleno{$i}"), 'guest_no' => $i, 'guest_name' => null, 'is_host' => false], $run);
     }
     $res = leaveRun($c['code'], $level, 'llega-tarde', runOf([50]));
     assertSame([409, 'full'], [$res->status(), decode($res)['error']]);
@@ -362,7 +363,7 @@ test('retos: hay tope de retos abiertos, de jugadores en cada uno y de intentos 
     $key = hash('sha256', guestKey('una')['X-Daino-Key']);
     for ($i = 1; $i < ChallengeService::MAX_HOSTED; $i++) {
         Challenge::create(str_pad((string) (200 + $i), 12, 'a'), $level->id, $level->chartHash)
-            ->addEntry(['user_id' => null, 'guest_key' => $key, 'guest_no' => null, 'is_host' => true], $run);
+            ->addEntry(['user_id' => null, 'guest_key' => $key, 'guest_no' => null, 'guest_name' => null, 'is_host' => true], $run);
     }
     $res = challengeApi('store', [], ['level_id' => $level->id, 'chart_hash' => $level->chartHash, 'run' => runOf([1])], 'una');
     assertSame([409, 'quota'], [$res->status(), decode($res)['error']]);
@@ -393,11 +394,86 @@ test('retos: el enlace dice quién reta, en qué canción y cuánto hay que supe
     leaveRun($c['code'], $level, 'amiga', runOf([99, 99, 99, 99]));
     assertTrue(str_contains($html($c['code'])->body(), 'Hay que superar 796 puntos (ya lo ha intentado una persona)'), 'lo de quien va ganando');
     $anon = openChallenge($level, 'sin-cuenta', runOf([1]));
-    assertTrue(str_contains($html($anon['code'])->body(), '<title>Alguien te reta en'), 'sin cuenta');
+    assertTrue(str_contains($html($anon['code'])->body(), '<title>Te han retado en «Lobos'), 'sin nombre');
     foreach (['nada', 'abcdefghjkmn'] as $code) {
         assertSame(200, $html($code)->status());
         assertTrue(str_contains($html($code)->body(), '<title>Un reto · Daino'), $code);
     }
+});
+
+test('retos: un nombre se limpia igual aquí que en el navegador', function (): void {
+    foreach (json_decode((string) file_get_contents(__DIR__ . '/../fixtures/guest-names.json'), true) as [$typed, $name]) {
+        assertSame($name, GuestName::clean($typed), json_encode($typed));
+        assertTrue($name === null || mb_strlen($name) <= GuestName::MAX, 'cabe');
+    }
+    foreach ([null, 7, ['Ana'], "\xff\xfe", str_repeat('a', 5000)] as $bad) {
+        assertSame(null, GuestName::clean($bad));
+    }
+});
+
+test('retos: sin cuenta se sale con el nombre que uno se pone; dos iguales se distinguen y el de una cuenta es suyo', function (): void {
+    $level = challengeLevel();
+    $as = static fn (string $name): array => ['name' => $name];
+    $post = static fn (string $code, string $who, array $run, array $extra): array => decode(challengeApi('submit', ['code' => $code], ['chart_hash' => $level->chartHash, 'run' => $run] + $extra, $who));
+    $c = decode(challengeApi('store', [], ['level_id' => $level->id, 'chart_hash' => $level->chartHash, 'run' => runOf([80, 80, 80]), 'name' => ' Edwin 🔥 '], 'casa'));
+    assertSame(['Edwin 540 (yo) *'], table($c));
+
+    $post($c['code'], 'frank', runOf([90, 90]), $as('Frank'));
+    $post($c['code'], 'otro-frank', runOf([50]), $as('FRANK'));
+    // Una cuenta que se llama igual llega la última, y el nombre es suyo.
+    $user = User::create(['vout_id' => sprintf('%08x-0000-4000-8000-000000000001', random_int(0, 0xFFFFFFFF)), 'username' => 'frank']);
+    leaveRun($c['code'], $level, $user, runOf([10]));
+    $names = static fn (array $who): array => array_column(decode(challengeApi('show', ['code' => $c['code']], [], $who))['entries'], 'name');
+    assertSame(['Edwin', 'Frank 2', 'FRANK 3', 'frank'], $names([]));
+
+    // Se lo cambia: en todos sus retos, y solo los suyos.
+    $other = openChallenge($level, 'frank', runOf([1]));
+    $res = challengeApi('rename', [], $as('Paco'), 'frank');
+    assertSame([200, 'Paco'], [$res->status(), decode($res)['name']]);
+    assertSame(['Edwin', 'Paco', 'FRANK 2', 'frank'], $names([]));
+    assertSame('Paco', decode(challengeApi('show', ['code' => $other['code']], [], []))['entries'][0]['name']);
+    // Mandar otra carrera sin decir el nombre no se lo quita; quitárselo, sí se puede.
+    leaveRun($c['code'], $level, 'frank', runOf([90, 90, 1]));
+    assertSame('Paco', $names([])[1]);
+    challengeApi('rename', [], $as(''), 'frank');
+    assertSame(null, $names([])[1]);
+    // Con cuenta manda la cuenta, y sin clave no hay a quién cambiárselo.
+    foreach ([[$user, 'frank'], []] as $who) {
+        assertThrows(ValidationException::class, static fn () => challengeApi('rename', [], $as('Otro'), $who));
+    }
+    // De quién es cada reto, en la lista y en el enlace.
+    $mine = decode(challengeApi('index', [], [], 'frank'))['items'];
+    assertSame(['Edwin'], array_column(array_filter($mine, static fn (array $i): bool => $i['code'] === $c['code']), 'host'));
+    $page = (new HomeController())->challenge(Request::make('GET', '/reto/' . $c['code']), ['code' => $c['code']]);
+    assertTrue(str_contains($page->body(), '<title>Edwin te reta en «'), 'el enlace dice quién');
+});
+
+test('retos: «¿eras tú?»: lo jugado aquí sin cuenta se junta con lo de la cuenta, y se queda la mejor', function (): void {
+    $level = challengeLevel();
+    $ana = makeUser('ana');
+    $show = static fn (string $code, User|string|array $who): array => decode(challengeApi('show', ['code' => $code], [], $who));
+
+    // Jugó con cuenta, se le acabó la sesión, siguió sin ella y ha vuelto a entrar: dos filas.
+    $c = openChallenge($level, 'edwin', runOf([10]));
+    leaveRun($c['code'], $level, [$ana, 'pc'], runOf([50, 50]));
+    leaveRun($c['code'], $level, 'pc', runOf([90, 90, 90]));
+    $view = $show($c['code'], [$ana, 'pc']);
+    assertSame(['invitado 1 570', "{$ana->username} 300 (yo)", 'alguien 110 *'], table($view));
+    assertSame($view['entries'][0]['id'], $view['here']);
+    // Ni sin cuenta, ni desde otro navegador se pregunta nada.
+    assertSame([null, null], [$show($c['code'], 'pc')['here'], $show($c['code'], [$ana, 'otro'])['here']]);
+
+    $joined = decode(challengeApi('claim', ['code' => $c['code']], [], [$ana, 'pc']));
+    assertSame(["{$ana->username} 570 (yo)", 'alguien 110 *'], table($joined));
+    assertSame(null, $joined['here']);
+    assertSame(runOf([90, 90, 90])['tape'], decode(challengeApi('tape', ['code' => $c['code'], 'id' => $joined['entries'][0]['id']], [], $ana))['tape']);
+
+    // La que abrió el reto era la peor de las dos: sigue siendo quien reta.
+    $eva = makeUser('eva');
+    $d = openChallenge($level, 'tablet', runOf([10]));
+    leaveRun($d['code'], $level, $eva, runOf([60, 60]));
+    assertSame(["{$eva->username} 320 (yo) *"], table(decode(challengeApi('claim', ['code' => $d['code']], [], [$eva, 'tablet']))));
+    assertSame(true, decode(challengeApi('destroy', ['code' => $d['code']], [], $eva))['closed']);
 });
 
 test('retos: con una sesión caducada no se entra como invitado: se pide que se renueve', function (): void {

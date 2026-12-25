@@ -36,6 +36,7 @@ export function watchChallenges({ inMenu, say }) {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onAgain);
     window.addEventListener('daino:auth:login', onAgain);
+    window.addEventListener('daino:auth:logout', onAgain);
 
     return {
         look: () => { if (performance.now() - lastAt > AGAIN_MS) void look(); },
@@ -44,6 +45,7 @@ export function watchChallenges({ inMenu, say }) {
             document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener('online', onAgain);
             window.removeEventListener('daino:auth:login', onAgain);
+            window.removeEventListener('daino:auth:logout', onAgain);
         },
     };
 }

@@ -407,6 +407,30 @@ dialog.daino-run[data-layout="wide"] {
             "foot    foot";
     }
 
+    /* En un reto (T20), cómo has quedado va lo primero, y tu nombre, si falta, al lado. */
+    .daino-run__card:has(.daino-run__rival) {
+        grid-template-areas:
+            "head    actions"
+            "track   actions"
+            "rival   stats"
+            "note    stats"
+            "lesson  stats"
+            "reward  stats"
+            "foot    foot";
+    }
+    .daino-run__card:has(.daino-run__name) {
+        grid-template-areas:
+            "head    actions"
+            "track   actions"
+            "rival   name"
+            "note    stats"
+            "lesson  stats"
+            "reward  stats"
+            "foot    foot";
+    }
+    .daino-run__rival { grid-area: rival; }
+    .daino-run__name { grid-area: name; }
+
     /* "Llegaste al 85 %", en una línea: el alto es para lo que hay que leer. */
     .daino-run__head { grid-area: head; flex-flow: row wrap; justify-content: center; gap: 0.5rem 0.9rem; }
     .daino-run__title { flex-basis: 100%; }

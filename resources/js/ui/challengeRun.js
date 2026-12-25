@@ -6,7 +6,7 @@
 // la del siguiente aún no ha llegado al reintentar, se corre otra vez contra el mismo.
 
 import { decodeTape, tapePoints } from '../game/systems/tape.js';
-import { entryName, fallenOf, improves, inSentence, pickRival, resultView, withRun } from './challengeModel.js';
+import { asStranger, entryName, fallenOf, improves, inSentence, pickRival, renamed, resultView, withRun } from './challengeModel.js';
 
 /** Lo que se espera la carrera del rival antes de empezar sin ella. */
 const TAPE_WAIT_MS = 6000;
@@ -35,6 +35,22 @@ export function createChallengeRun({ data, rivalId = null, api, runs, say }) {
     /** El reto ya no admite más carreras (se cerró, cambió el nivel): se sigue jugando igual. */
     let closed = false;
     let told = false;
+    /** Quién juega. Puede cambiar con la partida abierta: se acaba la sesión, o se entra en Vout. */
+    let who = api.who();
+
+    /** ¿Juega otra persona? Entonces la tabla que se tiene no es la suya. */
+    function noticeWho() {
+        if (api.who() === who) return;
+        who = api.who();
+        challenge = asStranger(challenge);
+        picked = null;
+        // El Dino que ya se tiene preparado vale, pero quizá era la mejor carrera de quien se ha ido.
+        if (next !== null) next.rival = challenge.entries.find((e) => e.id === next.rival.id) ?? next.rival;
+        void api.open(code).then((res) => {
+            if (res.ok) challenge = res.data;
+            return prepare();
+        });
+    }
 
     const wanted = () => challenge.entries.find((e) => e.id === picked) ?? pickRival(challenge);
 
@@ -66,15 +82,20 @@ export function createChallengeRun({ data, rivalId = null, api, runs, say }) {
     }
 
     /** Manda una carrera; la tabla que vuelve es la buena. */
-    async function send(run) {
+    async function send(run, by) {
         const turn = ++sent;
-        const res = await api.submit(code, hash, run);
+        const res = await api.submit(code, hash, run, by);
         if (res.ok) {
             // Con otra mejor ya en camino, esta tabla es vieja.
             if (turn === sent) {
                 challenge = res.data;
                 void prepare();
             }
+            return;
+        }
+        if (res.signedOut) {
+            say('Tu carrera está guardada aquí: entrará en la tabla del reto cuando vuelvas a iniciar sesión.');
+            noticeWho();
             return;
         }
         if (!res.retry) closed = true;
@@ -87,8 +108,9 @@ export function createChallengeRun({ data, rivalId = null, api, runs, say }) {
         code,
         title: level.title,
 
-        /** El reto como está ahora, con lo último que se haya hecho. */
+        /** El reto como está ahora, con lo último que se haya hecho, para quien juega ahora. */
         get data() {
+            noticeWho();
             return challenge;
         },
 
@@ -98,8 +120,16 @@ export function createChallengeRun({ data, rivalId = null, api, runs, say }) {
             if ((next?.tape ?? null) === null) say(`No se ha podido traer la carrera de ${inSentence(wanted())}: esta la corres sin verla.`);
         },
 
+        /** Se ha puesto un nombre al acabar una carrera. @returns {string | null}  Como queda. */
+        rename(text) {
+            const { name } = api.setName(text);
+            challenge = renamed(challenge, name);
+            return name;
+        },
+
         /** Empieza un intento: lo que necesita la partida (GameSession, `cfg.challenge`). */
         start() {
+            noticeWho();
             if (next !== null) [now, next] = [next, null];
             now ??= { rival: wanted(), tape: null };
             const { rival, tape } = now;
@@ -120,14 +150,14 @@ export function createChallengeRun({ data, rivalId = null, api, runs, say }) {
             const better = !closed && run.tape !== null && run.points > 0 && improves(before, run);
             if (better) {
                 const { tape, ...shown } = run;
-                challenge = withRun(before, shown);
+                challenge = withRun(before, shown, api.me);
             }
             // Como está ahora: puede haber mejorado mientras se corría contra la carrera de antes.
             const rival = before.entries.find((e) => e.id === now.rival.id) ?? now.rival;
             if (run.points > rival.points) picked = null;
             const view = resultView({ before, after: challenge, rival, run, next: wanted() });
             void prepare();
-            if (better) void send(run);
+            if (better) void send(run, who);
             return view;
         },
     };

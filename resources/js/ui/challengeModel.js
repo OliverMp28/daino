@@ -1,8 +1,9 @@
 // Lo que se enseña de un reto (T20): cómo se llama cada quien, contra quién toca correr y qué
 // se dice antes, durante y después. Puro, sin DOM: se prueba en Node.
 //
-// Nadie escribe su nombre. Con cuenta sale el suyo; sin ella, «Invitado 2», y quien reta es
-// «Un amigo»: quien abre el enlace ya sabe quién se lo ha mandado.
+// Cómo se llama a cada quien: con cuenta, su nombre; sin ella, el que se haya puesto. Quien no
+// se pone ninguno sale por lo que es en ese reto, y nunca por algo que pueda ser cualquiera:
+// «Quien te reta», o «Invitado 2», por orden de llegada.
 
 import { formatPoints } from './catalogModel.js';
 
@@ -11,7 +12,8 @@ import { formatPoints } from './catalogModel.js';
  *
  * @typedef {Object} Entry
  * @property {number} id
- * @property {string | null} name    null: juega sin cuenta.
+ * @property {string | null} name    null: juega sin cuenta y sin haberse puesto un nombre.
+ * @property {boolean} account       Con cuenta.
  * @property {number | null} guest   Qué invitado es (null también en quien reta).
  * @property {boolean} host
  * @property {boolean} me
@@ -27,16 +29,35 @@ import { formatPoints } from './catalogModel.js';
  * @property {'open' | 'changed'} state   `changed`: el nivel ya no es el que era; se mira y no se juega.
  * @property {object} level
  * @property {Entry[]} entries            De más a menos.
+ * @property {number | null} [here]       Con cuenta: la carrera que se dejó sin ella en este navegador.
  * @property {number} days_left
  */
 
 /** @param {Pick<Entry, 'name' | 'guest' | 'host'>} entry */
 export function entryName({ name, guest, host }) {
-    return name ?? (host || guest === null ? 'Un amigo' : `Invitado ${guest}`);
+    return name ?? (host || guest === null ? 'Quien te reta' : `Invitado ${guest}`);
 }
 
-/** Dentro de una frase: «Le sacas 300 puntos a un amigo». Al empezarla, con `entryName`. */
-export const inSentence = (entry) => (entry.name === null && (entry.host || entry.guest === null) ? 'un amigo' : entryName(entry));
+/** Dentro de una frase: «¡Pasas a quien te reta!». Al empezarla, con `entryName`. */
+export const inSentence = (entry) => (entry.name === null && (entry.host || entry.guest === null) ? 'quien te reta' : entryName(entry));
+
+/** Lo que cabe en un nombre: como en el servidor (App\Services\GuestName). */
+export const NAME_MAX = 16;
+
+/**
+ * El nombre que se pone alguien sin cuenta, limpio: letras de cualquier idioma, números,
+ * espacios y - _ '. Lo demás se quita.
+ * @returns {string | null}  null: nada que sirva de nombre.
+ */
+export function cleanName(text) {
+    const name = [...String(text ?? '').normalize('NFC')
+        .replaceAll('’', "'")
+        .replace(/[^\p{L}\p{M}\p{N} _'-]+/gu, ' ')
+        .replace(/(\p{M}{2})\p{M}+/gu, '$1')
+        .replace(/ {2,}/g, ' ')
+        .trim()].slice(0, NAME_MAX).join('').trim();
+    return /[\p{L}\p{N}]/u.test(name) ? name : null;
+}
 
 /** Mejor primero: puntos y, a igualdad, quien llegó más lejos; si no, quien lo hizo antes. */
 const byBest = (a, b) => b.points - a.points || b.reached_ms - a.reached_ms;
@@ -55,14 +76,25 @@ export function improves(challenge, run) {
  *
  * @param {Challenge} challenge
  * @param {{ points: number, percentage: number, reached_ms: number, skin: string, outfit: string | null }} run
+ * @param {{ name: string | null, account: boolean }} [as]  Con qué nombre se entra, si es la primera.
  * @returns {Challenge}
  */
-export function withRun(challenge, run) {
+export function withRun(challenge, run, as = { name: null, account: false }) {
     if (!improves(challenge, run)) return challenge;
-    const mine = myEntry(challenge) ?? { id: 0, name: null, guest: 1 + Math.max(0, ...challenge.entries.map((e) => e.guest ?? 0)), host: false, me: true, set_at: '' };
+    const mine = myEntry(challenge) ?? { id: 0, ...as, guest: 1 + Math.max(0, ...challenge.entries.map((e) => e.guest ?? 0)), host: false, me: true, set_at: '' };
     // El orden de llegada se respeta: la mía es la última en llegar a esos puntos.
     const entries = [...challenge.entries.filter((e) => !e.me), { ...mine, ...run }].sort(byBest);
     return { ...challenge, entries };
+}
+
+/** El reto visto por otra persona que aún no lo ha jugado: aquí ha cambiado quién juega. */
+export function asStranger(challenge) {
+    return { ...challenge, here: null, entries: challenge.entries.map((e) => (e.me ? { ...e, me: false } : e)) };
+}
+
+/** Con otro nombre quien juega. */
+export function renamed(challenge, name) {
+    return { ...challenge, entries: challenge.entries.map((e) => (e.me && !e.account ? { ...e, name } : e)) };
 }
 
 /**
@@ -119,14 +151,18 @@ export function challengeView(challenge) {
     const rank = mine === null ? null : entries.indexOf(mine) + 1;
 
     let heading = 'Tu reto';
-    if (!mine?.host) heading = mine === null ? `${host === null ? 'Un amigo' : entryName(host)} te reta` : host?.name ? `Reto de ${host.name}` : 'El reto de un amigo';
+    if (!mine?.host) {
+        const by = host?.name ?? null;
+        if (mine === null) heading = by === null ? 'Te han retado' : `${by} te reta`;
+        else heading = by === null ? 'El reto' : `Reto de ${by}`;
+    }
 
     let line;
     let play;
     if (mine === null) {
         line = host === null || first === host
             ? `Hay que superar ${formatPoints(first.points)} puntos.`
-            : `Hizo ${formatPoints(host.points)} puntos. Ahora va en cabeza ${inSentence(first)}, con ${formatPoints(first.points)}.`;
+            : `${host.name === null ? 'Quien te reta hizo' : 'Hizo'} ${formatPoints(host.points)} puntos. Ahora va en cabeza ${inSentence(first)}, con ${formatPoints(first.points)}.`;
         play = 'Aceptar reto';
     } else if (rank === 1) {
         line = entries.length === 1
@@ -149,11 +185,48 @@ export function challengeView(challenge) {
         total: entries.length,
         hosting: mine?.host === true,
         joined: mine !== null,
-        /** Jugó sin cuenta en este navegador: con ella puede ponerle su nombre. */
-        nameless: mine !== null && mine.name === null,
         expires: challenge.days_left <= 7
             ? `Caduca en ${challenge.days_left} ${challenge.days_left === 1 ? 'día' : 'días'} si nadie lo juega.`
             : null,
+    };
+}
+
+/**
+ * Con qué nombre juega quien mira, y qué se le ofrece. Se dice siempre: es la mitad de saber
+ * quién es quién.
+ *
+ * @param {Challenge} challenge
+ * @param {object} me
+ * @param {string | null} me.username    El de su cuenta, si ha entrado con ella.
+ * @param {string | null} me.guestName   El que se ha puesto sin cuenta.
+ * @param {string | null} me.accountHere Sin cuenta: quién jugó este reto aquí con la suya.
+ * @returns {{ as: string | null, how: string, hint: string, question: string | null, back: string | null }}
+ *   `as`: null, aún no tiene nombre (se le pide, con `hint`). `question`: hay una carrera
+ *   hecha aquí sin cuenta. `back`: quién tendría que volver a entrar para seguir la suya.
+ */
+export function whoView(challenge, { username, guestName, accountHere }) {
+    const mine = myEntry(challenge);
+    if (username !== null) {
+        const left = challenge.entries.find((e) => e.id === (challenge.here ?? -1)) ?? null;
+        return {
+            as: username,
+            how: 'con tu cuenta',
+            hint: '',
+            question: left === null ? null : `Aquí también se jugó sin cuenta${left.name === null ? '' : `, como «${left.name}»`}. ¿Eras tú?`,
+            back: null,
+        };
+    }
+    const guest = mine ?? { name: null, host: false, guest: 1 + Math.max(0, ...challenge.entries.map((e) => e.guest ?? 0)) };
+    let hint = `Si no lo pones, saldrás como «${entryName(guest)}».`;
+    if (mine?.host) hint = 'Ahora solo ven que les han retado, sin saber quién.';
+    else if (mine !== null) hint = `Ahora sales como «${entryName(guest)}».`;
+    return {
+        // El de la tabla puede llevar un número, si ya había alguien que se llama igual.
+        as: guestName === null ? null : (mine?.name ?? guestName),
+        how: 'sin cuenta',
+        hint,
+        question: null,
+        back: mine === null ? accountHere : null,
     };
 }
 
@@ -215,16 +288,18 @@ export function resultView({ before, after, rival, run, next = null }) {
 
 /**
  * Un reto de la lista de la API (`GET /api/challenges`).
- * @typedef {{ code: string, state: 'open' | 'changed', level: object, total: number, rank: number, me: Entry, next: Entry | null, days_left: number }} MineItem
+ * @typedef {{ code: string, state: 'open' | 'changed', level: object, total: number, rank: number, me: Entry, next: Entry | null, host: string | null, days_left: number }} MineItem
  */
 
 /** @param {MineItem} item */
-export function itemView({ level, total, rank, me, next }) {
+export function itemView({ level, total, rank, me, next, host }) {
+    let by = 'Tu reto';
+    if (!me.host) by = host === null ? 'Te han retado' : `Reto de ${host}`;
     let line;
     if (total === 1) line = me.host ? 'Nadie lo ha jugado todavía' : 'Estás solo en este reto';
     else if (rank === 1) line = `Te sigue ${inSentence(next)}, ${behindText(me.points - next.points)}`;
     else line = `${entryName(next)} va delante, ${behindText(next.points - me.points)}`;
-    return { title: level.title, place: total === 1 ? 'Esperando' : `${rank}.º de ${total}`, first: rank === 1 && total > 1, line, points: formatPoints(me.points) };
+    return { title: level.title, by, place: total === 1 ? 'Esperando' : `${rank}.º de ${total}`, first: rank === 1 && total > 1, line, points: formatPoints(me.points) };
 }
 
 /**
@@ -250,11 +325,13 @@ export function challengeNews(items, seen) {
             ? `${entryName(next)} te ha pasado en «${level.title}».`
             : `Te han pasado en ${passed.length} retos.`;
     } else if (joined.length > 0) {
-        const [{ code, total, level }] = joined;
+        const [{ code, total, rank, next, me, level }] = joined;
         const more = total - seen[code].total;
+        // Siendo dos, quien acaba de llegar es el otro.
+        const one = total === 2 && rank === 1 ? entryName(next) : 'Alguien';
         text = joined.length === 1
-            ? `${more === 1 ? 'Alguien ha jugado' : `${more} personas han jugado`} tu reto de «${level.title}», y sigues por delante.`
-            : `Han jugado ${joined.length} de tus retos.`;
+            ? `${more === 1 ? `${one} ha jugado` : `${more} personas han jugado`} ${me.host ? 'tu reto' : 'el reto'} de «${level.title}», y sigues por delante.`
+            : `Han jugado en ${joined.length} de tus retos.`;
     }
     return { codes: [...passed, ...joined].map((i) => i.code), text };
 }

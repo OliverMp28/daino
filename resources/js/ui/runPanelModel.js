@@ -67,6 +67,7 @@ const HABIT_NOTE = Object.freeze({
  * @property {boolean} [inChallenge]           Se juega un reto, también al practicar: se sale a él.
  * @property {ReturnType<typeof import('./challengeModel.js').resultView> | null} [challenge]
  *           Cómo ha quedado la carrera frente a su rival.
+ * @property {boolean} [nameless]              En un reto, quien juega no tiene cuenta ni se ha puesto nombre.
  * @property {{ label: string, text: string } | null} [lesson]
  *           Por qué se chocó, si es algo que se aprende y aún toca explicarlo.
  * @property {{ presses: number, biasMs: number, sigmaMs: number } | null} [timing]
@@ -128,11 +129,16 @@ export function runPanelView(run) {
     const lesson = results && !win ? (run.lesson ?? null) : null;
     if (lesson !== null && !newBest && !run.rotate && counts) note = null;
 
+    // En un reto, lo que cuenta es cómo se queda frente a los demás, y va en su recuadro.
+    if (run.challenge && !run.rotate) note = null;
+
     // Invitado del portal (VOUT_GUEST): su marca se queda en este navegador. Se le
     // dice cuando hay algo que guardar (la primera marca, una mejor o completarlo),
     // no en cada caída. El botón "Entrar" lo pone el portal encima del juego.
     const firstMark = prevPct === 0 && pct > 0;
-    const signInHint = results && counts && run.guest === true && (firstMark || pct > prevPct || (win && prevPct < 100))
+    // Si ya hay dos cosas que contar, el nombre espera al intento siguiente.
+    const askName = results && run.challenge != null && run.challenge.rank > 0 && run.nameless === true && !(lesson !== null && run.reward != null);
+    const signInHint = !askName && results && counts && run.guest === true && (firstMark || pct > prevPct || (win && prevPct < 100))
         ? 'Guardado solo en este navegador. Entra con tu cuenta de Vout para guardar tus récords y salir en el ranking.'
         : null;
 
@@ -168,6 +174,8 @@ export function runPanelView(run) {
         lesson,
         reward: results ? (run.reward ?? null) : null,
         challenge: results ? (run.challenge ?? null) : null,
+        /** Ya está en la tabla del reto, y nadie sabe quién es: se le pide un nombre (T20.9). */
+        askName,
         exit: exit.action,
         signInHint,
         /** Móvil en vertical: el panel ofrece ponerlo en horizontal (ui/screenLock.js). */
