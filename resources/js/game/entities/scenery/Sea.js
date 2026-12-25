@@ -292,7 +292,7 @@ export function createSeaLayer(def, view) {
             }
         },
         dispose() {
-            container.destroy({ children: true });
+            container.destroy({ children: true, context: true });
         },
     };
 }

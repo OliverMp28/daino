@@ -75,7 +75,8 @@ export function createFlightTunnel({ course, speed }) {
 
         dispose() {
             if (container.parent) container.parent.removeChild(container);
-            container.destroy({ children: true });
+            // Con su dibujo (`context`): Pixi no lo suelta solo, y se quedaba uno por intento.
+            container.destroy({ children: true, context: true });
         },
     };
 }

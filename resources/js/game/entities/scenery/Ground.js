@@ -92,7 +92,7 @@ export function createGroundLayer(def, view) {
             if (id === def.id) container.visible = on;
         },
         dispose() {
-            container.destroy({ children: true });
+            container.destroy({ children: true, context: true });
         },
     };
 }

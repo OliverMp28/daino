@@ -115,7 +115,7 @@ export function createLightningLayer(def, view) {
             if (!on) container.visible = false;
         },
         dispose() {
-            container.destroy({ children: true });
+            container.destroy({ children: true, context: true });
         },
     };
 }

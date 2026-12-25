@@ -97,10 +97,21 @@ export function createSpawner(cfg) {
     let armedData = null;
     const scratchBox = { x: 0, y: 0, w: 0, h: 0 };
 
-    function acquire(kind) {
-        const pool = pools.get(kind);
+    /** Un mismo obstáculo puede llevar el dibujo de una era o de otra (las grietas, T17): cada uno, a su montón. */
+    const wearOf = (data) => cfg.wearOf?.(data.cross) ?? '';
+    const poolOf = (kind, wear) => (wear === '' ? kind : `${kind}@${wear}`);
+    const wearing = new Map();
+
+    function make(kind, wear) {
+        const o = createObstacle(kind, wear);
+        wearing.set(o, wear);
+        return o;
+    }
+
+    function acquire(kind, wear) {
+        const pool = pools.get(poolOf(kind, wear));
         if (pool !== undefined && pool.length > 0) return pool.pop();
-        const o = createObstacle(kind);
+        const o = make(kind, wear);
         layer.addChild(o);
         created.push(o);
         return o;
@@ -108,10 +119,11 @@ export function createSpawner(cfg) {
 
     function release(o, kind) {
         o.deactivate();
-        let pool = pools.get(kind);
+        const key = poolOf(kind, wearing.get(o));
+        let pool = pools.get(key);
         if (pool === undefined) {
             pool = [];
-            pools.set(kind, pool);
+            pools.set(key, pool);
         }
         pool.push(o);
     }
@@ -139,7 +151,7 @@ export function createSpawner(cfg) {
                 // Ya había pasado (tirón muy largo, pestaña en segundo plano):
                 // no tiene sentido mostrarlo un frame para reciclarlo al siguiente.
                 if (x + data.def.w < -CULL_MARGIN_PX) continue;
-                const o = acquire(data.kind);
+                const o = acquire(data.kind, wearOf(data));
                 // Si nace dentro de la pantalla (ventana ancha + canción lenta,
                 // o un resize), entra con fundido en vez de aparecer de golpe.
                 o.activate(x < viewport.width);
@@ -187,8 +199,8 @@ export function createSpawner(cfg) {
         prewarm() {
             const made = [];
             for (const data of queue) {
-                if (pools.has(data.kind)) continue;
-                const o = createObstacle(data.kind);
+                if (pools.has(poolOf(data.kind, wearOf(data)))) continue;
+                const o = make(data.kind, wearOf(data));
                 layer.addChild(o);
                 created.push(o);
                 release(o, data.kind);

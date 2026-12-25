@@ -70,7 +70,7 @@
 import { Dino } from './entities/Dino.js';
 import { Obstacle } from './entities/Obstacle.js';
 import { createSpawner } from './systems/spawner.js';
-import { BASE_LOOK } from './assets/look.js';
+import { BASE_LOOK, lookOf } from './assets/look.js';
 import { eraOf } from './scenes/eras.js';
 import { prewarm } from './systems/prewarm.js';
 import { createBeatClock } from './systems/beatClock.js';
@@ -85,6 +85,7 @@ import { createBeatMarks } from './entities/BeatMarks.js';
 import { createVerdict } from './entities/Verdict.js';
 import { createTimingLog } from './systems/timingLog.js';
 import { planSky } from './scenes/skyClock.js';
+import { planRifts, riftAt, riftSong } from './scenes/rifts.js';
 import { resolveScene, sceneCycle } from './scenes/registry.js';
 import { speedProfileOf } from './systems/speedProfile.js';
 import { obstacleEvents } from './levels/chartFormat.js';
@@ -133,6 +134,9 @@ const FOSSIL_HINTS = Object.freeze({
 const MARK_HINT = Object.freeze({ afterS: 7, label: 'A ritmo', hint: 'Pulsa justo al pisar la luz del suelo: más puntos' });
 
 const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** Lo que se adelanta el cambio de era al golpe (T17): dos fotogramas de trabajo y el primero de la abertura. */
+const RIFT_LEAD_S = 0.05;
 
 /** Seguir dentro de lo mismo (una hilera larga) es un solo choque. */
 const BUMP_GAP_S = 0.25;
@@ -254,6 +258,11 @@ export class GameSession {
             },
             sceneCycle(this.engine.getScene?.() ?? resolveScene()),
         );
+        /** Las grietas (T17): cuándo se rasga el cielo y se pasa a otra era. Vacío, si no hay. */
+        this._homeScene = this.engine.getScene?.() ?? resolveScene();
+        this._rifts = planRifts(riftSong(this.chart, this._playEndSec), this._homeScene, this._sky);
+        this._riftAway = false;
+        this._riftBannerT = 0;
         /** Rótulos de la historia de autor (T02.6): instante de canción, texto y duración. */
         this._captions = this._sky.story?.captions ?? [];
         this._captionAt = -1;
@@ -359,6 +368,13 @@ export class GameSession {
         // El aspecto de la época (T12): otro dibujo para lo mismo.
         const look = this.engine.getLook?.() ?? BASE_LOOK;
         this._look = look;
+        // La otra era, si esta canción tiene grietas y el equipo puede (engine.prepareRift).
+        const { rift } = this._homeScene;
+        if (this._rifts.length > 0 && this.engine.prepareRift?.(rift.to, rift.hour) !== true) this._rifts = [];
+        const farLook = this._rifts.length > 0 ? lookOf(resolveScene(rift.to)) : look;
+        // Un obstáculo es de la era en la que se le va a encontrar: por eso los de la otra
+        // asoman un poco antes de que el cielo se abra.
+        const lookAt = (t) => (riftAt(this._rifts, t).away ? farLook : look);
         this.dino = new Dino({ skinId: this.skinId, outfitId: this.outfitId, reducedMotion: this.engine.reducedMotion, look });
         this.dino.y = groundY - DINO_SIZE.h;
         layers.gameLayer.addChild(this.dino);
@@ -375,9 +391,10 @@ export class GameSession {
             speed: this._speed,
             layer: layers.gameLayer,
             // Las rocas de un duelo las pinta el duelo: van por tiempo y no con el suelo.
-            createObstacle: (kind) => (OBSTACLE_KIND[kind].timed === true
+            createObstacle: (kind, wear) => (OBSTACLE_KIND[kind].timed === true
                 ? new UnseenObstacle()
-                : new Obstacle(kind, look, { still: this.engine.reducedMotion === true })),
+                : new Obstacle(kind, wear === '' ? look : farLook, { still: this.engine.reducedMotion === true })),
+            wearOf: (t) => (riftAt(this._rifts, t).away ? 'far' : ''),
         });
 
         // El mamut (T13), justo detrás del Dino.
@@ -463,7 +480,7 @@ export class GameSession {
         const firstOf = new Map();
         // (En práctica, lo que quedó antes del punto de control ya no está en el chart.)
         for (const e of obstacleEvents(this.chart)) {
-            const hint = look.hint(e.kind);
+            const hint = lookAt(e.t).hint(e.kind);
             if (hint === undefined) continue;
             const id = hint.id ?? e.kind;
             if (!firstOf.has(id)) firstOf.set(id, { t: e.t, hint });
@@ -504,7 +521,10 @@ export class GameSession {
             intensity: this._director.intensity, climax: 0, build: 0, calm: 0, hue: 0, flash: 0,
             lines: 0, hush: 0, clearAbove: 0,
         });
-        this.engine.setSkyHour?.(this._skyHourNow, this._skyUntil);
+        // Practicar desde una visita: ya se está en la otra era.
+        this._riftAway = riftAt(this._rifts, this.startAt).away;
+        if (this._riftAway) this.engine.crossRift(true, { now: true });
+        this._setSky();
 
         // Input. Las pulsaciones NO se aplican al leerse: se fechan en tiempo de
         // canción y cada paso de física aplica las suyas (ver inputTimeline.js).
@@ -806,9 +826,10 @@ export class GameSession {
             this._kicked = kick > 0;
         }
 
+        this._tickRift(shownTime, dt, phase);
         this._skySongT = shownTime;
         this._skyHourNow = this._sky.hourAt(shownTime);
-        this.engine.setSkyHour?.(this._skyHourNow, this._skyUntil);
+        this._setSky();
         // Lo que la partida sabe de la música en este fotograma. Qué efecto hace
         // qué con ello lo decide el director (fx/director.js).
         //   - Con el pasillo de un modo en pantalla, las líneas de velocidad se
@@ -1603,6 +1624,42 @@ export class GameSession {
         this.hud.setCaption?.(active >= 0 ? this._captions[active].text : '');
     }
 
+    /** La hora del cielo: la del nivel o, en la otra era, la suya, que está quieta. */
+    _setSky() {
+        if (this._riftAway) this.engine.setSkyHour?.(this._homeScene.rift.hour);
+        else this.engine.setSkyHour?.(this._skyHourNow, this._skyUntil);
+    }
+
+    /**
+     * Las grietas (T17): la raja crece con cada golpe, se abre en el cambio de la canción y se
+     * cierra en el siguiente.
+     * @param {number} phase  Por dónde va el pulso (0..1).
+     */
+    _tickRift(t, dt, phase) {
+        if (this._rifts.length === 0) return;
+        if (this._riftBannerT > 0) {
+            this._riftBannerT -= dt;
+            if (this._riftBannerT <= 0 && !this._cleared) this.hud.setBanner?.('');
+        }
+        // El cambio tarda dos fotogramas en estar listo: se pide un pelo antes para que caiga en el golpe.
+        const { rift, away, k } = riftAt(this._rifts, t + RIFT_LEAD_S);
+        if (away !== this._riftAway) {
+            this._riftAway = away;
+            this.engine.crossRift(away);
+            if (away) {
+                this.hud.setBanner?.(eraOf(resolveScene(this._homeScene.rift.to))?.label ?? '');
+                this._attemptBanner = false;
+                this._riftBannerT = 1.5;
+            }
+            return;
+        }
+        if (rift === null || away) return;
+        // A saltos, con el pulso: en cada golpe se abre un poco más.
+        const steps = Math.max(1, Math.round((rift.openT - rift.crackT) / (this.chart.music.beatPeriodS || 0.5)));
+        const n = Math.round(k * steps - phase);
+        this.engine.crackRift?.(Math.max(0, Math.min(1, (n + Math.min(1, phase * 5)) / steps)));
+    }
+
     /** El cielo bajo el panel de resultados: arranca al paso que llevaba y llega parado. */
     _tickSkyEpilogue(dt) {
         const ep = this._skyEpilogue;
@@ -1624,6 +1681,7 @@ export class GameSession {
         this._ended = false;
         this._skyEpilogue = null;
         this.engine.clearVeil?.();
+        this.engine.clearRift?.();
         if (this._ticker && this._tickFn) {
             this._ticker.remove(this._tickFn);
             this._tickFn = null;

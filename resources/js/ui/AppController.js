@@ -70,7 +70,8 @@ import { SCENERY } from '../game/config.js';
 import { START_POINT, chartFrom, lastCheckpoint } from '../game/systems/checkpoints.js';
 import { openPracticePicker } from './practicePanel.js';
 import { practiceSpots } from './practiceModel.js';
-import { DEFAULT_SCENE, playSceneId } from '../game/scenes/registry.js';
+import { DEFAULT_SCENE, playSceneId, resolveScene } from '../game/scenes/registry.js';
+import { riftSceneOf } from '../game/scenes/rifts.js';
 import { resolveFxIdentity } from '../game/fx/identity.js';
 import { fetchBinary, getUser, init as clientInit, request as apiRequest } from '../api/client.js';
 import { invalidateLevels } from '../api/levelsCache.js';
@@ -555,6 +556,12 @@ async function handlePlayRequest(request) {
     // carga aún en pantalla, y se pone al empezar, bajo el fundido.
     const scene = await engineApi.loadScene(playSceneId(levelMeta));
     if (seq !== playRequestSeq) return;
+    // Y el de la otra era, si en esta canción se rasga el cielo (T17).
+    const across = riftSceneOf(loaded.chart, loaded.audioBuffer.duration, resolveScene(scene));
+    if (across !== null) {
+        await engineApi.loadScene(across);
+        if (seq !== playRequestSeq) return;
+    }
 
     const backToCatalog = () => {
         menu.setVisible(true);

@@ -163,7 +163,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21** ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08 y T11-T16. Se sigue de arriba abajo y, al acabar, se vacía.
+> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21** ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T17 y T22. El T17 no pide nada al desplegar. Se sigue de arriba abajo y, al acabar, se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 

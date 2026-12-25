@@ -66,6 +66,7 @@ import { applyMusicFrame, clearMusicSignals, createFxSignals, readSkySignals } f
 import { advanceSkyClocks, createSkyAmounts, createSkyClocks, resetSkyClocks, skyAmounts } from './fx/skyAmounts.js';
 import { createSpectrum } from './fx/spectrum.js';
 import { createParticleLayer } from './entities/ParticleLayer.js';
+import { createRift } from './entities/Rift.js';
 import { createScenery } from './entities/Scenery.js';
 import { loadLook, lookOf, lookReady } from './assets/look.js';
 import { layerTypesReady, loadLayerTypes } from './entities/scenery/index.js';
@@ -77,7 +78,7 @@ import { createFrameGovernor } from './systems/frameGovernor.js';
 import { createFramePacer, divisorFor } from './systems/framePacer.js';
 import { skyBandCount, skyBufferFor } from './systems/skyGrid.js';
 import { computeWorldView, sameView } from './systems/worldView.js';
-import { DEFAULT_SCENE, SKY_ELEMENTS, resolveScene, sceneElements } from './scenes/registry.js';
+import { DEFAULT_SCENE, RIFT_ELEMENT, SKY_ELEMENTS, resolveScene, sceneElements } from './scenes/registry.js';
 import { createSkyState, skyColorAt, skyStateAt } from './scenes/skyModel.js';
 import { rgbToHex } from './scenes/color.js';
 import { getAutoQuality, setAutoQuality } from '../ui/settings.js';
@@ -101,7 +102,15 @@ let app = null;
 let audio = null;          // AudioEngine atachado (o null)
 let skyShader = null;      // resultado de createSkyShader() (null con reduced motion)
 let skyBuffer = null;      // donde se pinta: shaders/skyBuffer.js
-let scenery = null;        // resultado de createScenery()
+let scenery = null;        // resultado de createScenery(): el que se ve (en una grieta, el de la otra era)
+/**
+ * Las grietas (T17): la otra era, ya montada y escondida, y la raja. `step`: lo que le toca
+ * hacer en los próximos fotogramas (uno para la foto, otro para el cambio y ya se abre).
+ * @type {null | { home: object, to: object, near: object, far: object, view: ReturnType<typeof createRift>, away: boolean, step: string | null, going: boolean }}
+ */
+let rift = null;
+/** Elementos apagados desde el panel dev: también en la otra era. */
+const hiddenElements = new Set();
 let speedLines = null;     // líneas de velocidad (null con reduced motion)
 let veil = null;           // el velo (T15.1): la ceniza del choque y el color que vuelve (null con reduced motion)
 /** El color que está por volver: se hace la foto en cuanto el mundo del nivel esté pintado. */
@@ -220,7 +229,9 @@ export async function startEngine(mountTarget = document.body) {
     worldRoot = new Container({ label: 'world' });
     worldRoot.scale.set(view.scale);
     scenery = createScenery({ width: view.width, height: view.height }, scene, { still: REDUCED_MOTION });
-    sceneryLayer = scenery.container;
+    // Dentro, el escenario; en un nivel con grietas, también el de la otra era.
+    sceneryLayer = new Container({ label: 'sceneries' });
+    sceneryLayer.addChild(scenery.container);
     gameLayer = new Container({ label: 'game' });
     particleLayer = createParticleLayer(
         { width: view.width, height: view.height },
@@ -278,7 +289,8 @@ export async function startEngine(mountTarget = document.body) {
         governor.hold();
         worldRoot.scale.set(next.scale);
         burstRoot.scale.set(next.scale);
-        scenery.resize(next.width, next.height);
+        for (const s of sceneries()) s.resize(next.width, next.height);
+        refitRift();
         skyDirty = true;
         skyStale = true;
         particleLayer.resize(next.width, next.height);
@@ -386,7 +398,7 @@ function applyBudget() {
     }
     speedLines?.setActiveRatio(budget.particleRatio);
     // La lluvia y la nieve del escenario (T02.3), con el mismo presupuesto.
-    scenery?.setDetail(budget.particleRatio);
+    for (const s of sceneries()) s.setDetail(budget.particleRatio);
     // Efectos (T03.1): el tier de calidad dice hasta qué coste se pintan.
     fxDirector.configure({ costRank: FX_COSTS.indexOf(budget.fxCost) });
 }
@@ -588,6 +600,7 @@ function tick(ticker) {
     // jugador en la misma escala temporal.
     const dt = Math.min(DT_CAP_S, ticker.deltaMS / 1000);
     timeAccum += dt;
+    stepRift();
 
     // Scenery: vivo salvo reduced motion o presupuesto que lo congele
     // (LOADING, PAUSED, modal abierto).
@@ -622,6 +635,7 @@ function tick(ticker) {
         if (veil?.kind !== 'ashen') drawSky();
     }
     scenery.setFx(fxFrame);
+    tickRift(dt);
     tickVeil(dt);
     speedLines?.setLevel(fxSignals.speed.lines * levels.speedLines);
     speedLines?.setColors(fxDirector.colors);
@@ -634,6 +648,151 @@ function tick(ticker) {
         particleLayer.visible = levels.motes > 0.004;
         if (particleLayer.visible) particleLayer.tick(dt, fxSignals.live.rms * (0.6 + 0.9 * fxSignals.song.intensity));
     }
+}
+
+// --------------------------- Las grietas (T17) ---------------------------
+
+/** Dónde se rasga el cielo: a la derecha, lejos del marcador, del rótulo y del Dino. */
+const RIFT_X = 0.7;
+/** Hasta dónde baja la raja antes de abrirse, en unidades sobre el suelo: por encima de donde se juega. */
+const RIFT_FLOOR_PX = 136;
+
+const sceneries = () => (rift === null ? [scenery] : [rift.near, rift.far]).filter((s) => s !== null);
+
+const placeRift = () => rift.view.place(view, { x: RIFT_X, floorY: (view.screenGroundY - RIFT_FLOOR_PX * view.scale) / view.screenHeight });
+
+/** Una foto del cielo y del escenario que haya puestos, sin nada de lo que se juega. */
+function shootRift(which) {
+    const hidden = [burstRoot, hudLayer, gameLayer, particleLayer, speedLines?.container, veil?.view, rift.view.view].filter((c) => c?.visible);
+    for (const c of hidden) c.visible = false;
+    rift.view.shoot(which, app.renderer, app.stage, view);
+    for (const c of hidden) c.visible = true;
+}
+
+/** Cambia de era: el escenario que se ve, su cielo y lo que dejan hacer a los efectos. */
+function showEra(away) {
+    if (rift === null || rift.away === away) return;
+    rift.away = away;
+    scenery = away ? rift.far : rift.near;
+    scene = away ? rift.to : rift.home;
+    rift.near.container.visible = !away;
+    rift.far.container.visible = away;
+    applyHorizon();
+    skyDirty = true;
+    skyStale = true;
+    fxDirector.configure({ scene });
+}
+
+/**
+ * Deja lista la otra era de un nivel (bajo el fundido, al empezar el intento): la monta
+ * escondida y le hace la foto que se verá por la raja, que de paso sube a la gráfica todo su
+ * dibujo. En un reintento ya está.
+ *
+ * @param {string} id     Su escena, ya cargada (`loadScene`).
+ * @param {number} hour   A qué hora se la ve.
+ * @returns {boolean}  false si aquí no puede haber grietas: movimiento reducido, efectos al
+ *   mínimo, un equipo que va justo o una escena que no ha llegado.
+ */
+export function prepareRift(id, hour) {
+    if (veil === null || view === null || fxPref === 'min' || governor.state.tier === 'low' || governor.state.pace === 'steady') return false;
+    clearRift();
+    const to = resolveScene(id);
+    if (rift !== null && rift.to === to && rift.home === scene) return true;
+    dropRift();
+    if (to.id !== id || to === scene || !layerTypesReady(to) || !lookReady(to)) return false;
+    const far = createScenery({ width: view.width, height: view.height }, to, { still: false });
+    far.setAmbientDinoVisible(false);
+    far.setDetail(budget.particleRatio);
+    far.setFlashes(true);
+    for (const e of hiddenElements) far.setElementVisible(e, false);
+    sceneryLayer.addChild(far.container);
+    rift = { home: scene, to, near: scenery, far, view: createRift(), away: false, step: null, going: false };
+    worldRoot.addChildAt(rift.view.view, worldRoot.getChildIndex(gameLayer));
+    placeRift();
+    rift.view.view.scale.set(view.width, view.height);
+    rift.view.view.renderable = !hiddenElements.has(RIFT_ELEMENT.id);
+    // Su foto, con su cielo. Después, todo como estaba.
+    showEra(true);
+    skyStateAt(hour, to, skyState);
+    far.light(skyState);
+    far.tick(1 / 60, worldSpeed);
+    drawSky();
+    shootRift('glimpse');
+    // La de lo que se va ya tiene su sitio en la gráfica: no se reserva a mitad de canción.
+    shootRift('photo');
+    showEra(false);
+    return true;
+}
+
+/** La raja, creciendo (0..1), mientras la canción sube. */
+export function crackRift(k) {
+    if (rift !== null && !rift.away && rift.step === null) rift.view.crack(k);
+}
+
+/**
+ * Pasa a la otra era, o vuelve. La foto de lo que se va se hace aquí mismo, antes de que quien
+ * llama cambie la hora: si no, saldría con la luz del otro sitio. `now`: de golpe, bajo un
+ * fundido (practicar desde ahí).
+ */
+export function crossRift(going, { now = false } = {}) {
+    if (rift === null || rift.away === going) return;
+    if (now) {
+        rift.view.clear();
+        showEra(going);
+        return;
+    }
+    rift.going = going;
+    shootRift('photo');
+    rift.view.hold(going);
+    rift.step = 'swap';
+}
+
+/** El cambio, al fotograma siguiente: la foto por un lado, y el otro mundo con su cielo por otro. */
+function stepRift() {
+    if (rift?.step !== 'swap') return;
+    showEra(rift.going);
+    // Con su hora puesta antes de que se mueva nada: el estado del cielo es uno para los dos mundos.
+    updateSky();
+    rift.step = 'go';
+}
+function tickRift(dt) {
+    if (rift === null) return;
+    if (rift.step === 'swap') return;
+    if (rift.step === 'go') {
+        rift.step = null;
+        if (rift.going) rift.view.open();
+        else rift.view.close();
+    }
+    rift.view.tick(dt);
+}
+
+/** Cambio de tamaño: las fotos ya no valen. La raja se quita y se está donde tocaba. */
+function refitRift() {
+    if (rift === null) return;
+    if (rift.step !== null) showEra(rift.going);
+    rift.step = null;
+    rift.view.clear();
+    placeRift();
+    rift.view.view.scale.set(view.width, view.height);
+}
+
+/** De vuelta en casa y sin raja, esté como esté. La otra era se queda preparada para el reintento. */
+export function clearRift() {
+    if (rift === null) return;
+    rift.step = null;
+    rift.view.clear();
+    showEra(false);
+}
+
+/** Fuera la otra era: otro nivel, o el menú. */
+function dropRift() {
+    if (rift === null) return;
+    clearRift();
+    const { far, view: crack } = rift;
+    rift = null;
+    crack.view.removeFromParent();
+    crack.dispose();
+    far.dispose();
 }
 
 // --------------------------- El velo (T15.1) ---------------------------
@@ -898,7 +1057,9 @@ export function setScene(id) {
 }
 
 function applyScene(next) {
+    clearRift();
     if (next === scene) return;
+    dropRift();
     scene = next;
     scenery?.setScene(scene);
     applyHorizon();
@@ -912,7 +1073,12 @@ function applyScene(next) {
 export function setSkyElementVisible(id, visible) {
     const el = SKY_ELEMENTS.find((e) => e.id === id);
     if (el) skyShader?.setSkyElement(el.slot, visible);
-    else scenery?.setElementVisible(id, visible);
+    else {
+        if (visible) hiddenElements.delete(id);
+        else hiddenElements.add(id);
+        for (const s of sceneries()) s.setElementVisible(id, visible);
+        if (id === RIFT_ELEMENT.id && rift !== null) rift.view.view.renderable = visible;
+    }
     skyStale = true;
 }
 
@@ -937,7 +1103,7 @@ export function setAudioFxEnabled(enabled) {
 export function setFxPref(pref) {
     fxPref = pref;
     fxDirector.configure({ pref: REDUCED_MOTION ? 'min' : pref });
-    scenery?.setFlashes(pref !== 'min');
+    for (const s of sceneries()) s.setFlashes(pref !== 'min');
 }
 
 /**
@@ -1061,7 +1227,7 @@ function getApi() {
         detachAudio,
         setWorldSpeed,
         /** Lo del escenario que saldrá a mitad de canción (systems/prewarm.js). */
-        sceneryPrewarm: () => scenery?.prewarm() ?? [],
+        sceneryPrewarm: () => [...(scenery?.prewarm() ?? []), ...(rift === null ? [] : [rift.view.view])],
         setMusic,
         speedBurst,
         answerWorld,
@@ -1071,6 +1237,10 @@ function getApi() {
         openWorld,
         clearVeil,
         shakeVeil,
+        prepareRift,
+        crackRift,
+        crossRift,
+        clearRift,
         setFxPref,
         setFxIdentity,
         setFxOverrides,

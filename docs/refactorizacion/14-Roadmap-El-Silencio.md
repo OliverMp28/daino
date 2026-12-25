@@ -91,7 +91,22 @@ Un gigante de piedra cae del cielo y golpea el suelo con un ritmo de la canción
 
 ### T17 — Grietas
 
-En los grandes cambios de la canción el cielo se rasga y se sigue corriendo en otra era. Solo dibujo, con el velo del T15.1 y los momentos que cada chart ya trae. El estribillo lleva siempre a la misma era. One Day no lleva: es una historia cerrada. Si un equipo no llega, se queda en su era.
+En los grandes cambios de la canción el cielo se rasga y se sigue corriendo en otra era; cuando ese trozo acaba, se vuelve. Solo dibujo: ni los obstáculos, ni su ritmo, ni los puntos lo saben, y ninguna marca se reinicia.
+
+- [x] **T17.1 Cuándo** (`scenes/rifts.js`, puro). Donde la canción cambia de verdad (un drop, un acelerón, un estribillo que sube), y se vuelve en el cambio siguiente o en un compás que redondee. Sale para cualquier canción, sin tocar ningún chart. Las reglas:
+  - Como mucho tres, y nunca más de un 30 % del nivel fuera. Una visita dura de 6 a 20 segundos: menos no da tiempo a mirar, más ya no es una visita. Se empieza y se acaba en casa.
+  - **Nunca mientras en su era se cuenta algo.** Cada escena dice sus ratos tranquilos (`rift.quiet`, en horas de su cielo) y la visita entera cabe en uno: la cría que se pierde, la Roca que cae y el barco fantasma se ven completos. Por eso Time y Last Christmas no llevan.
+  - Nunca en un pasillo ni en un duelo, que tapan el cielo: no se vería. Con el mamut, sí.
+- [x] **T17.2 Adónde.** A la Prehistoria desde cualquier era, a la hora en que todos comen en la orilla; y desde la Prehistoria, a una noche del hielo. Siempre al mismo sitio en toda la canción. La Cordillera (la imagen del juego) y One Day (una historia cerrada) se quedan como están.
+- [x] **T17.3 Cómo se ve** (`entities/Rift.js`). Unos golpes antes, una raja baja del cielo y se ensancha con cada uno; por ella se ve ya la otra era. En el cambio revienta y se está dentro, con el nombre de la era. Al volver se encoge hasta una raya de luz. Nunca baja a la franja donde se juega, y lo que se juega va siempre por delante.
+  - **Cada obstáculo va vestido de la era en que se le va a encontrar**, así que los de la otra asoman un poco antes de que el cielo se abra.
+  - Si se choca allí, se choca allí; al reintentar se vuelve a empezar en casa. Practicando desde un punto que cae en una visita, se empieza ya en ella.
+- [x] **T17.4 Que no pese.** Nunca se pintan dos mundos a la vez: lo que se va es una foto. La otra era se monta escondida al empezar el nivel, y solo si esa canción tiene grietas. Sin ellas: con movimiento reducido, con los efectos al mínimo y en un equipo que ya va justo, que se queda en su era.
+- [ ] **T17.5 Con el user.** ¿Sorprende o despista? ¿Se entiende que es un viaje y no un fallo? ¿Apetece que haya más, o menos?
+
+**En los oficiales:** Sugar Red 0:29, HOPE 0:27 (en el clímax, montado en el mamut), Running With the Wolves 0:59 y 1:40, Dawn of Faith 0:44 y What's Up Danger 0:41 y 1:41. Mi Fiesta (solo en local), 1:55.
+
+**Lo que cambió respecto al plan:** «el gris se acerca en los descansos de la canción» no se ha hecho. En las canciones medidas casi todos los descansos están al final, donde manda el amanecer.
 
 ### T18 — Secretos
 

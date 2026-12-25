@@ -151,6 +151,14 @@ export function createScenery(viewport, scene, opts = {}) {
             for (const l of layers) l.setForecast?.(until);
         },
 
+        /** Suelta sus capas (la otra era de una grieta, al cambiar de nivel). */
+        dispose() {
+            for (const l of layers) l.dispose();
+            layers = [];
+            byId.clear();
+            container.destroy({ children: true });
+        },
+
         /** Cambia de escena: otras capas, mismo dino ambiente. */
         setScene(sceneDef) {
             build(sceneDef);

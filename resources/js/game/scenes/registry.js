@@ -60,6 +60,9 @@ export const SCENE_ID_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
  *   pone el cielo que refleja (skyModel.js). Solo en escenas con capa `sea`.
  * @property {string} [wardrobe]    Vestuario de los obstáculos (T12, assets/look.js): los
  *   mismos, dibujados con lo que hay en esa época y perfilados. Sin él, los de siempre.
+ * @property {{ to: string, hour: number, quiet: Array<[number, number]> }} [rift]  Las grietas
+ *   (T17, rifts.js): a qué escena se pasa, a qué hora se la ve, y a qué horas de aquí se puede
+ *   ir uno sin perderse nada. Solo entre escenas con vestuario: lo que se juega va perfilado.
  * @property {{ tint: string, mix: number, dark: number }} [overcast]  El cielo
  *   cubierto de la escena: hacia qué color va (`tint`), cuánto (`mix`) y cuánto se
  *   oscurece (`dark`) con el arco `overcast` a tope.
@@ -198,6 +201,13 @@ const ONE_DAY_SKY = {
 };
 const ONE_DAY = bindStory(STORY_DEFS['one-day'], ONE_DAY_SKY);
 
+// Adónde llevan las grietas (T17): a SU era, desde cualquier otra, con el sol bajo y todos
+// comiendo a la orilla. Y desde la suya, a la noche del hielo que vino después.
+const TO_HIS_ERA = (quiet) => ({ to: 'valley', hour: 17.9, quiet });
+/** En la costa: antes de que se hunda el galeón y, con la noche, mientras el otro sale del agua: al volver, ahí está. */
+const WHILE_NO_SHIP = [[0, 18.3], [19.45, 22], [29, 40]];
+const TO_THE_ICE = (quiet) => ({ to: 'snow', hour: 21.5, quiet });
+
 /** @type {Record<string, SceneDef>} */
 export const SCENES = deepFreeze({
     mountains: {
@@ -235,6 +245,7 @@ export const SCENES = deepFreeze({
         // siempre (lo vigila el guardián).
         horizonRise: COAST_HORIZON,
         wardrobe: 'pirate',
+        rift: TO_HIS_ERA(WHILE_NO_SHIP),
         sea: COAST_SEA,
         ...SKY,
         layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, COVE, CLOUDS, SAND],
@@ -254,6 +265,7 @@ export const SCENES = deepFreeze({
         menuHour: 18.2,
         horizonRise: COAST_HORIZON,
         wardrobe: 'pirate',
+        rift: TO_HIS_ERA(WHILE_NO_SHIP),
         sea: COAST_SEA,
         overcast: { tint: '#2e3a52', mix: 0.5, dark: 0.15 },
         arc: {
@@ -279,6 +291,7 @@ export const SCENES = deepFreeze({
         menuHour: 18.2,
         horizonRise: 0,
         wardrobe: 'prehistory',
+        rift: TO_THE_ICE([[0, 18.5], [29.6, 40]]),
         overcast: { tint: '#262b3d', mix: 0.6, dark: 0.22 },
         arc: {
             overcast: [[13, 0.65], [17.25, 0.8], [19.5, 1], [28, 0.85], [30.6, 0.4]],
@@ -306,6 +319,8 @@ export const SCENES = deepFreeze({
         menuHour: 17.6,
         horizonRise: COAST_HORIZON,
         wardrobe: 'ice',
+        // Hasta que llega la cueva de la lumbre; después, la cría.
+        rift: TO_HIS_ERA([[0, 16.7]]),
         sea: { deep: '#1560a6', night: '#0b2348', bright: [0.92, 0.84] },
         overcast: { tint: '#46587c', mix: 0.35, dark: 0.08 },
         // De noche, con la nevada entera, el cielo se cierra: los copos no se
@@ -344,6 +359,8 @@ export const SCENES = deepFreeze({
         menuHour: 17.9,
         horizonRise: COAST_HORIZON,
         wardrobe: 'prehistory',
+        // Hasta que todos levantan la cabeza. Con la Roca ya caída no se va a ningún sitio.
+        rift: TO_THE_ICE([[0, 18.3]]),
         sea: { deep: '#12606c', night: '#0c2c3e', bright: [0.92, 0.86] },
         // Lo que cambia, cambia para siempre (T12.10): al superar el nivel el cielo sigue
         // cubierto, el volcán arde y cae ceniza. Con un amanecer azul parecía que la Roca no
@@ -392,6 +409,7 @@ export const SCENES = deepFreeze({
         menuHour: 17.4,
         horizonRise: 0,
         wardrobe: 'city',
+        rift: TO_HIS_ERA([[0, 19.2], [25, 40]]),
         arc: {
             windows: [[17.6, 0], [18.8, 0.45], [19.6, 0.8], [24, 0.9], [27, 0.55], [29, 0.3], [30.4, 0]],
         },
@@ -512,6 +530,9 @@ export const SKY_ELEMENTS = Object.freeze([
 /** El filo de luz de las crestas: un elemento propio dentro de las capas `ridge`. */
 export const RIDGE_RIM_ELEMENT = Object.freeze({ id: 'ridgeRim', label: 'Filo de las crestas' });
 
+/** La raja y la abertura de una grieta (T17): la escena de más se queda, solo deja de verse el rasgón. */
+export const RIFT_ELEMENT = Object.freeze({ id: 'rift', label: 'Grieta' });
+
 /** Escena por id; cualquier id desconocido cae a la de siempre. */
 export function resolveScene(id) {
     return Object.prototype.hasOwnProperty.call(SCENES, id) ? SCENES[id] : SCENES[DEFAULT_SCENE];
@@ -556,6 +577,7 @@ export function sceneElements(scene) {
         ...SKY_ELEMENTS.filter((e) => e.id !== 'greenFlash' || scene.greenFlash === true).map(({ id, label }) => ({ id, label })),
         ...scene.layers.flatMap((l) => [{ id: l.id, label: l.label }, ...(l.parts ?? []).map(({ id, label }) => ({ id, label }))]),
         ...(scene.layers.some((l) => l.type === 'ridge') ? [RIDGE_RIM_ELEMENT] : []),
+        ...(scene.rift !== undefined ? [RIFT_ELEMENT] : []),
     ];
     const seen = new Set();
     return all.filter((e) => (seen.has(e.id) ? false : seen.add(e.id)));
