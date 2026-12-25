@@ -5,14 +5,20 @@
 
 import { FONT, glyphOf, normalizeText } from '../../ui/pixel/font.js';
 
+/** Un espacio, o un carácter que no está dibujado. */
+const BLANK = Object.freeze({ w: FONT.space, y0: 0, rows: [] });
+
 /** Las celdas de una palabra (`W` encendida, `.` nada), sin contorno. */
 function letters(word) {
-    const glyphs = [...normalizeText(word)].map(glyphOf);
+    const glyphs = [...normalizeText(word)].map((ch) => glyphOf(ch) ?? BLANK);
     const w = glyphs.reduce((n, g) => n + g.w + FONT.gap, -FONT.gap);
-    const cells = Array.from({ length: FONT.capHeight }, () => new Array(w).fill('.'));
+    // Una tilde sube por encima de la mayúscula y una coma baja de la línea: solo entonces, más filas.
+    const top = Math.min(0, ...glyphs.map((g) => g.y0));
+    const bottom = Math.max(FONT.capHeight, ...glyphs.map((g) => g.y0 + g.rows.length));
+    const cells = Array.from({ length: bottom - top }, () => new Array(w).fill('.'));
     let x = 0;
     for (const g of glyphs) {
-        g.rows.forEach((row, r) => [...row].forEach((c, i) => { if (c === '#') cells[g.y0 + r][x + i] = 'W'; }));
+        g.rows.forEach((row, r) => [...row].forEach((c, i) => { if (c === '#') cells[g.y0 - top + r][x + i] = 'W'; }));
         x += g.w + FONT.gap;
     }
     return cells;

@@ -288,6 +288,7 @@ label.daino-field__label { cursor: pointer; }
 button.daino-calls__slot { cursor: pointer; }
 button.daino-calls__slot:hover { background: var(--d-ground); }
 button.daino-calls__slot[aria-pressed="true"] { border-bottom-color: var(--d-spike); }
+.daino-calls__lights { --cell: var(--u1); }
 .daino-calls__kin { --cell: var(--u2); }
 .daino-calls__era { --cell: var(--u1); color: var(--d-mute); text-align: center; }
 .daino-calls__slot[data-found="true"] .daino-calls__era { color: var(--d-bone); }
@@ -590,6 +591,12 @@ dialog.daino-rotate {
 
 .daino-toast[data-severity="info"] {
     border-color: var(--d-spike);
+}
+
+/* Con algo que hacer (T20): el botón, al final de la frase. */
+.daino-toast .daino-btn {
+    margin-left: 0.5rem;
+    vertical-align: middle;
 }
 
 @keyframes daino-toast-in {

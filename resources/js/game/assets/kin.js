@@ -23,7 +23,7 @@ import { SPRITES } from './sprites.js';
 export const KIN = Object.freeze({
     ice: Object.freeze({
         id: 'ice', name: 'Brasa', outfit: 'scarf', light: 'torch',
-        line: 'Lleva inviernos sin dejar que se apague la hoguera, por si pasabas.',
+        line: 'Lleva mil inviernos sin dormir. Si la hoguera se apaga, no la verás al pasar.',
         inks: Object.freeze({ W: 'l', w: 'f', C: 'r' }),
     }),
     pirate: Object.freeze({
@@ -33,19 +33,19 @@ export const KIN = Object.freeze({
     }),
     city: Object.freeze({
         id: 'city', name: 'Chispa', outfit: 'cap', light: 'sparkler',
-        line: 'Puso tu silueta en lo alto de un tejado, para que supieras que está aquí.',
+        line: '¿El dinosaurio de neón que corre en un tejado? Eres tú. Lo enciende cada noche.',
         inks: Object.freeze({ W: 'Y', w: 'U', C: '$' }),
     }),
     prehistory: Object.freeze({
         id: 'prehistory', name: 'Raíz', outfit: null, light: 'ember',
-        line: 'Se quedó en casa por si volvías. Los otros tres salieron a buscarte.',
+        line: 'No volviste. Los otros tres salieron a buscarte, y Raíz se quedó por si acaso.',
         inks: Object.freeze({ W: 'L', w: 'G', C: '$' }),
         sprig: Object.freeze({ x: 12, y: -4, rows: Object.freeze(['.22.11', '2112.1', '.2222.', '...2..']) }),
     }),
 });
 
 /** Cuando ya se ha contestado a los cuatro. */
-export const ALL_KIN_LINE = 'No se perdieron: salieron a buscarte, cada uno por una grieta. Ahora ya saben por dónde corres.';
+export const ALL_KIN_LINE = 'Creías que los buscabas tú. Llevan todo este tiempo buscándote a ti.';
 
 /** Uno de ellos en una postura del Dino. @param {string} id @param {string} pose  @returns {ReadonlyArray<string>} */
 export function kinRows(id, pose) {

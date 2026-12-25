@@ -85,6 +85,44 @@
 /* Los fósiles del nivel, bajo los puntos (T14). */
 .daino-hud__score .daino-fossils { --cell: var(--u2); margin-top: 0.2rem; }
 
+/* El rival de un reto (T20): quién es y cuánto se le saca. En oro, vas por delante. Su sitio
+   no cuenta para el ancho: un nombre largo se corta, no empuja el tiempo ni la pausa. */
+.daino-hud__rival-slot {
+    contain: inline-size;
+    align-self: stretch;
+    margin-top: 0.2rem;
+}
+
+.daino-hud__rival {
+    --cell: var(--u1);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: max-content;
+    max-width: min(12rem, 100%);
+    box-sizing: border-box;
+    padding: 0.2rem 0.45rem;
+    background: var(--d-ink);
+    border-left: var(--u3) solid var(--d-belly);
+}
+.daino-hud__rival[data-lead="mine"] { border-color: var(--d-gold); }
+.daino-hud__rival-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.daino-hud__rival-gap {
+    flex: none;
+    color: var(--d-belly);
+}
+.daino-hud__rival[data-lead="mine"] .daino-hud__rival-gap,
+.daino-hud__rival[data-passed="true"] .daino-hud__rival-name { color: var(--d-gold); }
+.daino-hud__rival[data-passed="true"] .daino-hud__rival-gap { display: none; }
+
 /* ----- Tiempo, marchas y mapa de la canción ----- */
 
 .daino-hud__progress {
@@ -534,6 +572,7 @@ body[data-app-state="PAUSED"] .daino-hud__caption {
     }
     .daino-hud__score { gap: 0.3rem; }
     .daino-hud__score .daino-fossils { --cell: var(--u1); margin-top: 0; }
+    .daino-hud__rival { max-width: min(9.5rem, 100%); }
     .daino-hud__value { --cell: var(--u2); }
     .daino-hud__song { font-size: 0.75rem; }
     .daino-hud__progress { gap: 0.35rem; }

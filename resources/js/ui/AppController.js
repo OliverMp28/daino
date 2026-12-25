@@ -34,11 +34,14 @@
 // Lo que se practica no deja marca en ningún sitio.
 //
 // Direcciones (T06): la URL es una proyección de todo esto. Aquí se dice dónde
-// está la app (`currentPlace`: el menú, el catálogo, la ficha de un nivel, o
+// está la app (`currentPlace`: el menú, el catálogo, la ficha de un nivel, un reto, o
 // jugando) y el router (ui/router.js) mantiene la dirección al día. Cuando es el
 // navegador el que se mueve —atrás, adelante, un enlace—, `handleNavigate` decide:
 // en el menú se va a ese sitio; jugando, "atrás" es una pausa y no se va a ningún
 // lado (lo mismo que Esc).
+//
+// Retos (T20): si la partida es de un reto, `run.challenge` (challengeRun.js) dice contra quién
+// se corre y se queda con cada carrera; de ahí se sale a la tabla del reto, no al catálogo.
 //
 // El AppController es el único dueño de `activeSession`.
 
@@ -52,6 +55,9 @@ import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { sha256Hex } from '../storage/hash.js';
 import { mergeBest } from '../storage/localBests.js';
 import { myBests } from './myBests.js';
+import { myChallenges, myRuns } from './myChallenges.js';
+import { watchChallenges } from './challengeNews.js';
+import { routeBeforeSignIn } from './signIn.js';
 import { createMenuLife } from './menuLife.js';
 import { followMyDino, keepFind, myDinoLook, myFalls, myFinds, myFossils } from './myDino.js';
 import { KIN } from '../game/assets/kin.js';
@@ -124,6 +130,8 @@ const attempts = createAttemptCounter();
  *   best: { points: number, percentage: number } | null,   marca antes del intento en curso
  *   attempt: number,
  *   practice: { checkpoint: import('../game/systems/checkpoints.js').Checkpoint, safe: boolean } | null,   qué se practica
+ *   chartHash: string | null,        el nivel exacto que se juega, si se puede retar con él (T20)
+ *   challenge: ReturnType<typeof import('./challengeRun.js').createChallengeRun> | null,   el reto que se juega
  *   sections: Array<object>,
  *   scene: string,                   escenario del nivel (T02), ya cargado
  * } | null}
@@ -137,13 +145,15 @@ let pendingExit = null;
 let router = null;
 /** Lo que el menú sabe de quien está delante (T18, menuLife.js). */
 let menuLife = null;
+/** Quien mira si ha pasado algo en los retos (T20). */
+let challengeWatch = null;
 let offCatalogView = null;
 /** El principio en marcha (T15.5): cómo se corta y cuándo ha terminado. */
 let opening = null;
 /**
  * Lo que se está cargando para jugar, antes de que exista `run`: el nivel del
- * catálogo (su dirección es la de la partida) o una canción propia (`id` null).
- * @type {{ id: number | null, title: string | null, tab: import('./catalogModel.js').CatalogTab } | null}
+ * catálogo (su dirección es la de la partida), un reto o una canción propia (`id` null).
+ * @type {{ id: number | null, title: string | null, tab: import('./catalogModel.js').CatalogTab, challenge: { code: string, title: string } | null } | null}
  */
 let loadingPlay = null;
 /** Adónde se está saliendo de la partida, mientras dura el fundido. @type {import('./routeModel.js').Route | null} */
@@ -265,8 +275,16 @@ export function start(cfg) {
     router = createRouter({ place: currentPlace, navigate: handleNavigate, passive: isBridgeEmbedded() });
     offCatalogView = onCatalogView(() => router?.sync());
     const place = router.start();
+    // De iniciar sesión se vuelve al menú: si se fue desde un reto o un nivel, a él.
+    const before = place.route.name === 'menu' ? routeBeforeSignIn() : null;
+    if (before !== null) place.route = before;
     // Un enlace a un nivel va a ese nivel; el principio, la primera vez que se llega al menú.
     menuLife = createMenuLife({ engine: engineApi, inMenu: () => state === STATE.MENU, say: (text) => showToast(text, 'info'), lastPlayed: lastPlayed() });
+    challengeWatch = watchChallenges({
+        inMenu: () => state === STATE.MENU && !catalogView().open,
+        say: (text) => showToast(text, 'info', 9000, { label: 'Ver', onClick: () => { if (state === STATE.MENU) openCatalog({ tab: 'challenges' }); } }),
+    });
+    challengeWatch.look();
     if (place.route.name === 'menu' && !openingSeen() && !engineApi.reducedMotion) void runOpening();
     else {
         menuLife.enter({ first: place.route.name === 'menu' });
@@ -284,6 +302,8 @@ export function dispose() {
     if (onViewportChange) window.removeEventListener('resize', onViewportChange);
     menuLife?.dispose();
     menuLife = null;
+    challengeWatch?.dispose();
+    challengeWatch = null;
     offCatalogView?.();
     offCatalogView = null;
     router?.dispose();
@@ -333,19 +353,23 @@ function currentPlace() {
     // Cargando manda lo que se carga (puede quedar la partida anterior en `run`).
     let play = null;
     if (state === STATE.LOADING) play = loadingPlay;
-    else if (run !== null) play = { id: run.catalogLevelId, title: run.loaded.title ?? null, tab: run.catalogTab };
+    else if (run !== null) play = { id: run.catalogLevelId, title: run.loaded.title ?? null, tab: run.catalogTab, challenge: run.challenge };
     if (state !== STATE.MENU && state !== STATE.OPENING && play !== null) {
-        return {
-            route: play.id !== null ? { name: 'level', id: play.id, title: play.title, tab: play.tab } : MENU,
-            playing: true,
-        };
+        let route = MENU;
+        if (play.challenge) route = challengeRoute(play.challenge);
+        else if (play.id !== null) route = { name: 'level', id: play.id, title: play.title, tab: play.tab };
+        return { route, playing: true };
     }
 
     const view = catalogView();
     if (!view.open) return { route: MENU, playing: false };
+    if (view.challenge !== null) return { route: challengeRoute(view.challenge), playing: false };
     if (view.level !== null) return { route: { name: 'level', id: view.level.id, title: view.level.title, tab: view.tab }, playing: false };
     return { route: { name: 'levels', tab: view.tab }, playing: false };
 }
+
+/** @returns {import('./routeModel.js').Route} */
+const challengeRoute = ({ code, title }) => ({ name: 'challenge', code, title });
 
 /**
  * El navegador ha ido a otra entrada (atrás, adelante). Qué se hace depende de lo
@@ -367,7 +391,8 @@ function handleNavigate(place) {
         case STATE.GAME_OVER:
             return;
         case STATE.RESULTS:
-            void leaveTo(place.route.name === 'menu' ? 'menu' : 'levels');
+            if (place.route.name === 'challenge' && run?.challenge) void leaveTo('challenge');
+            else void leaveTo(place.route.name === 'menu' ? 'menu' : 'levels');
             return;
         case STATE.LOADING:
             cancelLoading();
@@ -378,14 +403,16 @@ function handleNavigate(place) {
     showPlace(place);
 }
 
-/** Enseña un lugar desde el menú: lo cierra todo, abre el catálogo o la ficha de un nivel. */
+/** Enseña un lugar desde el menú: lo cierra todo, abre el catálogo, la ficha de un nivel o un reto. */
 function showPlace(place) {
     const { route } = place;
     const view = catalogView();
     if (route.name === 'levels') {
-        if (!view.open || view.level !== null || view.tab !== route.tab) openCatalog({ tab: route.tab });
+        if (!view.open || view.level !== null || view.challenge !== null || view.tab !== route.tab) openCatalog({ tab: route.tab });
     } else if (route.name === 'level') {
         if (!view.open || view.level?.id !== route.id) openCatalog({ levelId: route.id });
+    } else if (route.name === 'challenge') {
+        if (!view.open || view.challenge?.code !== route.code) openCatalog({ challenge: { code: route.code } });
     } else {
         closeAllModals();
     }
@@ -458,7 +485,8 @@ function cancelLoading() {
 // --------------------------- Handlers ---------------------------
 
 /**
- * @param {{ source: 'local', file: File, level?: object | null } | { source: 'catalog', level: object, practice?: boolean }} request
+ * @param {{ source: 'local', file: File, level?: object | null }
+ *   | { source: 'catalog', level: object, practice?: boolean, challenge?: { data: import('./challengeModel.js').Challenge, rivalId: number | null } | null }} request
  *        `local` con `level`: nivel privado propio jugado con su archivo (D11).
  */
 async function handlePlayRequest(request) {
@@ -474,10 +502,11 @@ async function handlePlayRequest(request) {
         await leaveOpening();
         if (seq !== playRequestSeq) return;
     }
-    // Dónde se va a jugar (para la dirección): en la de su nivel, o en la del menú.
+    const dared = request.challenge ?? null;
+    // Dónde se va a jugar (para la dirección): en la de su reto, en la de su nivel, o en la del menú.
     loadingPlay = request.level
-        ? { id: request.level.id, title: request.level.title ?? null, tab: catalogTabFor(request.level) }
-        : { id: null, title: null, tab: 'public' };
+        ? { id: request.level.id, title: request.level.title ?? null, tab: catalogTabFor(request.level), challenge: dared === null ? null : { code: dared.data.code, title: request.level.title } }
+        : { id: null, title: null, tab: 'public', challenge: null };
 
     // El estado cambia ANTES de parar la partida que hubiera: si no, su `stopped` se leería
     // como que se sale al menú, y el menú asomaría en mitad de la carga.
@@ -491,6 +520,15 @@ async function handlePlayRequest(request) {
     closeAllModals();
     menu.setVisible(false);
     showHintWithText(request.source === 'local' ? 'Leyendo tu canción…' : 'Preparando nivel…');
+
+    // La carrera del rival viaja mientras se prepara el nivel.
+    const preparingChallenge = dared === null ? null : prepareChallenge(dared);
+    let challenge = null;
+    /** De vuelta a donde se pidió jugar: al reto, o al catálogo (en la misma pestaña). */
+    const reopen = (opts = {}) => {
+        if (dared !== null) openCatalog({ challenge: { code: dared.data.code, data: challenge?.data ?? dared.data } });
+        else if (request.level) openCatalog({ tab: catalogTabFor(request.level), ...opts });
+    };
 
     let loaded;
     let renderPaused = false;
@@ -515,6 +553,11 @@ async function handlePlayRequest(request) {
                 level: request.level ?? undefined,
             })
             : await loader.loadCatalog(request.level, { onStage });
+        if (preparingChallenge !== null) {
+            challenge = await preparingChallenge;
+            // Con un nivel generado aquí (el servidor no dio el suyo) no se puede comparar nada.
+            if (challenge === null || loaded.analysis !== null) throw new LevelLoadError('challenge_failed', 'No se ha podido preparar el reto. Prueba otra vez.');
+        }
     } catch (err) {
         if (renderPaused) engineApi.setRenderPaused(false);
         if (seq !== playRequestSeq) return;
@@ -530,9 +573,9 @@ async function handlePlayRequest(request) {
         setState(STATE.MENU);
         // La canción propia ya no estaba aquí: el catálogo tiene que pedirla.
         if (err instanceof LevelLoadError && err.code === 'audio_not_here') await ownSongs.refresh();
-        // Si venía del catálogo, se vuelve a él, en la misma pestaña: el jugador
-        // reintenta (o elige el archivo correcto) sin buscar el nivel otra vez.
-        if (request.level) openCatalog({ tab: catalogTabFor(request.level) });
+        // Se vuelve a donde se estaba: el jugador reintenta (o elige el archivo
+        // correcto) sin buscar el nivel otra vez.
+        reopen();
         // DESPUÉS de abrir el catálogo: la top layer apila por orden de
         // apertura, y un aviso abierto antes quedaría debajo del diálogo.
         showToast(err instanceof LevelLoadError ? err.message : 'No se pudo preparar el nivel. Inténtalo de nuevo.');
@@ -605,7 +648,7 @@ async function handlePlayRequest(request) {
     const backToCatalog = () => {
         menu.setVisible(true);
         setState(STATE.MENU);
-        if (request.level) openCatalog({ tab: catalogTabFor(request.level), focusLevelId: request.level.id });
+        reopen({ focusLevelId: request.level?.id });
     };
 
     // Practicar desde la ficha: primero, qué trozo.
@@ -632,13 +675,17 @@ async function handlePlayRequest(request) {
         }
     }
 
+    const published = loaded.levelId !== null && levelMeta?.is_public === true;
     run = {
         key: loaded.levelId !== null ? `level:${loaded.levelId}` : `audio:${loaded.sha256}`,
         loaded,
         levelId,
         catalogLevelId: loaded.levelId,
         catalogTab: catalogTabFor(levelMeta),
-        published: loaded.levelId !== null && levelMeta?.is_public === true,
+        published,
+        // Solo si es el nivel del servidor: uno generado aquí no es el que juegan los demás.
+        chartHash: published && loaded.analysis === null ? (levelMeta.chart_hash ?? null) : null,
+        challenge,
         best: loaded.levelId !== null ? mergeBest(request.level?.my_best, myBests.get(loaded.levelId)) : null,
         attempt: 0,
         /** Ropa conseguida con los fósiles de este intento, aún sin anunciar (T14). */
@@ -662,6 +709,19 @@ async function handlePlayRequest(request) {
             startAttempt();
         },
     });
+}
+
+/** Lo que hace falta para correr un reto (T20): su rival. null si no se puede. */
+async function prepareChallenge({ data, rivalId }) {
+    try {
+        const { createChallengeRun } = await import('./challengeRun.js');
+        const challenge = createChallengeRun({ data, rivalId, api: myChallenges, runs: myRuns, say: (text) => showToast(text, 'info', 6000) });
+        await challenge.ready();
+        return challenge;
+    } catch (err) {
+        console.warn('[AppController] no se pudo preparar el reto:', err);
+        return null;
+    }
 }
 
 /**
@@ -701,6 +761,7 @@ function startAttempt() {
     // La sesión arranca ella misma la reproducción cuando termina de
     // montarse: es la única dueña del reloj de la partida.
     const look = myDinoLook();
+    run.look = look;
     activeSession = new GameSession({
         engine: engineApi,
         audioEngine,
@@ -724,6 +785,7 @@ function startAttempt() {
         },
         attempt: run.attempt,
         showControls: practice === null && countRunAndShouldHint(),
+        challenge: practice === null ? (run.challenge?.start() ?? null) : null,
     });
     markPlayed();
     activeSession.start();
@@ -823,6 +885,7 @@ function openPausePanel() {
         practice: run.practice !== null,
         checkpointSec: checkpointAt(reachedSec)?.at ?? null,
         rotate: isTouchPortrait(),
+        inChallenge: run.challenge !== null,
     }), {
         onAction: (action) => handleRunAction(action, reachedSec),
         volume: { value: getVolume(), onInput: (v) => setVolume(v, lastAudioEngine) },
@@ -848,10 +911,17 @@ function handleGameState(ev) {
     const points = detail.score ?? 0;
     const percentage = detail.percentage ?? 0;
     const previous = run.best;
+    const reachedSec = detail.reachedSec ?? 0;
     const counts = detail.counts !== false;
+    /** En un reto, cómo ha quedado frente a su rival. */
+    let versus = null;
     if (counts) {
         if (run.catalogLevelId !== null) myBests.record(run.catalogLevelId, { points, percentage });
         run.best = mergeBest(previous, { points, percentage });
+        // La carrera entera, para retar con ella o dejarla en el reto que se está jugando (T20).
+        const ran = { points, percentage, reached_ms: Math.round(reachedSec * 1000), tape: detail.tape ?? null, ...run.look };
+        if (run.chartHash !== null && ran.tape !== null && points > 0) myRuns.record(run.catalogLevelId, { hash: run.chartHash, ...ran });
+        versus = run.challenge?.finish(ran) ?? null;
     }
     if (counts || run.practice !== null) countRun(percentage);
 
@@ -865,7 +935,6 @@ function handleGameState(ev) {
     }
 
     if (kind === 'collision') myFalls.add(myDinoLook().outfit);
-    const reachedSec = detail.reachedSec ?? 0;
     const checkpoint = checkpointAt(reachedSec);
     const reward = run.won.at(-1) ?? null;
     run.won = [];
@@ -877,6 +946,7 @@ function handleGameState(ev) {
     if (reward !== null && (told || (kind === 'collision' && getAutoRetry()))) showToast(`Ropa nueva para tu Dino: ${OUTFITS[reward].label}.`, 'info');
     if (kind === 'collision' && getAutoRetry()) {
         if (heard?.first) showToast(`${KIN[heard.era].name} te ha oído: ${answered} de ${ERAS.length}. Mira «Tu Dino».`, 'info');
+        if (versus?.passed) showToast(`${versus.title} ${versus.text}`, 'info');
         // Practicando, el reintento es del tramo: vuelve al punto de control.
         void retry(run.practice !== null ? { ...run.practice, checkpoint } : null);
         return;
@@ -900,6 +970,9 @@ function handleGameState(ev) {
         onBeat: detail.onBeat ?? null,
         habit: detail.habit ?? null,
         fossils: detail.fossils ?? null,
+        dare: run.chartHash !== null,
+        inChallenge: run.challenge !== null,
+        challenge: versus,
         reward: told ? { call: { id: heard.era, got: answered, of: ERAS.length } } : reward === null ? null : { id: reward, label: OUTFITS[reward].label },
         lesson: detail.lesson && countLesson(detail.lesson.id) ? detail.lesson : null,
         checkpointSec: checkpoint?.at ?? null,
@@ -976,6 +1049,24 @@ async function practiceFromPanel(reachedSec) {
     else void retry(pick);
 }
 
+/** «Retar» en los resultados (T20). Al cerrarlo, el mismo panel. */
+async function dareFromPanel() {
+    if (run === null || run.catalogLevelId === null) return;
+    const [before, session, panel] = [state, activeSession, lastPanel];
+    const level = { id: run.catalogLevelId, title: run.loaded.title, chart_hash: run.chartHash };
+    let seen = null;
+    try {
+        const { openDareDialog } = await import('./dareDialog.js');
+        await openDareDialog({ level, onSee: (challenge) => { seen = challenge; } });
+    } catch (err) {
+        console.warn('[AppController] no se pudo abrir «Retar»:', err);
+        showToast('No hay conexión con el servidor. Prueba otra vez.');
+    }
+    if (state !== before || activeSession !== session || run === null) return;   // ya está en otra cosa
+    if (seen !== null) void leaveTo('challenge', seen);
+    else openRunPanel(...panel);
+}
+
 /**
  * @param {string} action      RUN_ACTION
  * @param {number} reachedSec  Hasta dónde se llegó: de ahí sale el punto de control.
@@ -998,6 +1089,8 @@ function handleRunAction(action, reachedSec) {
         case RUN_ACTION.RETRY: void retry(); return;
         case RUN_ACTION.PRACTICE: void practiceFromPanel(reachedSec); return;
         case RUN_ACTION.REPEAT: void retry(run?.practice ? { ...run.practice, checkpoint: checkpointAt(reachedSec) } : null); return;
+        case RUN_ACTION.DARE: void dareFromPanel(); return;
+        case RUN_ACTION.CHALLENGE: void leaveTo('challenge'); return;
         case RUN_ACTION.LEVELS: void leaveTo('levels'); return;
         case RUN_ACTION.MENU: void leaveTo('menu'); return;
         default: return;
@@ -1090,10 +1183,11 @@ async function retry(practice = null) {
 }
 
 /**
- * Deja la partida: al menú o al catálogo con el nivel jugado a la vista.
- * @param {'menu' | 'levels'} destination
+ * Deja la partida: al menú, al catálogo con el nivel jugado a la vista o al reto.
+ * @param {'menu' | 'levels' | 'challenge'} destination
+ * @param {import('./challengeModel.js').Challenge | null} [created]  Un reto recién creado, si se va a él.
  */
-async function leaveTo(destination) {
+async function leaveTo(destination, created = null) {
     // Ola 5: si ya no quedaba ningún obstáculo ("¡Superado!") y solo faltaba
     // que la canción terminase, salir no pierde el nivel: se cierra como
     // victoria (handleGameState guarda la marca y vuelve aquí).
@@ -1103,19 +1197,26 @@ async function leaveTo(destination) {
         pendingExit = null;
     }
 
-    const catalogOpts = run !== null && run.catalogLevelId !== null
-        ? { tab: run.catalogTab, focusLevelId: run.catalogLevelId }
-        : { tab: run?.catalogTab };
+    const challenge = destination === 'challenge' ? (created ?? run?.challenge?.data ?? null) : null;
+    let catalogOpts = null;
+    // La dirección pasa ya a la del destino: el fundido no es un sitio.
+    let route = MENU;
+    if (challenge !== null) {
+        catalogOpts = { challenge: { code: challenge.code, data: challenge } };
+        route = challengeRoute({ code: challenge.code, title: challenge.level.title });
+    } else if (destination !== 'menu') {
+        catalogOpts = { tab: run?.catalogTab, focusLevelId: run?.catalogLevelId };
+        route = { name: 'levels', tab: catalogOpts.tab ?? 'public' };
+    }
 
     countAbandoned();
-    // La dirección pasa ya a la del destino: el fundido no es un sitio.
-    leavingTo = destination === 'levels' ? { name: 'levels', tab: catalogOpts.tab ?? 'public' } : MENU;
+    leavingTo = route;
     setState(STATE.GAME_OVER);
     // El panel, o elegir qué se practica si se ha ido atrás desde ahí.
     closeAllModals();
     await transitionToMenu(() => {
         // Bajo el negro del fundido: el catálogo aparece ya abierto al aclarar.
-        if (destination === 'levels') openCatalog(catalogOpts);
+        if (catalogOpts !== null) openCatalog(catalogOpts);
     });
 }
 
@@ -1169,6 +1270,7 @@ function setState(next) {
 
     // El dino ambiente del scenery solo corre en el menú.
     engineApi?.setAmbientDinoVisible?.(next === STATE.MENU);
+    if (next === STATE.MENU) challengeWatch?.look();
     // En el menú, la escena de siempre (T02) con el cielo de su menú (T01): la
     // partida ya no empuja su hora. Se llega aquí bajo el fundido a negro: no se
     // ve el salto.

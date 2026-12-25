@@ -34,6 +34,19 @@ function copyWithField(text) {
     return ok;
 }
 
+/**
+ * ¿Mandar un enlace abre aquí la hoja de compartir? En un móvil, sí. En un ordenador también
+ * puede haberla, pero nadie la usa: lo que se quiere es copiarlo y pegarlo en el chat.
+ */
+export function hasShareSheet() {
+    return typeof navigator !== 'undefined' && typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
+}
+
+/** El navegador, sin su hoja de compartir: solo copiar. @returns {ShareEnv} */
+export function copyOnlyEnv() {
+    return { navigator: typeof navigator !== 'undefined' ? { clipboard: navigator.clipboard } : null, copyLegacy: copyWithField };
+}
+
 /** @returns {ShareEnv} */
 function browserEnv() {
     return { navigator: typeof navigator !== 'undefined' ? navigator : null, copyLegacy: copyWithField };

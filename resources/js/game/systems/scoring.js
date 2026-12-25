@@ -210,6 +210,15 @@ export function createScore(targets, { triggers = [] } = {}) {
             while (doneCursor < targets.length) settle(doneCursor++);
         },
 
+        /**
+         * Lo cobrado en cada acción, para repetir la partida (tape.js): 0 si no se cobró (no
+         * se llegó, o se escapó), y si no, 1 + sus puntos de precisión.
+         * @returns {Uint8Array}
+         */
+        ledger() {
+            return Uint8Array.from(targets, (_, i) => (i >= doneCursor || forfeited.has(i) ? 0 : 1 + Math.max(0, bonus[i])));
+        },
+
         get points() {
             return points;
         },

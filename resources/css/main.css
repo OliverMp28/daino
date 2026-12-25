@@ -19,6 +19,7 @@
  *   catalog.css     catálogo de niveles y ficha
  *   moderation.css  niveles propios (retirar, borrar, renombrar) y «Moderar»
  *   run.css         panel de pausa y de resultados
+ *   challenge.css   retar a un amigo: «Retos», la pantalla de un reto y el rival en el panel
  *   dev.css         herramientas de desarrollo y de prueba (`bun run dev`, `?perf=1`, `?voutdebug=1`)
  */
 
@@ -33,4 +34,5 @@
 @import "./ui/catalog.css";
 @import "./ui/moderation.css";
 @import "./ui/run.css";
+@import "./ui/challenge.css";
 @import "./ui/dev.css";

@@ -26,14 +26,17 @@ final class Scoring
     /**
      * Máximo de un chart guardado. Un anillo y el obstáculo que salta van en el mismo
      * instante y son una sola acción, así que se cuentan instantes, no eventos.
+     *
+     * @param float $untilS  Solo lo que hay hasta ese instante de la canción: lo más que ha
+     *                       podido sacar quien cayó ahí.
      */
-    public static function maxPoints(string $chartJson): int
+    public static function maxPoints(string $chartJson, float $untilS = INF): int
     {
         $chart = json_decode($chartJson, true, 32, JSON_THROW_ON_ERROR);
         $actions = [];
         foreach ($chart['events'] ?? [] as $e) {
             $type = $e['type'] ?? null;
-            if ($type === 'obstacle' || $type === 'hold') {
+            if (($type === 'obstacle' || $type === 'hold') && $e['t'] <= $untilS) {
                 $actions[(string) $e['t']] = true;
             }
         }

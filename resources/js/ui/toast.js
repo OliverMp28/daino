@@ -11,6 +11,8 @@
 //
 // Los que ya había se apartan hacia arriba: dos avisos seguidos se leen los dos.
 
+import { button } from './kit.js';
+
 /** Aire entre dos avisos apilados. */
 const TOAST_GAP_PX = 8;
 
@@ -18,13 +20,22 @@ const TOAST_GAP_PX = 8;
  * @param {string} message
  * @param {'error' | 'info'} [severity]
  * @param {number} [durationMs]
+ * @param {{ label: string, onClick: () => void } | null} [action]  Un botón: qué hacer con lo que se dice.
  */
-export function showToast(message, severity = 'error', durationMs = 4000) {
+export function showToast(message, severity = 'error', durationMs = 4000, action = null) {
     const el = document.createElement('div');
     el.className = 'daino-toast daino-cut';
     el.dataset.severity = severity;
     el.setAttribute('role', severity === 'error' ? 'alert' : 'status');
     el.textContent = message;
+    if (action !== null) {
+        const b = button(action.label, 'daino-btn daino-btn--sm');
+        b.addEventListener('click', () => {
+            el.remove();
+            action.onClick();
+        });
+        el.append(' ', b);
+    }
     const usePopover = typeof el.showPopover === 'function';
     if (usePopover) el.popover = 'manual';
     const previous = [...document.querySelectorAll('.daino-toast')];

@@ -18,10 +18,12 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { openBrowser, sleep } from './lib/browser.mjs';
-import { fakeSession } from './lib/uiFakes.mjs';
+import { fakeChallenges, fakeSession } from './lib/uiFakes.mjs';
 import { uiMisfits } from './lib/uiMisfits.mjs';
 
 const APP = process.env.APP_URL ?? 'http://localhost:8090';
+/** Para mirar varios tamaños a la vez, cada proceso con su navegador. */
+const FIRST_PORT = Number(process.env.CDP_PORT ?? 9470);
 
 /** Lo que mide la ventana, ya sin las barras del navegador. */
 const SIZES = [
@@ -105,6 +107,7 @@ async function panels({ page, look, vite }) {
         };
         const lesson = { label: 'Muro duro', text: 'Demasiado pronto: espera a que sus grietas ardan en blanco y dale justo ahí.' };
         const fossils = { had: 1, found: 3 };
+        const versus = { rival: { me: false, skin: 'gold', outfit: 'explorer' }, at: 0.4, fell: true };
         const all = {
             récord: run,
             lección: { ...run, previousBest: { points: 9, percentage: 80 }, lesson, fossils },
@@ -112,6 +115,10 @@ async function panels({ page, look, vite }) {
             invitado: { ...run, guest: true, previousBest: null, fossils },
             superado: { ...run, kind: 'win', percentage: 100, guest: true, fossils, reward: { id: 'pirate', label: 'Sombrero pirata' } },
             llamada: { ...run, lesson, fossils, reward: { call: { id: 'city', got: 4, of: 4 } } },
+            'reto ganado': { ...run, lesson, fossils, dare: true, inChallenge: true, challenge: { ...versus, won: true, title: '¡Pasas a Usuario_con_nombre_largo!', text: 'Le sacas 123.456 puntos. Vas 12.º de 100. Ahora, a por Otra_persona_con_nombre_largo.' } },
+            'reto perdido': { ...run, reward: { call: { id: 'city', got: 4, of: 4 } }, fossils, inChallenge: true, challenge: { ...versus, won: false, title: 'Usuario_con_nombre_largo sigue delante', text: 'Te han faltado 123.456 puntos. Vas 100.º de 100.' } },
+            'reto superado': { ...run, kind: 'win', percentage: 100, fossils, inChallenge: true, challenge: { ...versus, won: true, title: '¡Te superas!', text: '1234 puntos más que en tu mejor carrera. Vas en cabeza de 100.' } },
+            retar: { ...run, dare: true },
             práctica: { ...run, practice: true },
             'práctica hasta el final': { ...run, practice: true, kind: 'win', percentage: 100 },
             pausa: { ...run, mode: 'pause' },
@@ -128,6 +135,47 @@ async function panels({ page, look, vite }) {
         await page.run((n) => window.__openPanel(n), name);
         await sleep(200);
         await look(`panel: ${name}`);
+    }
+    await page.run(closeAll);
+    await sleep(200);
+}
+
+/** Los retos (T20): la lista, uno en cada estado y «Retar», con nombres largos y una tabla llena. */
+async function challenges({ page, look, vite, base }) {
+    const codes = await page.run(fakeChallenges, base);
+    const open = (opts) => page.run(async (from, o) => {
+        document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+        const { openCatalog } = await import(`${from}ui/catalog.js`);
+        openCatalog(o);
+    }, vite, opts);
+    await open({ tab: 'challenges' });
+    await page.until(() => document.querySelector('.daino-dare__item') !== null, 20000);
+    await look('retos');
+    for (const code of codes) {
+        await open({ challenge: { code } });
+        await page.until(() => document.querySelector('.daino-dare__board') !== null, 20000);
+        await sleep(200);
+        await look(`reto: ${code}`);
+        const leaves = await page.run(() => {
+            const b = document.querySelector('.daino-dare [data-id="leave"]');
+            b?.click();
+            return b !== null;
+        });
+        if (leaves) await look(`reto: ${code}, dejarlo`);
+    }
+    for (const step of ['sin carrera', 'con carrera', 'enlace listo']) {
+        await page.run(async (from, id, hash, what) => {
+            if (what === 'enlace listo') {
+                document.querySelector('#modal-dare .daino-btn--primary').click();
+                return;
+            }
+            document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+            const [{ openDareDialog }, { myRuns }] = await Promise.all([import(`${from}ui/dareDialog.js`), import(`${from}ui/myChallenges.js`)]);
+            if (what === 'con carrera') myRuns.record(id, { hash, points: 123456, percentage: 87, reached_ms: 91000, tape: 'AA', skin: 'gold', outfit: 'explorer' });
+            void openDareDialog({ level: { id, title: 'Una canción con un título verdaderamente largo y su artista', chart_hash: hash }, onPlay() {}, onSee() {} });
+        }, vite, 990 + Math.floor(Math.random() * 1e6), 'a'.repeat(64), step);
+        await sleep(500);
+        await look(`retar: ${step}`);
     }
     await page.run(closeAll);
     await sleep(200);
@@ -164,6 +212,8 @@ async function hud({ page, look, vite }) {
         window.__hud = createHud();
         window.__hud.setSong('Una canción con un título verdaderamente largo');
         window.__hud.setFossils([{ id: 0, state: 'had' }, { id: 1, state: 'missing' }, { id: 2, state: 'had' }]);
+        window.__hud.setRival('Usuario_con_nombre_largo');
+        window.__hud.setRivalGap(-123456);
         window.__hud.setGear(4);
         window.__hud.setStreak(188, 4);
         window.__hud.update(123456, 91, 216);
@@ -177,6 +227,8 @@ async function hud({ page, look, vite }) {
     await look('partida, al empezar', '#hud-root');
     await page.run(() => { for (const set of ['setBanner', 'setCaption']) window.__hud[set](''); window.__hud.setControls(false); });
     await sleep(1500);
+    await page.run(() => window.__hud.setRivalNote('Pasas a Usuario_con_nombre_largo y 12 más'));
+    await look('partida: pasas a alguien', '#hud-root');
     for (const { label, hint } of hints) {
         await page.run((l, h) => window.__hud.setMode({ state: 'on', label: l, hint: h, color: 0xff5d7e }), label, hint);
         await look(`partida: ${label}`, '#hud-root');
@@ -188,6 +240,7 @@ async function hud({ page, look, vite }) {
         const [{ showLoader }, { showToast }] = await Promise.all([import(`${from}ui/loader.js`), import(`${from}ui/toast.js`)]);
         showLoader('Analizando la canción… 87 %');
         showToast('No se pudo generar un nivel con esta canción. Inténtalo otra vez en un rato.', 'error', 1200);
+        showToast('Usuario_con_nombre_largo te ha pasado en «Una canción con un título verdaderamente largo».', 'info', 1200, { label: 'Ver', onClick() {} });
     }, vite);
     await look('cargando', 'body');
     await page.run(async (from) => {
@@ -215,7 +268,7 @@ async function opening({ page, look, vite }) {
     });
 }
 
-const PARTS = { menu: menus, ficha: details, panel: panels, practicar: practice, hud, principio: opening };
+const PARTS = { menu: menus, ficha: details, panel: panels, practicar: practice, reto: challenges, hud, principio: opening };
 /** Lo que cambia con una sesión. */
 const SIGNED_PARTS = ['menu', 'ficha'];
 
@@ -276,7 +329,7 @@ const jobs = [
     ...halves.map((half) => ({ parts: wanted.filter((part) => SIGNED_PARTS.includes(part)), signedIn: true, sizes: half })),
 ].filter((job) => job.parts.length > 0);
 const failures = [];
-await Promise.all(jobs.map((job, i) => work(job, 9470 + i, items[0]).catch((err) => failures.push(err.message))));
+await Promise.all(jobs.map((job, i) => work(job, FIRST_PORT + i, items[0]).catch((err) => failures.push(err.message))));
 
 for (const [what, where] of [...found].sort((a, b) => b[1].length - a[1].length)) {
     console.log(`${what}\n    ${where.slice(0, 4).join('\n    ')}${where.length > 4 ? `\n    … y ${where.length - 4} más` : ''}`);

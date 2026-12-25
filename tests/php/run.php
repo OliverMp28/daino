@@ -5,6 +5,7 @@ declare(strict_types=1);
  * Runner mínimo de tests PHP, sin dependencias.
  *
  *     docker compose exec -T php composer test
+ *     docker compose exec -T php composer test -- Challenge    (solo los archivos con ese nombre)
  *
  * Por qué no Pest/PHPUnit todavía: el doc 08 los planifica para el Bloque 8
  * (hardening) junto a PHPStan. Estos tests están escritos para migrarse tal
@@ -76,7 +77,8 @@ function assertThrows(string $class, callable $fn, ?callable $inspect = null): v
     throw new AssertionFailed("Se esperaba {$class} y no se lanzó nada.");
 }
 
-foreach (glob(__DIR__ . '/*Test.php') ?: [] as $file) {
+$only = basename($argv[1] ?? '');
+foreach (glob(__DIR__ . "/*{$only}*Test.php") ?: [] as $file) {
     require $file;
 }
 

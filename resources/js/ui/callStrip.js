@@ -25,6 +25,19 @@ export function kinEl(id, found, className) {
     return paintArt(node, artImage(`kin:${id}:${found}`, found ? rows : rows.map((r) => r.replace(/[^.]/g, 's'))));
 }
 
+/** Sus cuatro luces, cada una a la altura de su nota: doradas si ya se le ha contestado. */
+export function callLightsEl(found, className) {
+    const node = el('span', className);
+    node.setAttribute('aria-hidden', 'true');
+    const [W, w] = found ? ['$', '+'] : ['s', 's'];
+    const light = [`.${W}${W}.`, `${W}${W}${W}${w}`, `${W}${W}${w}${w}`, `.${w}${w}.`];
+    const top = Math.max(...CALL);
+    const ys = CALL.map((c) => Math.round((top - c) * 0.6));
+    const rows = Array.from({ length: Math.max(...ys) + light.length }, () => Array(CALL.length * 5 - 1).fill('.'));
+    ys.forEach((y, i) => light.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch !== '.') rows[y + dy][i * 5 + dx] = ch; })));
+    return paintArt(node, artImage(`call:${found}`, rows.map((r) => r.join(''))));
+}
+
 /** Lo que se lee debajo mientras no se pregunta por nadie. @param {number} got  Cuántos van. */
 export function callsHint(got) {
     if (got === 0) return 'En cada era hay alguien que llama con cuatro luces. Contéstale con cuatro golpes seguidos a ritmo.';
@@ -89,7 +102,7 @@ export function createCallStrip(finds) {
                 slot.setAttribute('aria-label', `${name}, ${era.label}`);
                 slot.addEventListener('click', () => meet(i, found));
             }
-            slot.append(kinEl(era.id, found[i], 'daino-calls__kin'), pxWords(found[i] ? name : era.label, 'daino-calls__era'));
+            slot.append(callLightsEl(found[i], 'daino-calls__lights'), kinEl(era.id, found[i], 'daino-calls__kin'), pxWords(found[i] ? name : era.label, 'daino-calls__era'));
             row.appendChild(slot);
             return slot;
         });

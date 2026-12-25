@@ -39,6 +39,8 @@
 //     para la ficha. El catálogo no toca el historial: dice qué enseña
 //     (`catalogView`, `onCatalogView`) y el router pone la dirección; y abre la
 //     ficha de un nivel por su número cuando alguien llega con un enlace.
+//   - «Retos» y la pantalla de un reto (T20, `/reto/…`) son de challengeView.js, que se
+//     carga aparte, como «Moderar».
 
 import { init as whenIdentityKnown, isAuthenticated, request as apiRequest, getUser } from '../api/client.js';
 import {
@@ -69,6 +71,7 @@ import {
     submitSong, subscribeAnalysis, trackPending, withdrawPublish,
 } from './publishTracker.js';
 import { MODERATION_COUNT_EVENT, newSongsCount } from './moderationCount.js';
+import { CHALLENGE_NEWS_EVENT, myChallenges } from './myChallenges.js';
 
 const DIALOG_ID = 'modal-catalog';
 const SKELETON_CARDS = 8;
@@ -98,6 +101,8 @@ const ui = {
     recentLevelId: null,
     /** Nivel cuya ficha se está abriendo por su número (un enlace) y aún no ha llegado. */
     pendingLevelId: null,
+    /** El reto abierto (T20): su código, sus datos si ya se tienen y la canción, al saberla. */
+    challenge: null,
 };
 
 /** Quien quiere saber cuándo cambia lo que enseña el catálogo (el router, T06). */
@@ -105,14 +110,15 @@ const viewListeners = new Set();
 
 /**
  * Qué enseña el catálogo ahora: cerrado, la rejilla de una pestaña o la ficha de
- * un nivel (`level`; solo con su número mientras llega de un enlace).
+ * un nivel (`level`; solo con su número mientras llega de un enlace), o un reto.
  *
- * @returns {{ open: boolean, tab: import('./catalogModel.js').CatalogTab, level: { id: number, title: string | null } | null }}
+ * @returns {{ open: boolean, tab: import('./catalogModel.js').CatalogTab, level: { id: number, title: string | null } | null,
+ *             challenge: { code: string, title: string | null } | null }}
  */
 export function catalogView() {
     const open = ui.dialog?.open === true;
     const level = ui.detail ?? (ui.pendingLevelId !== null ? { id: ui.pendingLevelId, title: null } : null);
-    return { open, tab: ui.tab, level: open ? level : null };
+    return { open, tab: ui.tab, level: open ? level : null, challenge: open ? ui.challenge : null };
 }
 
 /**
@@ -149,18 +155,21 @@ function viewOf(level) {
 /**
  * Abre el catálogo, en la rejilla o directamente en la ficha de un nivel.
  *
- * @param {{ tab?: import('./catalogModel.js').CatalogTab, level?: object, levelId?: number, focusLevelId?: number | null }} [opts]
+ * @param {{ tab?: import('./catalogModel.js').CatalogTab, level?: object, levelId?: number, focusLevelId?: number | null,
+ *           challenge?: { code: string, data?: object | null } }} [opts]
  *        `focusLevelId`: tarjeta que recibe el foco y se trae a la vista (al
  *        volver de una partida con "Niveles", el nivel que se acaba de jugar).
  *        `levelId`: abre la ficha de ese nivel sin tenerlo aún (un enlace).
+ *        `challenge`: abre un reto (con sus datos, si ya se tienen).
  */
 export function openCatalog(opts = {}) {
     const dialog = ensureDialog();
-    const wanted = opts.tab ?? ui.tab;
+    const wanted = opts.challenge ? 'challenges' : opts.tab ?? ui.tab;
     ui.tab = availableTabs().some((t) => t.id === wanted) ? wanted : 'public';
     ui.wantedTab = wanted === ui.tab ? null : wanted;
     ui.detail = null;
     ui.pendingLevelId = null;
+    ui.challenge = null;
     ui.focusLevelId = opts.focusLevelId ?? null;
     ui.recentLevelId = opts.focusLevelId ?? null;
     renderShell();
@@ -168,6 +177,8 @@ export function openCatalog(opts = {}) {
     if (opts.level) {
         ui.returnFocus = `.daino-card__open[data-level-id="${CSS.escape(String(opts.level.id))}"]`;
         openDetail(opts.level, null);
+    } else if (opts.challenge) {
+        void openChallenge(opts.challenge);
     } else if (opts.levelId != null) {
         void openDetailById(opts.levelId);
     } else {
@@ -195,7 +206,12 @@ async function openDetailById(id, opts = {}) {
         openDetail(level, null);
     };
 
+    // Antes de esperar a nada: la dirección ya es la de este nivel, y no la del catálogo.
+    ui.detail = null;
+    ui.pendingLevelId = id;
+    const seq = ++ui.renderSeq;
     await ownSongs.ready();
+    if (seq !== ui.renderSeq || ui.dialog?.open !== true) return;   // ya se está en otra cosa
     // ¿Está ya entre lo que se ha cargado? (volver con "adelante" a una ficha).
     for (const tab of opts.fresh ? [] : ['public', 'mine']) {
         const known = peekLevels(tab)?.items.find((l) => l.id === id);
@@ -205,9 +221,6 @@ async function openDetailById(id, opts = {}) {
         }
     }
 
-    ui.detail = null;
-    ui.pendingLevelId = id;
-    const seq = ++ui.renderSeq;
     releaseSubscriptions();
     paintSkeleton(mainEl());
     const res = await apiRequest('GET', `/api/levels/${id}`);
@@ -221,6 +234,37 @@ async function openDetailById(id, opts = {}) {
         showToast(res.status === 404 ? 'Ese nivel no existe o no está publicado.' : 'No se pudo abrir ese nivel.');
     }
     viewChanged();
+}
+
+/** La pantalla de un reto (T20). */
+async function openChallenge({ code, data = null }) {
+    ui.detail = null;
+    ui.pendingLevelId = null;
+    ui.challenge = { code, title: data?.level.title ?? null };
+    viewChanged();
+    const seq = ++ui.renderSeq;
+    releaseSubscriptions();
+    const main = mainEl();
+    main.scrollTop = 0;
+    main.replaceChildren();
+    const { mountChallenge } = await import('./challengeView.js');
+    if (seq !== ui.renderSeq) return;
+    ui.unsubscribers.push(mountChallenge(main, { code, data }, {
+        onBack: closeChallenge,
+        onLevels: () => openCatalog({ tab: 'public' }),
+        onTitle: (title) => {
+            if (seq !== ui.renderSeq) return;
+            ui.challenge = { code, title };
+            viewChanged();
+        },
+    }));
+}
+
+/** De un reto se vuelve a la lista de los míos. */
+function closeChallenge() {
+    ui.challenge = null;
+    viewChanged();
+    void renderGrid();
 }
 
 /**
@@ -277,14 +321,20 @@ function ensureDialog() {
         if (ui.detail !== null) {
             ev.preventDefault();
             closeDetail();
+        } else if (ui.challenge !== null) {
+            ev.preventDefault();
+            closeChallenge();
         }
     });
     dialog.addEventListener('click', (ev) => {
         if (ev.target === dialog) dialog.close();
     });
     dialog.addEventListener('close', () => {
+        // El aviso llega después: si ya se ha vuelto a abrir, lo que se enseña es lo nuevo.
+        if (dialog.open) return;
         ui.detail = null;
         ui.pendingLevelId = null;
+        ui.challenge = null;
         ui.renderSeq++;
         // El seguimiento del análisis continúa (publishTracker); solo se deja de pintar.
         releaseSubscriptions();
@@ -307,6 +357,11 @@ function ensureDialog() {
         if (!tabs.some((t) => t.id === ui.tab)) ui.tab = 'public';
         const levelId = ui.detail?.id ?? ui.pendingLevelId;
         renderShell();
+        if (ui.challenge !== null) {
+            // Con otra sesión cambia quién es uno en la tabla.
+            void openChallenge(ui.challenge);
+            return;
+        }
         // Con una ficha abierta se vuelve a pedir el nivel: con otra sesión cambia lo
         // que es tuyo (tu marca, si el nivel es tuyo), o deja de poder verse.
         if (levelId != null) void openDetailById(levelId, { fresh: true });
@@ -330,7 +385,7 @@ function ensureDialog() {
             openDetail({ ...ui.detail, ...fresh, pending_public: false }, null);
             return;
         }
-        void renderGrid();
+        if (ui.tab !== 'challenges') void renderGrid();
     });
     return dialog;
 }
@@ -356,16 +411,18 @@ function renderShell() {
             btn.className = 'daino-catalog__tab';
             btn.dataset.interactive = 'true';
             btn.appendChild(pixelText(tab.label));
-            if (tab.id === 'moderate') paintCount(btn, newSongsCount());
+            if (tab.id === 'moderate') paintCount(btn, 'Moderar', newSongsCount());
+            if (tab.id === 'challenges') paintCount(btn, 'Retos', myChallenges.newsCount);
             btn.setAttribute('role', 'tab');
             btn.dataset.tab = tab.id;
             btn.setAttribute('aria-selected', String(tab.id === ui.tab));
             btn.addEventListener('click', () => {
-                if (ui.tab === tab.id && ui.detail === null) return;
+                if (ui.tab === tab.id && ui.detail === null && ui.challenge === null) return;
                 ui.tab = tab.id;
                 ui.wantedTab = null;
                 ui.detail = null;
                 ui.pendingLevelId = null;
+                ui.challenge = null;
                 for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === tab.id));
                 void renderGrid();
                 viewChanged();
@@ -396,17 +453,19 @@ function renderShell() {
     dialog.replaceChildren(shell);
 }
 
-/** Cuántas canciones hay sin revisar, en su pestaña (null: aún no se sabe). */
-function paintCount(tabBtn, count) {
+/** Lo que hay sin mirar en una pestaña (null: aún no se sabe): canciones que revisar, retos con algo nuevo. */
+function paintCount(tabBtn, name, count) {
     tabBtn.querySelector('.daino-catalog__count')?.remove();
     if (count > 0) tabBtn.appendChild(px(String(count), 'daino-catalog__count'));
-    tabBtn.setAttribute('aria-label', count > 0 ? `Moderar: ${count} sin revisar` : 'Moderar');
+    tabBtn.setAttribute('aria-label', count > 0 ? `${name}: ${count} sin ver` : name);
 }
 
-window.addEventListener(MODERATION_COUNT_EVENT, (ev) => {
-    const tabBtn = ui.dialog?.querySelector('.daino-catalog__tab[data-tab="moderate"]');
-    if (tabBtn) paintCount(tabBtn, ev.detail.count);
-});
+for (const [event, id, name] of [[MODERATION_COUNT_EVENT, 'moderate', 'Moderar'], [CHALLENGE_NEWS_EVENT, 'challenges', 'Retos']]) {
+    window.addEventListener(event, (ev) => {
+        const tabBtn = ui.dialog?.querySelector(`.daino-catalog__tab[data-tab="${id}"]`);
+        if (tabBtn) paintCount(tabBtn, name, ev.detail.count);
+    });
+}
 
 function mainEl() {
     return ui.dialog.querySelector(`#${DIALOG_ID}-main`);
@@ -425,6 +484,17 @@ async function renderGrid() {
         const { mountModeration } = await import('./moderation.js');
         if (seq !== ui.renderSeq) return;
         ui.unsubscribers.push(mountModeration(main));
+        return;
+    }
+    if (tab === 'challenges') {
+        releaseSubscriptions();
+        main.replaceChildren();
+        const { mountChallengeList } = await import('./challengeView.js');
+        if (seq !== ui.renderSeq) return;
+        ui.unsubscribers.push(mountChallengeList(main, {
+            onOpen: (code) => { void openChallenge({ code }); },
+            onLevels: () => openCatalog({ tab: 'public' }),
+        }));
         return;
     }
     // Qué hace pulsar una tarjeta depende de si su canción está guardada aquí.
@@ -763,7 +833,9 @@ function openDetail(level, fromButton, opts = {}) {
     if (level.is_public === true) {
         const share = button('Compartir', 'daino-btn daino-detail__share');
         share.addEventListener('click', () => { void shareLevel(level, status); });
-        actions.appendChild(share);
+        const dare = button('Retar', 'daino-btn daino-detail__dare');
+        dare.addEventListener('click', () => { void dareWith(level); });
+        actions.append(dare, share);
     }
 
     if (publish.canRetry) {
@@ -850,6 +922,16 @@ async function shareLevel(level, status) {
     const result = await shareLink({ title: `${level.title} · Daino`, text: `Juega «${level.title}» en Daino`, url });
     if (result === 'copied') showToast('Enlace copiado.');
     else if (result === 'failed') status.textContent = url;
+}
+
+/** Retar con la mejor carrera en este nivel (T20). */
+async function dareWith(level) {
+    const { openDareDialog } = await import('./dareDialog.js');
+    await openDareDialog({
+        level,
+        onPlay: () => requestCatalogPlay(level),
+        onSee: (challenge) => openCatalog({ challenge: { code: challenge.code, data: challenge } }),
+    });
 }
 
 function closeDetail() {

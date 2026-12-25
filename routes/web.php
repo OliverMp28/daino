@@ -19,6 +19,8 @@ $router->get('/', 'HomeController@index');
 // título y la descripción del nivel para quien recibe el enlace.
 $router->get('/niveles', 'HomeController@levels');
 $router->get('/niveles/{ref}', 'HomeController@level');
+// El enlace de un reto (T20).
+$router->get('/reto/{code}', 'HomeController@challenge');
 
 // --- OAuth flow contra Vout ----------------------------------------------
 // CSRF aplica solo a POST/PUT/PATCH/DELETE. /auth/login y /auth/callback son

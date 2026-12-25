@@ -4,17 +4,20 @@
 //   /niveles              el catálogo
 //   /niveles/mios         el catálogo, en «Míos»
 //   /niveles/moderar      el catálogo, en «Moderar» (T07; solo para quien modera)
+//   /niveles/retos        el catálogo, en «Retos» (T20)
 //   /niveles/12-one-day   la ficha de un nivel (lo que se comparte). El número es
 //                         el nivel; lo que sigue al guion es solo para leerlo y no
 //                         cuenta: /niveles/12 y /niveles/12-lo-que-sea son lo mismo.
+//   /reto/k7m2xw9q4hbt    un reto (T20): lo que se le manda a un amigo
 //
-// Las cuatro primeras son un sitio donde estar. Jugar no tiene dirección propia: se
+// Todas son un sitio donde estar. Jugar no tiene dirección propia: se
 // juega "encima" de la del nivel (o de la del menú, con una canción propia), en una
 // entrada del historial aparte. Por eso un LUGAR es una ruta más "¿se está jugando?".
 //
 // El historial del navegador es una pila, y los lugares forman un árbol:
 //
 //   menú ─ catálogo ─ ficha ─ jugando ese nivel
+//      ├─ «Retos» ─ un reto ─ jugándolo
 //      └─ jugando una canción propia
 //
 // `planMove` decide qué hacer con la pila al pasar de un lugar a otro: apilar si se
@@ -27,7 +30,8 @@
 
 export const LEVELS_PATH = '/niveles';
 /** El trozo de dirección de cada pestaña del catálogo (la de todos no lleva). */
-const TAB_PATHS = Object.freeze({ mine: 'mios', moderate: 'moderar' });
+const TAB_PATHS = Object.freeze({ mine: 'mios', challenges: 'retos', moderate: 'moderar' });
+const CHALLENGE_PATH = '/reto';
 /** Marca, en la clave de una entrada, de que es la de una partida. */
 const PLAY_MARK = '#play';
 /** Lo más largo que se deja el trozo legible de la dirección de un nivel. */
@@ -36,7 +40,8 @@ const SLUG_MAX = 48;
 /**
  * @typedef {{ name: 'menu' }
  *   | { name: 'levels', tab: import('./catalogModel.js').CatalogTab }
- *   | { name: 'level', id: number, tab?: import('./catalogModel.js').CatalogTab, title?: string | null }} Route
+ *   | { name: 'level', id: number, tab?: import('./catalogModel.js').CatalogTab, title?: string | null }
+ *   | { name: 'challenge', code: string, title?: string | null }} Route
  *          `tab` de un nivel: la pestaña del catálogo que tiene detrás.
  * @typedef {{ route: Route, playing: boolean }} Place
  */
@@ -59,6 +64,12 @@ export function parsePath(pathname) {
     }
     const parts = path.split('/').filter((p) => p !== '');
     if (parts.length === 0) return MENU;
+    if (`/${parts[0]}` === CHALLENGE_PATH && parts.length === 2) {
+        // Un enlace pegado a mano puede traer un punto o una mayúscula de más; si el código no
+        // existe, lo dice la pantalla del reto.
+        const code = parts[1].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
+        return code === '' ? null : { name: 'challenge', code };
+    }
     if (`/${parts[0]}` !== LEVELS_PATH || parts.length > 2) return null;
     if (parts.length === 1) return { name: 'levels', tab: 'public' };
     for (const [tab, name] of Object.entries(TAB_PATHS)) if (parts[1] === name) return { name: 'levels', tab };
@@ -94,6 +105,7 @@ export function routePath(route) {
         const slug = slugify(route.title);
         return `${LEVELS_PATH}/${route.id}${slug ? `-${slug}` : ''}`;
     }
+    if (route.name === 'challenge') return `${CHALLENGE_PATH}/${route.code}`;
     return '/';
 }
 
@@ -133,6 +145,7 @@ export function placeChain(place) {
     const chain = ['/'];
     if (route.name === 'levels') chain.push(routeKey(route));
     if (route.name === 'level') chain.push(routeKey({ name: 'levels', tab: route.tab ?? 'public' }), routeKey(route));
+    if (route.name === 'challenge') chain.push(routeKey({ name: 'levels', tab: 'challenges' }), routeKey(route));
     if (place.playing) chain.push(placeKey(place));
     return chain;
 }
@@ -168,6 +181,7 @@ export function planMove(currentKey, trail, target) {
 export function placeTitle(place) {
     const { route } = place;
     if (route.name === 'level' && route.title) return `${route.title} · Daino`;
+    if (route.name === 'challenge') return route.title ? `Reto en ${route.title} · Daino` : 'Un reto · Daino';
     if (route.name === 'levels' || route.name === 'level') return 'Niveles · Daino';
     return 'Daino';
 }

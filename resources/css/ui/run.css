@@ -259,6 +259,15 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
 
 .daino-run__reward > div > .px { --cell: var(--u1); color: var(--d-spike); }
 
+.daino-run__caller {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--u2);
+}
+
+.daino-run__caller > :first-child { --cell: var(--u1); }
+
 /* Móvil en vertical: el botón que lo pone en horizontal, bajo la nota. */
 .daino-run__rotate {
     display: flex;
@@ -326,6 +335,10 @@ dialog.daino-run[data-mode="pause"] .daino-run__heading {
 .daino-run__secondary-btn:is([data-action="retry"], [data-action="practice"]) {
     flex-basis: 100%;
 }
+
+/* Con «Retar» (T20) son cuatro: dos y dos. */
+.daino-run__secondary:has([data-action="dare"]) [data-action="practice"] { flex-basis: 56%; }
+.daino-run__secondary-btn[data-action="dare"] { flex-basis: 32%; }
 
 /* Recién abierto no acepta toques (quien choca suele seguir pulsando). */
 dialog.daino-run[data-armed="false"] :is(button, input) {

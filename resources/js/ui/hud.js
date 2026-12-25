@@ -10,6 +10,7 @@
 //   update(score, currentSec, total)  Llamado cada frame por GameSession.
 //   setPractice(on)                   "Práctica" en vez del marcador.
 //   setFossils(slots) / setFossil     Los fósiles del nivel, bajo los puntos (T14).
+//   setRival / setRivalGap / setRivalNote   Un reto (T20): contra quién y cuánto se le saca.
 //   setBanner(text)                   Rótulo bajo la barra ("¡Superado!", "Intento 3").
 //   setCaption(text)                  Rótulo de una historia de autor (T02.6), '' para ocultar.
 //   setRoadmap / setGear / bumpGear   Mapa de la canción y marchas de velocidad.
@@ -28,6 +29,7 @@
 import { Input } from '../game/systems/input.js';
 import { keycap } from './kit.js';
 import { fossilRow, setFossilSlot } from './fossilRow.js';
+import { formatPoints } from './catalogModel.js';
 import { pixelText, setPixelText } from './pixel/text.js';
 
 let rootEl = null;
@@ -39,6 +41,11 @@ let lastStreak = 0;
 let lastStreakLevel = 0;
 let fossilsEl = null;
 let fossilSlots = [];
+let rivalEl = null;
+let rivalNameEl = null;
+let rivalGapEl = null;
+let lastGap = null;
+let passedTimer = 0;
 let timerEl = null;
 let progressBarEl = null;
 let progressFgEl = null;
@@ -69,6 +76,9 @@ let lastModeKey = '';
 const SCORE_MIN_INTERVAL_S = 0.05;
 /** Paso de la barra de progreso: 0.1 % (menos de un píxel en cualquier pantalla). */
 const PROGRESS_STEP = 1000;
+
+/** Lo que se queda «Pasas a Frank» en el sitio del rival. */
+const PASSED_MS = 1900;
 
 /** Marchas que caben en el indicador (speedCues.SPEED_CUES.gearThresholds). */
 const GEAR_SLOTS = 4;
@@ -351,6 +361,54 @@ const api = {
     setFossil(id, state) {
         if (fossilsEl) setFossilSlot(fossilsEl, fossilSlots, id, state);
     },
+    /**
+     * El rival de un reto (T20), bajo los puntos: su nombre y, con `setRivalGap`, cuánto se le
+     * saca ahora mismo. null: no hay.
+     * @param {string | null} name
+     */
+    setRival(name) {
+        rivalEl?.parentElement?.remove();
+        rivalEl = null;
+        lastGap = null;
+        clearTimeout(passedTimer);
+        if (!scoreBoxEl || name === null) return;
+        rivalEl = document.createElement('div');
+        rivalEl.className = 'daino-hud__rival';
+        rivalNameEl = document.createElement('span');
+        rivalNameEl.className = 'daino-hud__rival-name';
+        rivalNameEl.textContent = name;
+        rivalEl.dataset.name = name;
+        rivalGapEl = pixelText('=', { className: 'daino-hud__rival-gap', shadow: true });
+        rivalEl.append(rivalNameEl, rivalGapEl);
+        // Con los fósiles, debajo de ellos.
+        const slot = document.createElement('div');
+        slot.className = 'daino-hud__rival-slot';
+        slot.appendChild(rivalEl);
+        scoreBoxEl.appendChild(slot);
+    },
+    /** @param {number} gap  Puntos que se le sacan (negativo: va por delante). Solo toca el DOM si cambia. */
+    setRivalGap(gap) {
+        if (!rivalEl || gap === lastGap) return;
+        lastGap = gap;
+        setPixelText(rivalGapEl, gap === 0 ? '=' : `${gap > 0 ? '+' : '-'}${formatPoints(Math.abs(gap))}`);
+        rivalEl.dataset.lead = gap > 0 ? 'mine' : gap < 0 ? 'theirs' : '';
+    },
+    /**
+     * Algo que decir un momento donde está el rival (que se ha llegado más lejos que alguien).
+     * @param {string} text
+     */
+    setRivalNote(text) {
+        if (!rivalEl) return;
+        rivalNameEl.textContent = text;
+        rivalEl.dataset.passed = 'true';
+        clearTimeout(passedTimer);
+        const el = rivalEl;
+        passedTimer = setTimeout(() => {
+            if (el !== rivalEl) return;
+            rivalNameEl.textContent = el.dataset.name;
+            delete el.dataset.passed;
+        }, PASSED_MS);
+    },
     /** Setea el nombre de la canción mostrado arriba-derecha. */
     setSong(name) {
         if (songEl) songEl.textContent = name ?? '';
@@ -502,6 +560,8 @@ const api = {
             rootEl = null;
             scoreEl = null;
             fossilsEl = null;
+            rivalEl = null;
+            clearTimeout(passedTimer);
             streakEl = null;
             timerEl = null;
             progressFgEl = null;

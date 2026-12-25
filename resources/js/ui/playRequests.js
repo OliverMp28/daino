@@ -40,9 +40,11 @@ export function requestPrefetch(level) {
 
 /**
  * @param {object} level  Fila del catálogo tal como la devuelve GET /api/levels.
- * @param {{ practice?: boolean }} [opts]  Practicarlo: antes de empezar se elige desde dónde.
+ * @param {{ practice?: boolean, challenge?: { data: import('./challengeModel.js').Challenge, rivalId: number | null } | null }} [opts]
+ *        `practice`: antes de empezar se elige desde dónde. `challenge`: es la carrera de un reto
+ *        (T20), contra quien se haya elegido (`rivalId` null: contra quien toque).
  */
-export function requestCatalogPlay(level, { practice = false } = {}) {
+export function requestCatalogPlay(level, { practice = false, challenge = null } = {}) {
     unlockAudio();
-    window.dispatchEvent(new CustomEvent(PLAY_REQUEST_EVENT, { detail: { source: 'catalog', level, practice } }));
+    window.dispatchEvent(new CustomEvent(PLAY_REQUEST_EVENT, { detail: { source: 'catalog', level, practice, challenge } }));
 }

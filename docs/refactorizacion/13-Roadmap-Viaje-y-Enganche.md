@@ -163,7 +163,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18, T22 y T23. El T17 no pide nada al desplegar; el T18, solo su migración; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
+> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18, T20, T22 y T23. El T17 no pide nada al desplegar; el T18 y el T20, solo su migración; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 
@@ -182,6 +182,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - `020_fossils.sql`: tabla de los fósiles de cada persona. Vacía; no toca nada más.
 - `021_level_tone.sql` (T15): la tonalidad de cada canción, una columna que la base de datos saca sola del análisis que ya tiene. Nada que repartir; un nivel sin análisis del servidor se queda sin nota afinada y suena un toque sin altura.
 - `022_finds.sql` (T18): tabla de lo que encuentra cada persona fuera de los niveles. Vacía; no toca nada más.
+- `023_challenges.sql` (T20): los retos, sus carreras y la cuenta de intentos por conexión. Tablas nuevas y vacías. Se limpian solas (30 días sin jugarse); en el peor caso, unos cientos de MB.
 
 **A mano, en la Terminal de `daino-php` de Coolify, después de desplegar:**
 1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan).
@@ -196,4 +197,6 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - T08: PHP 8.5.14, nginx 1.30.9 y el ffmpeg nuevo del analizador van dentro de las imágenes; no hay nada que hacer a mano. Después, `https://daino.vout.cloud/api/health` debe decir `8.5.14`.
 - T13 (el mamut) cambia el formato de chart (6) y el charter (17): no hay nada más que hacer, el `--rechart` de arriba ya los trae. Desplegando todo junto, el ranking se reinicia una sola vez. Los niveles publicados por jugadores siguen como están, sin mamut; una canción nueva o vuelta a subir puede tenerlo.
 
-**Después de desplegar, mirar:** la ficha de la sesión al entrar (sale con la página), una partida entera con cuenta, "Moderar > Partidas" y, a la semana, hasta dónde llega la gente (T11.4).
+- T20: los topes por conexión se cuentan con la IP de quien juega, que en producción llega por Cloudflare y nginx (`real_ip`): si alguien ve «Demasiados intentos seguidos desde esta conexión» sin motivo, mirar primero eso. Un reto lleva el nivel exacto con el que se hizo: tras un `--rechart`, los retos de antes se ven y ya no se juegan (al estrenarlo no hay ninguno).
+
+**Después de desplegar, mirar:** mandarse un reto por WhatsApp (que salga la vista previa con quién reta y cuánto) y abrirlo en otro móvil, la ficha de la sesión al entrar (sale con la página), una partida entera con cuenta, "Moderar > Partidas" y, a la semana, hasta dónde llega la gente (T11.4).

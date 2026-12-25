@@ -79,9 +79,10 @@ dialog.daino-catalog[open] {
 
 .daino-catalog__tab {
     --cell: var(--u2);
+    --side: 0.75rem;
     position: relative;
     min-height: 2.25rem;
-    padding: 0 0.75rem;
+    padding: 0 var(--side);
     border: none;
     border-radius: 0;
     background: transparent;
@@ -99,8 +100,8 @@ dialog.daino-catalog[open] {
 .daino-catalog__tab[aria-selected="true"]::after {
     content: "";
     position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
+    left: var(--side);
+    right: var(--side);
     bottom: 0;
     height: var(--u2);
     background: var(--d-edge);
@@ -812,6 +813,15 @@ dialog.daino-catalog[open] {
     .daino-catalog__upload { width: 2.25rem; padding-inline: 0; }
     .daino-catalog__upload .daino-btn__label { display: none; }
     .daino-catalog__title { --cell: var(--u2); }
+    /* Quien modera tiene cuatro pestañas: que quepan, con su cuenta en la esquina. */
+    .daino-catalog__tabs { gap: 0; }
+    .daino-catalog__tab { --side: 0.35rem; }
+    .daino-catalog__count {
+        position: absolute;
+        top: 0;
+        right: var(--side);
+        margin: 0;
+    }
     .daino-card__rank .daino-meter { --cell: var(--u1); }
     .daino-card__players { display: none; }
     .daino-card__points { display: none; }

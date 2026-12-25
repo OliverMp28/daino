@@ -18,7 +18,7 @@
 import { RUN_ACTION, keyAction } from './runPanelModel.js';
 import { button, el, range, setLabel } from './kit.js';
 import { KIN } from '../game/assets/kin.js';
-import { kinEl } from './callStrip.js';
+import { callLightsEl, kinEl } from './callStrip.js';
 import { fossilRow, fossilSlots } from './fossilRow.js';
 import { myDinoLook } from './myDino.js';
 import { setOutfit } from './settings.js';
@@ -74,6 +74,7 @@ export function openRunPanel(view, handlers) {
         handlers.onAction(action);
     };
 
+    const keyCtx = { primary: view.primary.action, exit: view.exit };
     dialog.dataset.mode = view.mode;
     dialog.dataset.tone = view.tone;
     dialog.dataset.armed = 'false';
@@ -82,7 +83,7 @@ export function openRunPanel(view, handlers) {
     // Esc: acción del modo (Niveles / Reanudar), nunca un cierre "a secas".
     dialog.oncancel = (ev) => {
         ev.preventDefault();
-        const action = keyAction(view.mode, { key: 'Escape' });
+        const action = keyAction(view.mode, { key: 'Escape' }, keyCtx);
         if (action) fire(action);
     };
     // Fuera de la tarjeta: en pausa equivale a Reanudar; en resultados, nada
@@ -91,7 +92,6 @@ export function openRunPanel(view, handlers) {
         if (ev.target === dialog && view.mode === 'pause') fire(RUN_ACTION.RESUME);
     };
 
-    const keyCtx = { primary: view.primary.action };
     ui.onKey = (ev) => {
         if (!dialog.open || ev.key === 'Escape') return;   // Esc lo lleva `cancel`
         const target = /** @type {HTMLElement | null} */ (ev.target instanceof HTMLElement ? ev.target : null);
@@ -169,6 +169,7 @@ function renderCard(view, handlers, fire) {
     }
     if (!view.note && !view.signInHint) summary.hidden = true;
     card.appendChild(summary);
+    if (view.challenge) card.appendChild(rivalRow(view.challenge));
     if (view.lesson) card.appendChild(lessonRow(view.lesson));
     if (view.rotate) card.appendChild(rotateRow(summary));
     if (view.reward) card.appendChild(view.reward.call === undefined ? rewardRow(view.reward) : callRow(view.reward.call));
@@ -242,8 +243,26 @@ function renderTrack(view) {
         mark.appendChild(pixelText('Mejor'));
         bar.appendChild(mark);
     }
+    // El rival de un reto (T20), donde llegó él: detrás, y sin tapar.
+    if (view.challenge && !view.challenge.rival.me) {
+        const { rival, at, fell } = view.challenge;
+        const theirs = spriteEl(fell ? 'dinoDead' : 'dinoRunA', { skin: rival.skin, outfit: rival.outfit, className: 'daino-run__theirs' });
+        theirs.style.setProperty('--theirs', String(at));
+        track.appendChild(theirs);
+    }
     track.append(dino, bar);
     return track;
+}
+
+/** Cómo ha quedado la carrera frente al rival de un reto (T20). */
+function rivalRow({ rival, won, title, text }) {
+    const row = el('div', 'daino-run__rival');
+    row.dataset.won = String(won);
+    const words = el('div');
+    // El nombre es de quien es: en la letra del sistema, que las tiene todas.
+    words.append(el('strong', null, title), el('span', null, text));
+    row.append(spriteEl(won && !rival.me ? 'dinoDead' : 'dinoRunA', { skin: rival.skin, outfit: rival.outfit }), words);
+    return row;
 }
 
 /**
@@ -266,7 +285,9 @@ function callRow({ id, got, of }) {
     const text = el('div');
     const { name, line } = KIN[id];
     text.append(pixelText(`${name} te ha oído`), el('span', null, `${line} ${got < of ? `${got} de ${of}.` : 'Ya están los cuatro: míralos en «Tu Dino».'}`));
-    row.append(kinEl(id, true), text);
+    const who = el('span', 'daino-run__caller');
+    who.append(callLightsEl(true), kinEl(id, true));
+    row.append(who, text);
     return row;
 }
 

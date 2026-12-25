@@ -122,7 +122,8 @@ Cosas que se descubren jugando. Aquí va lo que hace falta para mantenerlas, no 
 - [x] **T18.5 Una canción en silencio** (`audio/silence.js`) también es un nivel.
 - [x] **T18.6 Con el user** (25 dic 2026). Las luces se ven y se entiende solo que hay que contestarlas. Pero el «Te ha oído» en plena carrera no se lee, y al leerlo la pregunta era «¿quién?» y «¿para qué?». Lo del hielo se ve sin buscarlo. El Dino del menú se sienta a los 20 s en vez de a los 25.
 - [x] **T18.7 Quien llama es alguien** (`assets/kin.js`, `entities/scenery/Kin.js`). Uno en cada era, como Daino, con su nombre, sus colores y una luz: entra por detrás, llama, espera, y si se le contesta brinca y corre un rato en la misma dirección; si no, se da la vuelta. Quién es y qué se sabe de él lo dice el panel, y se queda en «Tu Dino». Los animales ya no llaman; siguen contestando a la racha.
-- [ ] **T18.8 Con el user.** ¿Se entiende quién es cada uno? ¿Apetece encontrar a los cuatro?
+- [x] **T18.8 Con el user** (25 dic 2026). Se entiende y gusta, sin enganchar del todo. Una frase no se entendía (la del tejado) y pidió que se viese que esos cuatro son los de las luces.
+- [x] **T18.9 Las frases y las luces.** Frases nuevas, que dejan una pregunta, y encima de cada retrato, en el panel y en «Tu Dino», las cuatro luces que se completaron.
 
 **En los oficiales, la llamada:** Time 0:14 y 0:41, HOPE 0:09, Running With the Wolves 0:09 y 0:35, Dawn of Faith 2:36, Sugar Red 0:16 y What's Up Danger 0:08, 1:24 y 2:02. Se pueden encontrar las cuatro.
 
@@ -136,7 +137,22 @@ Que se note que hay más gente, sin nombres y sin inventar a nadie: quienes supe
 
 ### T20 — Retar a un amigo
 
-Un enlace que abre el nivel con tu carrera al lado. Se guardan las pulsaciones, no un vídeo: la física a paso fijo las repite igual. Funciona sin cuenta, solo con niveles publicados, con caducidad y límite.
+Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic 2026): **cada quien juega cuando puede** (nada en directo), **un enlace vale para todo un grupo**, y **con cuenta o sin ella** (con ella sale el nombre; sin ella, «Un amigo» o «Invitado 2»). Nadie escribe nada: no hay nada que moderar.
+
+- [x] **T20.1 La cinta** (`systems/tape.js`, `systems/runStep.js`, `systems/ghostRun.js`). No se guarda un vídeo ni posiciones: las pulsaciones y en qué paso de la física entró cada una. La física va a paso fijo, así que la misma cinta da la misma carrera en cualquier equipo, pantalla o a cualquier ritmo de fotogramas. Tres minutos ocupan menos de 5 KB. Lleva también lo que se cobró en cada acción: con eso se sabe cuántos puntos llevaba en cada instante.
+  - Lo que le pasa al Dino en un paso vive ahora en un solo sitio, `runStep.js`, que usan la partida y el fantasma.
+  - Cambiar la física deja sin valor las cintas guardadas: hay que subir `TAPE_VERSION`. Una prueba con cintas congeladas (`tests/fixtures/run-tapes.json`) avisa.
+- [x] **T20.2 El fantasma** (`entities/Ghost.js`). Corre un cuerpo por detrás, y no encima: donde se mira solo hay un Dino. Va con el retraso justo para saltar cada obstáculo en su sitio, así que **nunca enseña antes de tiempo cuándo pulsar**. Vuela, se da la vuelta y monta en el mamut contigo. Donde cayó, cae.
+- [x] **T20.3 En la partida.** Bajo los puntos, quién es y cuánto le sacas ahora mismo. Al llegar más lejos que alguien, «Pasas a Frank», con un golpe de oro en los pies.
+- [x] **T20.4 Contra quién.** La primera vez, contra quien te reta; después, contra quien tengas justo delante; en cabeza, contra ti. O contra quien se elija en la tabla.
+- [x] **T20.5 El enlace y la tabla** (`/reto/…`, `ui/challengeView.js`, `ui/dareDialog.js`). «Retar» en los resultados y en la ficha de un nivel, con tu mejor carrera. Quien abre el enlace ve quién le reta, en qué canción, cuánto hay que superar y un botón. En «Niveles», la pestaña «Retos» guarda los tuyos; al volver al juego se dice si alguien te ha pasado.
+- [x] **T20.6 El servidor** (`ChallengeService`, migración 023). Una carrera por persona, la mejor. Comprueba que la cinta cuadra con sus puntos y que ese nivel los da. 30 días sin que nadie juegue y se borra; 100 personas por reto, 30 retos por persona y un tope por conexión.
+- [x] **T20.7 Lo que puede salir mal.** Sin red al acabar, la carrera se guarda y se manda sola al volver. Si el reto se cierra, el nivel cambia o se retira, se dice y se sigue jugando. Si el rival mejora mientras miras la tabla, se corre contra su carrera nueva. Quien se va a iniciar sesión vuelve a su reto, y puede ponerle su nombre a lo que jugó sin ella.
+- [ ] **T20.8 Con el user**, y con un amigo de verdad. ¿Se entiende qué es ese Dino de detrás? ¿Pica lo bastante como para reintentar? ¿Y para mandárselo a alguien más?
+
+**Se puede hacer trampa, si se sabe cómo.** El servidor comprueba que la carrera cuadra, pero no vuelve a jugarla: alguien que sepa programar podría inventarse una. Por eso un reto es entre amigos y no cuenta para el ranking.
+
+**Lo que no hace, a propósito:** avisos fuera del juego (se ve al volver), jugar los dos en directo y retar con un nivel sin publicar.
 
 ### T21 — La primera canción
 

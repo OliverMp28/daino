@@ -208,6 +208,35 @@ export function artSheet(key, drawings) {
     return out;
 }
 
+/**
+ * Unas texturas ya hechas, juntas en UNA (T20), por lo mismo que `artSheet`: quien las lleva
+ * cambia de una a otra sin que Pixi rehaga nada. Se ven igual, con su sitio y su contorno.
+ *
+ * @param {Record<string, Texture>} textures  De `getTexture` u `outlinedTexture`.
+ * @returns {Record<string, Texture>}
+ */
+export function packTextures(textures) {
+    const boxes = Object.entries(textures).map(([name, tex]) => ({ name, tex, w: tex.frame.width, h: tex.frame.height }));
+    const canvas = document.createElement('canvas');
+    canvas.width = boxes.reduce((n, b) => n + b.w + 1, 0);
+    canvas.height = Math.max(...boxes.map((b) => b.h));
+    const ctx = canvas.getContext('2d');
+    let x = 0;
+    for (const b of boxes) {
+        ctx.drawImage(b.tex.source.resource, b.tex.frame.x, b.tex.frame.y, b.w, b.h, x, 0, b.w, b.h);
+        b.x = x;
+        x += b.w + 1;
+    }
+    const { source } = Texture.from(canvas);
+    source.scaleMode = 'nearest';
+    return Object.fromEntries(boxes.map((b) => [b.name, new Texture({
+        source,
+        frame: new Rectangle(b.x, 0, b.w, b.h),
+        orig: b.tex.orig.clone(),
+        trim: b.tex.trim?.clone(),
+    })]));
+}
+
 /** El rectángulo que pinta un dibujo (una celda vacía si no pinta nada). */
 function inkBox(rows) {
     let [x0, y0, x1, y1] = [Infinity, Infinity, -1, -1];

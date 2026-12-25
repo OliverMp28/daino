@@ -238,10 +238,10 @@ test('tarjeta de comunidad y propias: autor, publicar, y qué hace pulsarla en c
 });
 
 test('pestañas: una vista para todo lo jugable y "Míos" solo con sesión; vacíos ofrecen subir canción', () => {
-    assert.deepEqual(tabsFor(false).map((t) => t.id), ['public']);
-    assert.deepEqual(tabsFor(true).map((t) => t.id), ['public', 'mine']);
-    assert.deepEqual(tabsFor(true, true).map((t) => t.id), ['public', 'mine', 'moderate'], 'quien modera');
-    assert.deepEqual(tabsFor(false, true).map((t) => t.id), ['public'], 'sin sesión no se modera');
+    assert.deepEqual(tabsFor(false).map((t) => t.id), ['public', 'challenges'], 'los retos valen sin cuenta (T20)');
+    assert.deepEqual(tabsFor(true).map((t) => t.id), ['public', 'mine', 'challenges']);
+    assert.deepEqual(tabsFor(true, true).map((t) => t.id), ['public', 'mine', 'challenges', 'moderate'], 'quien modera');
+    assert.deepEqual(tabsFor(false, true).map((t) => t.id), ['public', 'challenges'], 'sin sesión no se modera');
     for (const tab of ['public', 'mine']) assert.equal(emptyView(tab).action, 'upload');
 });
 

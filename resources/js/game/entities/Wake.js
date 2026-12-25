@@ -39,6 +39,7 @@ export function createWake(dino, layer) {
     let strength = 0;
 
     return {
+        container,
         /**
          * @param {number} dt
          * @param {{ level: number, speed: number, tint: number }} o

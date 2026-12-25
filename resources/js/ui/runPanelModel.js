@@ -25,6 +25,9 @@ export const RUN_ACTION = Object.freeze({
     PRACTICE: 'practice',
     /** El mismo tramo, otra vez. */
     REPEAT: 'repeat',
+    /** Retar a alguien con la mejor carrera o, corriendo ya un reto, verlo (T20). */
+    DARE: 'dare',
+    CHALLENGE: 'challenge',
     LEVELS: 'levels',
     MENU: 'menu',
 });
@@ -60,6 +63,10 @@ const HABIT_NOTE = Object.freeze({
  *           Fósiles del nivel (máscaras, systems/fossils.js): los de antes y los de esta partida.
  * @property {{ id: string, label: string } | { call: { id: string, got: number, of: number } } | null} [reward]   Ropa que se
  *           acaba de conseguir, o a quién se acaba de contestar (T18, assets/kin.js).
+ * @property {boolean} [dare]                  Se puede retar con este nivel: está publicado (T20).
+ * @property {boolean} [inChallenge]           Se juega un reto, también al practicar: se sale a él.
+ * @property {ReturnType<typeof import('./challengeModel.js').resultView> | null} [challenge]
+ *           Cómo ha quedado la carrera frente a su rival.
  * @property {{ label: string, text: string } | null} [lesson]
  *           Por qué se chocó, si es algo que se aprende y aún toca explicarlo.
  * @property {{ presses: number, biasMs: number, sigmaMs: number } | null} [timing]
@@ -142,11 +149,11 @@ export function runPanelView(run) {
     if (!results || keepPractising) {
         secondary.push({ action: RUN_ACTION.RETRY, label: practice ? 'Jugar entero' : 'Reintentar', key: 'R' });
     }
-    secondary.push(
-        { action: RUN_ACTION.PRACTICE, label: practice ? 'Otro tramo' : 'Practicar', key: 'P' },
-        { action: RUN_ACTION.LEVELS, label: 'Niveles', key: results ? 'Esc' : null },
-        { action: RUN_ACTION.MENU, label: 'Menú', key: null },
-    );
+    secondary.push({ action: RUN_ACTION.PRACTICE, label: practice ? 'Otro tramo' : 'Practicar', key: 'P' });
+    if (results && !practice && run.dare === true && run.inChallenge !== true) secondary.push({ action: RUN_ACTION.DARE, label: 'Retar', key: null });
+    // En un reto, salir es volver a su tabla; el catálogo queda detrás de ella.
+    const exit = run.inChallenge === true ? { action: RUN_ACTION.CHALLENGE, label: 'El reto' } : { action: RUN_ACTION.LEVELS, label: 'Niveles' };
+    secondary.push({ ...exit, key: results ? 'Esc' : null }, { action: RUN_ACTION.MENU, label: 'Menú', key: null });
 
     return {
         mode: run.mode,
@@ -160,6 +167,8 @@ export function runPanelView(run) {
         /** Lo primero que se lee tras chocar con algo que no se conoce (T14). */
         lesson,
         reward: results ? (run.reward ?? null) : null,
+        challenge: results ? (run.challenge ?? null) : null,
+        exit: exit.action,
         signInHint,
         /** Móvil en vertical: el panel ofrece ponerlo en horizontal (ui/screenLock.js). */
         rotate: run.rotate === true,
@@ -193,17 +202,18 @@ export function runPanelView(run) {
  *
  * @param {'pause' | 'results'} mode
  * @param {{ key: string, code?: string, repeat?: boolean }} ev
- * @param {{ focusedSecondary?: boolean, primary?: string }} [ctx]
+ * @param {{ focusedSecondary?: boolean, primary?: string, exit?: string }} [ctx]
  *        `focusedSecondary`: el foco está en un botón que no es el principal; Espacio
  *        y Enter lo pulsan a él. `primary`: la acción principal del panel, la de
- *        Espacio y Enter (reintentar si no se dice).
+ *        Espacio y Enter (reintentar si no se dice). `exit`: la de Esc en los resultados
+ *        (el catálogo si no se dice).
  */
 export function keyAction(mode, ev, ctx = {}) {
     if (ev.repeat) return null;
     const code = ev.code ?? '';
     if (code === 'KeyR') return RUN_ACTION.RETRY;
     if (code === 'KeyP') return RUN_ACTION.PRACTICE;
-    if (ev.key === 'Escape') return mode === 'pause' ? RUN_ACTION.RESUME : RUN_ACTION.LEVELS;
+    if (ev.key === 'Escape') return mode === 'pause' ? RUN_ACTION.RESUME : ctx.exit ?? RUN_ACTION.LEVELS;
     if (mode === 'results' && !ctx.focusedSecondary && (code === 'Space' || code === 'ArrowUp' || ev.key === 'Enter')) {
         return ctx.primary ?? RUN_ACTION.RETRY;
     }

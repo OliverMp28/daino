@@ -54,11 +54,17 @@ export function integrateBody(body, dt, groundY) {
  * lo distingue el modo que lo declara (`gestureJump`): para los demás es un 'jump'
  * como cualquiera (el propulsor sube mientras dure, lo pulse quien lo pulse).
  *
+ * 'release' lo suelta todo: al volver de una pausa nada se da por mantenido.
+ *
  * @param {object} body
  * @param {string} input
  * @returns {string | null}  Gesto que produjo ('jump', 'duck', 'flip') o null.
  */
 export function applyInput(body, input) {
+    if (input === 'release') {
+        body.flyHeld = 0;
+        return null;
+    }
     const mode = movementMode(body.mode);
     return mode.input(body, input === 'jumpGesture' && mode.gestureJump !== true ? 'jump' : input);
 }

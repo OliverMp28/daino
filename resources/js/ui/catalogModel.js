@@ -30,7 +30,7 @@ export const PLAY_MODE = Object.freeze({
     UNAVAILABLE: 'unavailable',
 });
 
-/** @typedef {'public' | 'mine' | 'moderate'} CatalogTab */
+/** @typedef {'public' | 'mine' | 'challenges' | 'moderate'} CatalogTab */
 
 /**
  * @param {boolean} authenticated
@@ -40,6 +40,8 @@ export const PLAY_MODE = Object.freeze({
 export function tabsFor(authenticated, canModerate = false) {
     const tabs = [{ id: 'public', label: 'Todos' }];
     if (authenticated) tabs.push({ id: 'mine', label: 'Míos' });
+    // Los retos son de todos: se reta y se acepta sin cuenta (T20).
+    tabs.push({ id: 'challenges', label: 'Retos' });
     if (authenticated && canModerate) tabs.push({ id: 'moderate', label: 'Moderar' });
     return tabs;
 }

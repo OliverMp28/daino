@@ -10,6 +10,7 @@ use App\Core\Session;
 use App\Core\View;
 use App\Models\Level;
 use App\Models\User;
+use App\Services\ChallengeService;
 use App\Services\PublishService;
 
 /**
@@ -21,6 +22,7 @@ use App\Services\PublishService;
  *   /niveles/mios          el catálogo, en «Míos»
  *   /niveles/moderar       el catálogo, en «Moderar» (T07)
  *   /niveles/12-one-day    la ficha de un nivel: lo que se comparte
+ *   /reto/k7m2xw9q4hbt     un reto (T20)
  *
  * Qué se enseña en cada una lo decide el cliente (resources/js/ui/routeModel.js);
  * aquí solo cambia lo que ve quien NO ejecuta el juego: el título de la pestaña y
@@ -85,6 +87,32 @@ final class HomeController
             "Juega «{$level->title}» en Daino, el juego de ritmo donde cada nivel es una canción. " . implode(' · ', $facts) . '.',
             "/niveles/{$level->id}",
         );
+    }
+
+    /**
+     * `/reto/{code}`: lo que se manda a un amigo (T20). Quien lo recibe lee quién le reta, en
+     * qué canción y cuánto hay que superar. Uno que ya no existe abre la misma página: el
+     * juego dirá qué ha pasado.
+     *
+     * Los buscadores, fuera: el enlace es de quien lo tiene.
+     *
+     * @param array<string, string> $params
+     */
+    public function challenge(Request $req, array $params): Response
+    {
+        $code = $params['code'] ?? '';
+        $c = ChallengeService::headline($code);
+        $page = $c === null
+            ? self::page('Un reto · Daino', self::DESCRIPTION, '/')
+            : self::page(
+                ($c['host'] ?? 'Alguien') . " te reta en «{$c['title']}» · Daino",
+                // Como en el juego: los miles, con punto solo a partir de cinco cifras.
+                'Hay que superar ' . number_format($c['points'], 0, ',', $c['points'] >= 10_000 ? '.' : '') . ' puntos'
+                    . ($c['others'] > 0 ? ' (ya lo ' . ($c['others'] === 1 ? 'ha intentado una persona' : "han intentado {$c['others']} personas") . ')' : '')
+                    . '. Se juega en el navegador, sin instalar nada y sin cuenta.',
+                "/reto/{$code}",
+            );
+        return $page->header('X-Robots-Tag', 'noindex');
     }
 
     private static function catalogPage(): Response

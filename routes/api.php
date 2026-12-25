@@ -59,6 +59,17 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
         $r->get('/levels/{id}/chart', 'Api\\LevelApiController@chart');
         $r->get('/levels/{id}/ranking', 'Api\\LevelApiController@ranking');
         $r->get('/levels/{id}/file',  'Api\\LevelApiController@streamFile');
+
+        // Retar a un amigo (T20): con cuenta y sin ella, también al escribir. Quien no la
+        // tiene se identifica con la clave de su navegador (X-Daino-Key), y lo que se puede
+        // escribir sin cuenta va con tope por conexión (RateLimiter).
+        $r->get('/challenges',                   'Api\\ChallengeApiController@index');
+        $r->post('/challenges',                  'Api\\ChallengeApiController@store');
+        $r->get('/challenges/{code}',            'Api\\ChallengeApiController@show');
+        $r->delete('/challenges/{code}',         'Api\\ChallengeApiController@destroy');
+        $r->post('/challenges/{code}/claim',     'Api\\ChallengeApiController@claim');
+        $r->post('/challenges/{code}/runs',      'Api\\ChallengeApiController@submit');
+        $r->get('/challenges/{code}/runs/{id}',  'Api\\ChallengeApiController@tape');
     });
 
     // -------- Mutación + lectura privada (Bearer obligatorio) --------
