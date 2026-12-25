@@ -255,7 +255,7 @@ label.daino-field__label { cursor: pointer; }
 
 .daino-skin > .px-words { --cell: var(--u1); }
 
-/* Las llamadas de cada era (T18). */
+/* Los que llaman, uno por era (T18). */
 .daino-calls__head {
     display: flex;
     flex-wrap: wrap;
@@ -284,7 +284,11 @@ label.daino-field__label { cursor: pointer; }
     border-bottom: var(--u1) solid transparent;
 }
 
-.daino-calls__lights { --cell: var(--u2); }
+.daino-calls__slot { font: inherit; border-inline: 0; border-top: 0; justify-content: flex-end; }
+button.daino-calls__slot { cursor: pointer; }
+button.daino-calls__slot:hover { background: var(--d-ground); }
+button.daino-calls__slot[aria-pressed="true"] { border-bottom-color: var(--d-spike); }
+.daino-calls__kin { --cell: var(--u2); }
 .daino-calls__era { --cell: var(--u1); color: var(--d-mute); text-align: center; }
 .daino-calls__slot[data-found="true"] .daino-calls__era { color: var(--d-bone); }
 .daino-calls__slot.is-sounding { border-bottom-color: var(--d-spike); }

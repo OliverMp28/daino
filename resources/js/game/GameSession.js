@@ -82,6 +82,7 @@ import { VERDICTS, beatMarksOf, markToExplain } from './systems/beatMarks.js';
 import { createStreak } from './systems/streak.js';
 import { createWake } from './entities/Wake.js';
 import { createFarCallView } from './entities/FarCall.js';
+import { createRiftWave } from './entities/RiftWave.js';
 import { createFarCall, planCalls } from './systems/farCall.js';
 import { createSilentRun, isSilent } from './audio/silence.js';
 import { createBeatMarks } from './entities/BeatMarks.js';
@@ -140,6 +141,8 @@ const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: 
 
 /** Lo que se adelanta el cambio de era al golpe (T17): dos fotogramas de trabajo y el primero de la abertura. */
 const RIFT_LEAD_S = 0.05;
+/** Lo que se queda el nombre de la otra era: en plena carrera no se lee de un vistazo. */
+const RIFT_BANNER_S = 2.6;
 
 /** Seguir dentro de lo mismo (una hilera larga) es un solo choque. */
 const BUMP_GAP_S = 0.25;
@@ -269,7 +272,7 @@ export class GameSession {
         this._riftAway = false;
         this._riftBannerT = 0;
         this._callView = null;
-        this._whisperT = 0;
+        this._riftWave = null;
         /** Solo en una canción que no suena (audio/silence.js). */
         this._silent = null;
         /** Rótulos de la historia de autor (T02.6): instante de canción, texto y duración. */
@@ -456,6 +459,11 @@ export class GameSession {
         layers.gameLayer.addChildAt(this._marks.container, 2);
         this._callView = createFarCallView({ still: this.engine.reducedMotion === true });
         layers.gameLayer.addChildAt(this._callView.container, 0);
+        // La ola de las grietas (T17.6), solo si las hay.
+        if (this._rifts.length > 0) {
+            this._riftWave = createRiftWave();
+            layers.gameLayer.addChildAt(this._riftWave.container, 0);
+        }
 
         // Bursts (polvo de aterrizaje, estallido de muerte) sobre el gameLayer.
         this._bursts = createBurstEmitter(layers.burstLayer ?? layers.gameLayer);
@@ -569,7 +577,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._callView.container, this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...(this.engine.sceneryPrewarm?.() ?? []), ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._callView.container, ...(this._riftWave === null ? [] : [this._riftWave.container]), this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...(this.engine.sceneryPrewarm?.() ?? []), ...this.spawner.prewarm()]);
         }
 
         // Ticker.
@@ -1213,28 +1221,25 @@ export class GameSession {
 
     /** La llamada de lejos (T18): quien llama se prepara, sus luces salen y se quedan esperando. */
     _tickFarCall(t, dt, view) {
-        if (this._whisperT > 0) {
-            this._whisperT -= dt;
-            if (this._whisperT <= 0) this.hud.setCaption?.('');
-        }
         const step = this._calls.tick(t);
         if (step === 'stirs') this.engine.callWorld?.();
         else if (step === 'starts') this._callView.begin(this.engine.getCallSpot?.() ?? null, view);
-        else if (step === 'fades') this._callView.fade();
-        if (step === 'starts' || step === 'note') this._callView.note();
+        else if (step === 'fades') {
+            this._callView.fade();
+            this.engine.endCall?.(false);
+        }
+        if (step === 'starts' || step === 'note') this._callView.note(this.engine.getCallSpot?.() ?? null);
         this._callView.tick(dt, { width: view.width, height: view.height, groundY: view.groundY, phase: this._beatClock.phaseAt(t) });
     }
 
-    /** Cuatro seguidos: te ha oído. */
+    /** Cuatro seguidos: te ha oído, y corre un rato contigo (scenery/Kin.js). */
     _onAnswered(t) {
         this._callView.answered(this._calls.now.answered);
         this._callView.take(this.dino);
         this._songAnswers(t, { open: true });
         this.engine.answerWorld?.(4);
-        if (this._captions.length === 0) {
-            this.hud.setCaption?.('Te ha oído.');
-            this._whisperT = 2.6;
-        }
+        // Quién era y qué se sabe de él lo dice el panel: en plena carrera no se lee.
+        this.engine.endCall?.(true);
         const era = eraOf(this._homeScene)?.id;
         if (era !== undefined && !this._assisted && !this.practice) this._onCallAnswered(era);
         if (this.engine.reducedMotion) return;
@@ -1705,6 +1710,7 @@ export class GameSession {
      */
     _tickRift(t, dt, phase) {
         if (this._rifts.length === 0) return;
+        this._riftWave?.tick(dt, { width: this.engine.getView().width, groundY: this._groundY });
         if (this._riftBannerT > 0) {
             this._riftBannerT -= dt;
             if (this._riftBannerT <= 0 && !this._cleared) this.hud.setBanner?.('');
@@ -1714,10 +1720,16 @@ export class GameSession {
         if (away !== this._riftAway) {
             this._riftAway = away;
             this.engine.crossRift(away);
+            // Que se note donde se está mirando, y se oiga en la propia canción.
+            this._riftWave?.start(this.dino.y + DINO_SIZE.h * 0.5, away ? 1 : 0.6);
+            this._bursts.burst({ x: DINO_CENTER_X, y: this._groundY - 6, count: away ? 20 : 10, color: 0xffd24a, speedMin: 140, speedMax: 420, gravity: 420, lifeS: 0.6, upBias: 0.7 });
+            this._songAnswers(t, { open: true });
             if (away) {
+                this._smashT = 0;
+                this._smashKick = SMASH_FX.kickPx * 1.5;
                 this.hud.setBanner?.(eraOf(resolveScene(this._homeScene.rift.to))?.label ?? '');
                 this._attemptBanner = false;
-                this._riftBannerT = 1.5;
+                this._riftBannerT = RIFT_BANNER_S;
             }
             return;
         }
@@ -1750,6 +1762,7 @@ export class GameSession {
         this._skyEpilogue = null;
         this.engine.clearVeil?.();
         this.engine.clearRift?.();
+        this.engine.clearCall?.();
         if (this._ticker && this._tickFn) {
             this._ticker.remove(this._tickFn);
             this._tickFn = null;
@@ -1783,6 +1796,8 @@ export class GameSession {
         if (this._tunnel) this._tunnel.dispose();
         this._callView?.dispose();
         this._callView = null;
+        this._riftWave?.dispose();
+        this._riftWave = null;
         if (this._fossils) this._fossils.dispose();
         this._fossils = null;
         if (this._mount) this._mount.dispose();

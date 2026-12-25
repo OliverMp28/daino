@@ -15,7 +15,7 @@
 
 import { PIXEL_SCALE, WORLD_VIEW } from '../config.js';
 import { BAR_TONES } from '../entities/scenery/barTones.js';
-import { BALLOON_CAST, CITY_CAST, CITY_LAND } from '../entities/scenery/cityPlan.js';
+import { CITY_CAST, CITY_LAND } from '../entities/scenery/cityPlan.js';
 import { ICE_HERD, ICE_LAND } from '../entities/scenery/glacierPlan.js';
 import { INK_TONES, LAND_CELL } from '../entities/scenery/landKit.js';
 import { landMist } from '../entities/scenery/landLight.js';
@@ -263,12 +263,13 @@ export const LAYER_BACKDROPS = Object.freeze({
     seaLife: (def) => castBackdrop(def.params.cast === 'oneDay' ? ONE_DAY_SEA_LIFE : COAST_SEA_LIFE)(),
     city: landBackdrop(CITY_LAND),
     cityFolk: castBackdrop(CITY_CAST),
-    balloon: castBackdrop(BALLOON_CAST),
     /** Chispas que caen por encima de los tejados, como las estrellas. */
     fireworks: () => null,
     titan: castBackdrop(TITAN_CAST),
     /** La Gran Roca y su resplandor: luces locales, como el sol (un obstáculo las cruza en décimas). */
     rock: () => null,
+    /** Quien llama (T18.7): uno solo, la mitad de grande que el Dino, perfilado, y unos segundos. */
+    kin: () => null,
     /** Siempre por encima de lo que se juega (`clearancePx`, con su propio test). */
     clouds: () => null,
     /** Silueta fina, del color de las montañas, que sale por encima de donde vuela el ptero. */

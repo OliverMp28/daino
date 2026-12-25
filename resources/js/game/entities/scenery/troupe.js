@@ -8,7 +8,7 @@
 
 import { createBeats } from './storyBeats.js';
 import { createWalker, walk } from './walker.js';
-import { FAR_CALL, VOICE } from './voice.js';
+import { VOICE } from './voice.js';
 
 /** Lo que dura una respuesta a la racha, lo que tarda el último en contestar (cada uno a su fase) y su brinco. */
 export const GREET = Object.freeze({ lengthS: 0.9, lateS: 0.35, hopS: 0.42 });
@@ -39,18 +39,6 @@ export function createTroupe(cast, widthOf) {
     const stage = { beat: beats.id, s: 0, W: 0, ground: 0, clock: 0, people, until: null };
     const want = { x: 0, pose: 'stand', gait: 'walk', face: 0, firm: false, place: false, sight: 1, air: false, up: null, hop: 0, voice: false, busy: false };
     let askedAt = -Infinity;
-    /** Quien hace la llamada de lejos, y desde cuándo. */
-    let caller = null;
-    let calledAt = -Infinity;
-
-    /** Levanta la cabeza y llama, si no está en mitad de algo. */
-    function callFar(p) {
-        const t = stage.clock - calledAt;
-        if (p !== caller || want.busy || t < FAR_CALL.aheadS - FAR_CALL.poseS || t > FAR_CALL.aheadS + FAR_CALL.holdS) return;
-        want.pose = cast.caller.pose;
-        want.firm = true;
-        want.voice = t >= FAR_CALL.aheadS && cast.voice?.[p.actor.who] !== undefined;
-    }
 
     /** Contesta a la racha: su postura o su brinco, si no está en mitad de algo. */
     function greetBack(p) {
@@ -79,7 +67,6 @@ export function createTroupe(cast, widthOf) {
             want.hop = 0;
             p.actor.act(stage, want, p);
             greetBack(p);
-            callFar(p);
             p.busy = want.busy;
             walk(p, want, { dt, ground: stage.ground, strides: cast.strides[p.actor.who], slack: cast.slack * stage.W, settle, hidden: p.hidden });
             p.hop = want.hop;
@@ -117,17 +104,6 @@ export function createTroupe(cast, widthOf) {
         },
         answer() {
             askedAt = stage.clock;
-        },
-        /**
-         * Va a haber una llamada: la hace el primero del reparto que esté a la vista y libre.
-         * @returns {object | null}  Quién, o null si no hay nadie.
-         */
-        call() {
-            const free = (p) => !p.hidden && !p.busy && p.x + p.w / 2 > stage.W * 0.08 && p.x + p.w / 2 < stage.W * 0.94;
-            caller = null;
-            for (const who of cast.caller?.who ?? []) caller ??= people.find((p) => p.actor.who === who && free(p)) ?? null;
-            calledAt = stage.clock;
-            return caller;
         },
     };
 }

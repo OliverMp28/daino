@@ -4,6 +4,7 @@
 //
 // Cada respuesta echa a volar un grupo desde detrás de las crestas, en la dirección del
 // Dino. Van por encima de lo que se juega y en el color de las montañas cercanas: siluetas.
+// Con `everyS` cruzan además por su cuenta (la Ciudad), y entonces entran por la izquierda.
 
 import { Container, Sprite } from 'pixi.js';
 import { artSheet } from '../../assets/pixelart.js';
@@ -21,8 +22,11 @@ const BEAT = Object.freeze(['up', 'flat', 'down', 'flat']);
 /** Grupos a la vez y pájaros de cada uno; de dónde salen y cómo suben (unidades de mundo). */
 const FLOCK = Object.freeze({ groups: 3, birds: 7, from: 118, climb: 62, speed: [120, 165], flapS: 0.11, lifeS: 9, fadeS: 0.5 });
 
+/** Las que cruzan por su cuenta: a qué altura entran, y cuándo pasa la primera bandada (s). */
+const CROSSING = Object.freeze({ up: 300, climb: 12, firstS: 3 });
+
 /**
- * @param {{ id: string }} def
+ * @param {{ id: string, params?: { everyS?: number } }} def
  * @param {{ width: number, height: number, groundY: number, still?: boolean }} view
  */
 export function createFlockLayer(def, view) {
@@ -31,6 +35,8 @@ export function createFlockLayer(def, view) {
     let W = view.width;
     let groundY = view.groundY;
     let seq = 0;
+    const everyS = def.params?.everyS ?? null;
+    let nextS = CROSSING.firstS;
     const groups = Array.from({ length: FLOCK.groups }, () => ({
         t: Infinity,
         birds: Array.from({ length: FLOCK.birds }, () => {
@@ -43,19 +49,19 @@ export function createFlockLayer(def, view) {
         }),
     }));
 
-    function launch(g) {
+    function launch(g, crossing = false) {
         const k = seq++;
         g.t = 0;
-        const x0 = W * (0.2 + 0.5 * hash01(k, 61));
+        const x0 = crossing ? -20 : W * (0.2 + 0.5 * hash01(k, 61));
         const vx = FLOCK.speed[0] + (FLOCK.speed[1] - FLOCK.speed[0]) * hash01(k, 62);
         g.birds.forEach((b, i) => {
             const r = (n) => hash01(k * 31 + i, n);
             // En cuña: el primero, delante; los demás, detrás a un lado y a otro.
             const row = Math.ceil(i / 2);
             b.x0 = x0 - row * 26 + r(63) * 10;
-            b.up = FLOCK.from + (i % 2 ? 1 : -1) * row * 13 + r(64) * 8;
+            b.up = (crossing ? CROSSING.up : FLOCK.from) + (i % 2 ? 1 : -1) * row * 13 + r(64) * 8;
             b.vx = vx * (0.96 + 0.08 * r(65));
-            b.climb = FLOCK.climb * (0.85 + 0.3 * r(66));
+            b.climb = (crossing ? CROSSING.climb : FLOCK.climb) * (0.85 + 0.3 * r(66));
             b.phase = r(67) * 4;
             b.lateS = row * 0.09;
         });
@@ -64,6 +70,11 @@ export function createFlockLayer(def, view) {
     return {
         container,
         tick(dt) {
+            if (everyS !== null && view.still !== true && (nextS -= dt) <= 0) {
+                nextS = everyS;
+                const idle = groups.find((g) => g.t === Infinity);
+                if (idle) launch(idle, true);
+            }
             for (const g of groups) {
                 if (g.t === Infinity) continue;
                 g.t += dt;

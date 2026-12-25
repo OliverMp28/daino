@@ -1,5 +1,5 @@
 // La Ciudad y la Tormenta en la portada de un nivel (T12.3): el museo con su esqueleto,
-// el letrero del dinosaurio, el globo, los fuegos y el que duerme (coverLand.js).
+// el letrero del dinosaurio, los fuegos y el que duerme (coverLand.js).
 
 import { CITY_LIGHT, cityFolkColors } from '../../game/entities/scenery/cityLight.js';
 import { FIREWORKS } from '../../game/entities/scenery/cityHours.js';
@@ -31,9 +31,6 @@ const HOUSE = ['bbbbbbbbbbbbbbb', 'bGKbGGbKGbGGbKb', 'bbbbbbbbbbbbbbb', 'bKGbGKb
 const TREE = ['..PPP..', '.PPPPP.', 'PPPPPPP', '.PPPPP.', '...b...', '...b...', '...b...'];
 /** Un vagón, de abajo arriba. */
 const TRAIN_CAR = ['TTTTTTTTTTTTTT', 'RRRRRRRRRRRRRR', 'TGGTGGTGGTGGTT', '.TTTTTTTTTTTT.'];
-/** El globo: uno como Daino, hinchado, con su bufanda y sus cuerdas. */
-const BALLOON = ['......LLLLLL..', '.....LHHHHHHL.', '.....LHHEHHHHL', '.....LHHHHHHHL', '.LL..LHHHHLLL.', 'LHHL.RRRRRL...', 'LHHHLHHHHHL...', 'LHHHHHHHHHHL..', '.LHHHHHHHHHL..', '.LhHHHHHHHL...', '..LhhhhhhhL...', '..LhhLLhhL....', '...LL..LL.....', '...e....e.....', '..e......e....', '..e......e....', '.e........e...'];
-
 const INKS = { S: 'stone', s: 'wall', z: 'wall', R: 'cloth', r: 'cloth', G: 'glow', g: 'glow', K: 'dark', b: 'brick', P: 'leaf', C: 'sign', N: 'neon', M: 'steel' };
 
 const avenue = landCover({
@@ -77,15 +74,6 @@ export function paintTrainCover(ctx, layer, put) {
     const inks = { T: c.train, R: c.scarf, G: c.pane };
     const x0 = ctx.viewX + 8 + ((ctx.pan * 5) % 31);
     for (const off of [0, 15]) stampOn((dx, up) => put(ctx, dx, ctx.groundRow - 1 - up, inks[TRAIN_CAR[up - 16][dx - x0 - off]]), [...TRAIN_CAR].reverse(), x0 + off, 16);
-}
-
-export function paintBalloonCover(ctx, layer, put) {
-    const c = cityFolkColors(ctx.state);
-    const inks = { H: c.skin, h: c.skinShade, R: c.scarf, E: c.line, L: c.line, e: c.line };
-    const x0 = ctx.viewX + 56 + (ctx.pan % 19);
-    BALLOON.forEach((row, y) => [...row].forEach((ch, x) => {
-        if (ch !== '.') put(ctx, x0 + x, ctx.groundRow - 47 + y, inks[ch], ch === 'e' ? 0.6 : 1);
-    }));
 }
 
 /** Los fuegos, abiertos. */

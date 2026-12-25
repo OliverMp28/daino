@@ -7,18 +7,14 @@ import { readFileSync } from 'node:fs';
 
 import { CALL } from '../../resources/js/game/audio/motif.js';
 import { SILENT_SONG, createSilentRun, isSilent } from '../../resources/js/game/audio/silence.js';
+import { ALL_KIN_LINE, KIN, kinRows, outlinedRows } from '../../resources/js/game/assets/kin.js';
+import { PALETTE } from '../../resources/js/game/assets/palette.js';
 import { OUTFITS } from '../../resources/js/game/assets/outfits.js';
 import { mountRows } from '../../resources/js/game/entities/mountArt.js';
 import { FALLEN_AT, fallenAt, fallenRows, insideOf, setFallen } from '../../resources/js/game/entities/scenery/fallen.js';
 import { ICE_HERD, ICE_LAND } from '../../resources/js/game/entities/scenery/glacierPlan.js';
 import { mammothRows } from '../../resources/js/game/entities/scenery/mammothArt.js';
-import { CITY_CAST } from '../../resources/js/game/entities/scenery/cityPlan.js';
-import { COAST_SEA_LIFE } from '../../resources/js/game/entities/scenery/piratePlan.js';
-import { TITAN_CAST } from '../../resources/js/game/entities/scenery/titanPlan.js';
-import { LAND_CELL } from '../../resources/js/game/entities/scenery/landKit.js';
-import { createTroupe } from '../../resources/js/game/entities/scenery/troupe.js';
-import { VALLEY_CAST } from '../../resources/js/game/entities/scenery/valleyPlan.js';
-import { FAR_CALL } from '../../resources/js/game/entities/scenery/voice.js';
+import { KIN_MOVE, createKinWalk } from '../../resources/js/game/entities/scenery/kinPlan.js';
 import { FIND_IDS, callFind } from '../../resources/js/game/finds.js';
 import { ERAS, eraOf } from '../../resources/js/game/scenes/eras.js';
 import { SCENES, sceneCycle } from '../../resources/js/game/scenes/registry.js';
@@ -107,40 +103,77 @@ test('cuatro golpes seguidos la contestan; uno perdido vacía las luces, y se pu
     assert.equal(call.tick(90), null);
 });
 
-test('quien llama está a la vista en cada era, y llama con lo suyo', () => {
-    // El hielo y la Prehistoria: alguien del reparto levanta la cabeza y se queda así.
-    for (const [cast, hour] of [[ICE_HERD, 15.5], [VALLEY_CAST, 15.5]]) {
-        const troupe = createTroupe(cast, (who) => cast.rows(who, cast.poses[who][0])[0].length * LAND_CELL);
-        const view = { W, ground: 12 };
-        for (let i = 0; i < 90; i++) troupe.advance(hour, 1 / 30, view);
-        const who = troupe.call();
-        assert.ok(who !== null, `${cast.id}: no hay nadie`);
-        assert.ok(cast.caller.mouth[who.actor.who] !== undefined);
-        for (let t = 0; t < FAR_CALL.aheadS + 0.5; t += 1 / 30) troupe.advance(hour, 1 / 30, view);
-        assert.equal(who.pose, cast.caller.pose);
-        assert.ok(cast.poses[who.actor.who].includes(cast.caller.pose));
-        for (let t = 0; t < FAR_CALL.holdS + 1; t += 1 / 30) troupe.advance(hour, 1 / 30, view);
-        // Y luego sigue con lo suyo.
-        assert.ok(who.pose !== cast.caller.pose || cast.id === 'valley', cast.id);
+/** Quien llama, durante `seconds`. @returns lo que ha pasado en cada paso. */
+function follow(walk, seconds, view = { W, flow: 14 }) {
+    const seen = [];
+    for (let t = 0; t < seconds; t += 1 / 60) {
+        const { state, x, v, face, moving } = walk.advance(1 / 60, view);
+        seen.push({ t, state, x, v, face, moving });
     }
-    // El tren entra cuando lo llaman, y la ballena salta con la primera luz.
-    const out = { x: 0, pose: '', up: 0, hop: 0 };
-    const train = CITY_CAST.actors[0];
-    train.at(15, W, out, 20, Infinity, 0, Infinity);
-    assert.ok(out.x < -W, 'a los 20 s no pasa ninguno');
-    train.at(15, W, out, 20, Infinity, 0, 0);
-    assert.ok(out.x >= W - 1, 'entra por el borde, no aparece en medio');
-    train.at(15, W, out, 20 + FAR_CALL.aheadS, Infinity, 0, FAR_CALL.aheadS);
-    assert.ok(out.x > W * 0.4 && out.x < W * 0.8, `con la primera luz va por ${out.x}`);
-    // Uno que ya estaba pasando no da un salto.
-    train.at(15, W, out, 7, Infinity, 0, Infinity);
-    const before = out.x;
-    train.at(15, W, out, 7, Infinity, 0, 0.01);
-    assert.equal(out.x, before);
-    const whale = COAST_SEA_LIFE.actors.at(-1);
-    whale.at(15, W, out, 0, Infinity, 0, FAR_CALL.aheadS);
-    assert.ok(out.x > 0 && out.x < W && out.pose.startsWith('breach'));
-    assert.ok(TITAN_CAST.poses.titan.includes(TITAN_CAST.caller.pose));
+    return seen;
+}
+
+test('en cada era que llama hay alguien, y cada uno es distinto', () => {
+    assert.deepEqual(Object.keys(KIN).sort(), ERAS.map((e) => e.id).sort());
+    for (const scene of Object.values(SCENES)) {
+        const layers = scene.layers.filter((l) => l.type === 'kin');
+        assert.equal(layers.length, scene.call === undefined ? 0 : 1, scene.id);
+        if (layers.length === 0) continue;
+        const { who, footing } = layers[0].params;
+        assert.equal(who, eraOf(scene).id, scene.id);
+        assert.ok(footing === undefined || scene.layers.some((l) => l.id === footing), `${scene.id}: no hay por dónde andar`);
+    }
+    const all = Object.values(KIN);
+    for (const field of ['name', 'line', 'light']) assert.equal(new Set(all.map((k) => k[field])).size, all.length, field);
+    assert.ok(all.every((k) => k.line.length <= 80) && ALL_KIN_LINE.length <= 110, 'en el panel de un móvil no cabe más');
+    for (const id of Object.keys(KIN)) for (const pose of ['dinoRunA', 'dinoRunB', 'dinoRoarA', 'dinoJump']) {
+        const rows = outlinedRows(kinRows(id, pose));
+        assert.ok(rows.every((r) => r.length === rows[0].length), `${id} ${pose}`);
+        const inks = new Set(rows.join(''));
+        for (const c of inks) assert.ok(c === '.' || c in PALETTE, `${id}: el color ${c}`);
+        // Ni blanco como Daino, ni del rosa de lo que mata.
+        for (const c of ['W', 'P', 'p', 'Z']) assert.ok(!inks.has(c), `${id} ${pose}: ${c}`);
+    }
+});
+
+test('quien llama entra por el borde, espera donde se le ve y no se va por sorpresa', () => {
+    for (const flow of [8, 14, 40, 60]) {
+        const walk = createKinWalk(24);
+        assert.equal(walk.advance(1, { W, flow }).state, 'gone');
+        walk.call();
+        const came = follow(walk, R.aheadS + 0.05, { W, flow });
+        assert.ok(came[0].x < 0, 'no aparece de la nada');
+        assert.ok(came.at(-1).x > W * 0.12, `con la primera luz ya se le ve (${came.at(-1).x})`);
+        const waited = follow(walk, R.waitS, { W, flow });
+        assert.ok(waited.slice(120).every((p) => p.x > W * 0.25 && p.x < W * 0.45), `suelo a ${flow}: se lo lleva el mundo`);
+        // Le contestan: corre con Daino un buen rato, a su paso y mirando hacia donde va.
+        walk.answer(true);
+        const ran = follow(walk, 20, { W, flow });
+        const along = ran.filter((p) => p.state === 'along');
+        assert.ok(along.length / 60 > 5 && along.length / 60 < 12, `${along.length / 60} s`);
+        assert.ok(along.slice(30).every((p) => p.face === 1 && p.moving));
+        assert.ok(along.at(-1).x > W, 'se pierde por la derecha');
+        assert.equal(ran.at(-1).state, 'gone');
+        for (const list of [came, waited, ran]) for (let i = 1; i < list.length; i++) if (list[i].state !== 'gone') assert.ok(Math.abs(list[i].x - list[i - 1].x) <= KIN_MOVE.comes / 60 + 0.01, 'da un salto');
+    }
+});
+
+test('si nadie le contesta se da la vuelta; y otro intento empieza sin él', () => {
+    const walk = createKinWalk(24);
+    walk.call();
+    follow(walk, 8);
+    walk.cheer();
+    assert.equal(walk.me.hop, 0, 'solo brinca quien va con Daino');
+    walk.answer(false);
+    const left = follow(walk, 12);
+    assert.ok(left.slice(40, 120).every((p) => p.face === -1 && p.v < 0));
+    assert.equal(left.at(-1).state, 'gone');
+    walk.answer(true);
+    assert.equal(walk.me.state, 'gone', 'a quien ya se ha ido no se le contesta');
+    walk.call();
+    follow(walk, 2);
+    walk.clear();
+    assert.equal(walk.advance(1 / 60, { W, flow: 14 }).state, 'gone');
 });
 
 test('lo encontrado es de quien lo encontró, no se pierde y lo del servidor se suma', () => {

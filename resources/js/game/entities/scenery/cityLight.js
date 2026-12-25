@@ -30,33 +30,20 @@ export const CITY_LIGHT = createLandLight({
 });
 
 const tmp = CITY_LIGHT.create();
-const folk = Object.fromEntries(['bone', 'train', 'pane', 'belly', 'skin', 'skinShade', 'skinDeep', 'scarf', 'line'].map((m) => [m, [0, 0, 0]]));
+const folk = Object.fromEntries(['bone', 'train', 'pane', 'scarf'].map((m) => [m, [0, 0, 0]]));
 const mix = (a, b, k, out) => {
     for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k;
     return out;
 };
 const BONE = [0.94, 0.95, 0.88];
-const WHITE = [1, 1, 1];
-/** La tela del globo. */
-const SKIN = [0.36, 0.76, 0.5];
-const BELLY = [0.72, 0.9, 0.56];
 
-/** El esqueleto, el tren y el globo, a una hora. */
+/** El esqueleto y el tren, a una hora. */
 export function cityFolkColors(state) {
     CITY_LIGHT.colors(state, 0.06, tmp);
     // El hueso guarda su blanco de noche: es a quien hay que ver.
     mix(tmp.stone, BONE, 0.88, folk.bone);
     mix(tmp.stone, tmp.steel, 0.35, folk.train);
     mix(tmp.glow, tmp.glow, 0, folk.pane);
-    // La tela del globo a la luz de la hora: de noche le llega la de la calle.
-    mix(tmp.stone, WHITE, 0.3, folk.line);
-    for (let i = 0; i < 3; i++) {
-        folk.skin[i] = SKIN[i] * folk.line[i];
-        folk.belly[i] = BELLY[i] * folk.line[i];
-    }
-    mix(folk.skin, tmp.dark, 0.24, folk.skinShade);
-    mix(folk.skin, tmp.dark, 0.44, folk.skinDeep);
     mix(tmp.cloth, tmp.cloth, 0, folk.scarf);
-    mix(tmp.dark, tmp.steel, 0.12, folk.line);
     return folk;
 }

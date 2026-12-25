@@ -675,6 +675,8 @@ function shootRift(which) {
 function showEra(away) {
     if (rift === null || rift.away === away) return;
     rift.away = away;
+    // Quien corría al lado se queda en su era.
+    rift.near.clearCall();
     scenery = away ? rift.far : rift.near;
     scene = away ? rift.to : rift.home;
     rift.near.container.visible = !away;
@@ -1244,6 +1246,16 @@ export function callWorld() {
     scenery?.call();
 }
 
+/** Se ha contestado a quien llamaba, o se le ha dejado pasar. @param {boolean} heard */
+export function endCall(heard) {
+    scenery?.endCall(heard);
+}
+
+/** Empieza o acaba un intento: no hay nadie llamando. */
+export function clearCall() {
+    for (const s of sceneries()) s.clearCall();
+}
+
 /** De dónde sale esa llamada, o null si no se ve a nadie. */
 export function getCallSpot() {
     return scenery?.callSpot() ?? null;
@@ -1266,6 +1278,8 @@ function getApi() {
         speedBurst,
         answerWorld,
         callWorld,
+        endCall,
+        clearCall,
         getCallSpot,
         setFallen,
         setMenuSky,

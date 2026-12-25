@@ -54,6 +54,7 @@ import { mergeBest } from '../storage/localBests.js';
 import { myBests } from './myBests.js';
 import { createMenuLife } from './menuLife.js';
 import { followMyDino, keepFind, myDinoLook, myFalls, myFinds, myFossils } from './myDino.js';
+import { KIN } from '../game/assets/kin.js';
 import { callFind } from '../game/finds.js';
 import { ERAS } from '../game/scenes/eras.js';
 import { OUTFITS, outfitsWon } from '../game/assets/outfits.js';
@@ -642,7 +643,7 @@ async function handlePlayRequest(request) {
         attempt: 0,
         /** Ropa conseguida con los fósiles de este intento, aún sin anunciar (T14). */
         won: [],
-        /** La era de la llamada que se ha contestado por primera vez en este intento (T18). */
+        /** A quién se ha contestado en este intento (T18): su era, y si es la primera vez. */
         heard: null,
         practice,
         sections: loaded.chart.events.filter((e) => e.type === 'section'),
@@ -719,7 +720,7 @@ function startAttempt() {
             if (myFossils.add(run.catalogLevelId, id)) run.won.push(...outfitsWon(before, before + 1));
         },
         onCall: (era) => {
-            if (keepFind(callFind(era))) run.heard = era;
+            run.heard = { era, first: keepFind(callFind(era)) };
         },
         attempt: run.attempt,
         showControls: practice === null && countRunAndShouldHint(),
@@ -872,9 +873,10 @@ function handleGameState(ev) {
     run.heard = null;
     const answered = ERAS.filter((e) => myFinds.has(callFind(e.id))).length;
     // El panel enseña una cosa cada vez.
-    if (reward !== null && (heard !== null || (kind === 'collision' && getAutoRetry()))) showToast(`Ropa nueva para tu Dino: ${OUTFITS[reward].label}.`, 'info');
+    const told = heard !== null && (heard.first || reward === null);
+    if (reward !== null && (told || (kind === 'collision' && getAutoRetry()))) showToast(`Ropa nueva para tu Dino: ${OUTFITS[reward].label}.`, 'info');
     if (kind === 'collision' && getAutoRetry()) {
-        if (heard !== null) showToast(`Has contestado a la llamada. Mírala en «Tu Dino» (${answered} de ${ERAS.length}).`, 'info');
+        if (heard?.first) showToast(`${KIN[heard.era].name} te ha oído: ${answered} de ${ERAS.length}. Mira «Tu Dino».`, 'info');
         // Practicando, el reintento es del tramo: vuelve al punto de control.
         void retry(run.practice !== null ? { ...run.practice, checkpoint } : null);
         return;
@@ -898,7 +900,7 @@ function handleGameState(ev) {
         onBeat: detail.onBeat ?? null,
         habit: detail.habit ?? null,
         fossils: detail.fossils ?? null,
-        reward: heard !== null ? { call: `${ERAS.find((e) => e.id === heard).label}: ${answered} de ${ERAS.length}` } : reward === null ? null : { id: reward, label: OUTFITS[reward].label },
+        reward: told ? { call: { id: heard.era, got: answered, of: ERAS.length } } : reward === null ? null : { id: reward, label: OUTFITS[reward].label },
         lesson: detail.lesson && countLesson(detail.lesson.id) ? detail.lesson : null,
         checkpointSec: checkpoint?.at ?? null,
         // Invitado del portal: se le dice que su marca solo queda en este navegador.

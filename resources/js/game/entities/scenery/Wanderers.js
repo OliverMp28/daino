@@ -4,7 +4,7 @@
 // Dónde está cada uno y qué hace lo dice su reparto (`cast`), de una de dos maneras:
 //
 //   por la HORA del cielo (`at`), que pone la estructura de la canción (skyClock.js): lo que
-//   flota o pasa de largo (un barco, un globo, el que duerme en la Tormenta);
+//   flota o pasa de largo (un barco, un tren, el que duerme en la Tormenta);
 //
 //   por MOMENTOS (`beats` y `act`, T12.9): cada uno empieza a su hora, pero quien pisa el
 //   suelo va a su paso y en segundos de verdad (troupe.js, walker.js). Con la hora sola, una
@@ -20,7 +20,7 @@ import { LAND_CELL } from './landKit.js';
 import { breather } from './prepare.js';
 import { facingOf } from './facing.js';
 import { GREET, createTroupe } from './troupe.js';
-import { FAR_CALL, VOICE, VOICE_ROWS, voiceArc } from './voice.js';
+import { VOICE, VOICE_ROWS, voiceArc } from './voice.js';
 
 /**
  * @typedef {object} Cast
@@ -54,9 +54,6 @@ import { FAR_CALL, VOICE, VOICE_ROWS, voiceArc } from './voice.js';
  * @property {number} [parallax]  A qué paso se va el suelo que pisan (el del plano que los lleva).
  * @property {{ tone: string } & Record<string, readonly [number, number]>} [voice]  Quién llama
  *   (voice.js): de dónde le sale, en celdas desde su centro y desde sus pies, y de qué color.
- * @property {{ who: ReadonlyArray<string>, pose?: string, mouth: Record<string, readonly [number, number]> }} [caller]
- *   Quién hace aquí la llamada de lejos (T18), por orden; con qué postura, y de dónde le sale
- *   (como `voice`). Quien solo aparece para llamar lo lee en el último argumento de `at`.
  */
 
 /** Cuánto se aclara la voz sobre el color de donde sale: es una luz fina y se tiene que ver de noche. */
@@ -125,9 +122,6 @@ export function wanderersLayer(cast) {
         /** Cuándo se pidió la última respuesta, y cuántas van. */
         let askedAt = -Infinity;
         let asked = 0;
-        /** Quien hace la llamada de lejos, y desde cuándo. */
-        let caller = null;
-        let calledAt = -Infinity;
 
         /** Contesta: su postura o su brinco, si toca y está a la vista. */
         function greetBack(p) {
@@ -205,9 +199,8 @@ export function wanderersLayer(cast) {
             for (const p of people) {
                 spot.up = null;
                 spot.hop = 0;
-                p.actor.at(hour, W, spot, clock, clock - askedAt, asked, clock - calledAt);
+                p.actor.at(hour, W, spot, clock, clock - askedAt, asked);
                 greetBack(p);
-                if (p === caller && cast.caller.pose !== undefined && clock - calledAt > FAR_CALL.aheadS - FAR_CALL.poseS && clock - calledAt < FAR_CALL.aheadS + FAR_CALL.holdS) spot.pose = cast.caller.pose;
                 let pose = spot.pose;
                 const walks = pose === 'walk' || pose === 'run';
                 const frames = walks ? 4 : cast.cycles?.[pose] ?? 0;
@@ -259,25 +252,6 @@ export function wanderersLayer(cast) {
                 askedAt = clock;
                 asked++;
                 troupe?.answer();
-            },
-            /** Va a haber una llamada de lejos (T18). @returns {boolean}  Si aquí hay quien la haga. */
-            call() {
-                if (cast.caller === undefined) return false;
-                calledAt = clock;
-                if (troupe !== null) {
-                    const k = troupe.people.indexOf(troupe.call());
-                    caller = people[k] ?? null;
-                } else {
-                    // El último del reparto que sea quien llama: el que sale solo para eso.
-                    caller = people.findLast((p) => cast.caller.who.includes(p.actor.who)) ?? null;
-                }
-                return caller !== null;
-            },
-            /** De dónde sale ahora mismo esa llamada, en unidades de mundo; null si no se le ve. */
-            callSpot() {
-                if (caller === null || caller.at === null || caller.at === undefined) return null;
-                const [dx, up] = cast.caller.mouth[caller.actor.who];
-                return { x: caller.at + caller.w / 2 + Math.sign(caller.sprites[0].scale.x) * (cast.faces?.[caller.actor.who] ?? 1) * dx * LAND_CELL, y: caller.feet - up * LAND_CELL };
             },
             setVisible(id, on) {
                 if (id === def.id) container.renderable = on;

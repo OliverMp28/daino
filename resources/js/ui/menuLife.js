@@ -17,7 +17,7 @@ export const MENU_LIFE = Object.freeze({
     nightHour: 27.9,
     /** De madrugada tiene sueño. */
     late: Object.freeze([0, 6]),
-    restAfterS: 25,
+    restAfterS: 20,
     /** Desde cuántos días sin jugar, y cuándo se va el gris aunque no se toque nada. */
     awayDays: 12,
     awayS: 9,

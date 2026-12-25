@@ -102,7 +102,8 @@ En los grandes cambios de la canción el cielo se rasga y se sigue corriendo en 
   - **Cada obstáculo va vestido de la era en que se le va a encontrar**, así que los de la otra asoman un poco antes de que el cielo se abra.
   - Si se choca allí, se choca allí; al reintentar se vuelve a empezar en casa. Practicando desde un punto que cae en una visita, se empieza ya en ella.
 - [x] **T17.4 Que no pese.** Nunca se pintan dos mundos a la vez: lo que se va es una foto. La otra era se monta escondida al empezar el nivel, y solo si esa canción tiene grietas. Sin ellas: con movimiento reducido, con los efectos al mínimo y en un equipo que ya va justo, que se queda en su era.
-- [ ] **T17.5 Con el user.** ¿Sorprende o despista? ¿Se entiende que es un viaje y no un fallo? ¿Apetece que haya más, o menos?
+- [x] **T17.5 Con el user** (25 dic 2026). Gusta y no distrae, pero quien salta mira al Dino: nota que algo ha pasado y no siempre qué, y a veces no llega a leer el nombre de la era. En un equipo que va justo sigue sin haber grietas, decidido con el user.
+- [x] **T17.6 Que se sienta sin mirar al fondo** (`entities/RiftWave.js`). En el golpe, un aro de luz se abre desde el Dino y el suelo se enciende a los dos lados, con chispas, un golpe de cámara y la propia canción que se abre. (Con solo el suelo, el user no lo notó.) Sale de él y no de la derecha: una luz que viene se lee como algo que esquivar. El nombre de la era dura 2,6 s en vez de 1,5.
 
 **En los oficiales:** Sugar Red 0:29, HOPE 0:27 (en el clímax, montado en el mamut), Running With the Wolves 0:59 y 1:40, Dawn of Faith 0:44 y What's Up Danger 0:41 y 1:41. Mi Fiesta (solo en local), 1:55.
 
@@ -119,7 +120,9 @@ Cosas que se descubren jugando. Aquí va lo que hace falta para mantenerlas, no 
 - [x] **T18.3 El paisaje se acuerda** (`scenery/fallen.js`, `storage/localFalls.js`). Hay detalles en el hielo, en la vitrina del museo y en el mar que dependen de quién juega y de cuánto ha jugado. Todo queda en su navegador.
 - [x] **T18.4 El menú sabe qué hora es** (`ui/menuLife.js`). De noche es de noche, con la luna de ese día; el Dino se cansa de esperar; sin internet vuelve el desierto, y tras muchos días sin jugar el gris ha avanzado y se va al tocar algo. No quita nada: el menú funciona igual en todos los casos.
 - [x] **T18.5 Una canción en silencio** (`audio/silence.js`) también es un nivel.
-- [ ] **T18.6 Con el user.** ¿Se ven las luces y se entiende que se pueden contestar sin que nadie lo diga? ¿Son demasiado fáciles? ¿Se nota lo del paisaje, o hay que saberlo?
+- [x] **T18.6 Con el user** (25 dic 2026). Las luces se ven y se entiende solo que hay que contestarlas. Pero el «Te ha oído» en plena carrera no se lee, y al leerlo la pregunta era «¿quién?» y «¿para qué?». Lo del hielo se ve sin buscarlo. El Dino del menú se sienta a los 20 s en vez de a los 25.
+- [x] **T18.7 Quien llama es alguien** (`assets/kin.js`, `entities/scenery/Kin.js`). Uno en cada era, como Daino, con su nombre, sus colores y una luz: entra por detrás, llama, espera, y si se le contesta brinca y corre un rato en la misma dirección; si no, se da la vuelta. Quién es y qué se sabe de él lo dice el panel, y se queda en «Tu Dino». Los animales ya no llaman; siguen contestando a la racha.
+- [ ] **T18.8 Con el user.** ¿Se entiende quién es cada uno? ¿Apetece encontrar a los cuatro?
 
 **En los oficiales, la llamada:** Time 0:14 y 0:41, HOPE 0:09, Running With the Wolves 0:09 y 0:35, Dawn of Faith 2:36, Sugar Red 0:16 y What's Up Danger 0:08, 1:24 y 2:02. Se pueden encontrar las cuatro.
 

@@ -19,7 +19,7 @@ import { hexToRgb } from '../../game/scenes/color.js';
 import { createSkyState, seaColorAt, skyColorAt, skyStateAt } from '../../game/scenes/skyModel.js';
 import { hash01, ridgeHeights } from '../../game/entities/scenery/ridgeShape.js';
 import { WINDOW_STEPS, buildingWindows, facadeTint, skylineBuildings } from '../../game/entities/scenery/skylineShape.js';
-import { paintBalloonCover, paintCityCover, paintFireworksCover, paintTitanCover, paintTrainCover } from './coverCity.js';
+import { paintCityCover, paintFireworksCover, paintTitanCover, paintTrainCover } from './coverCity.js';
 import { paintCoveCover, paintFleetCover, paintSeaLifeCover } from './coverCove.js';
 import { paintGlacierCover, paintHerdCover } from './coverGlacier.js';
 import { paintDinosaurCover, paintRockCover, paintValleyCover } from './coverValley.js';
@@ -463,7 +463,6 @@ export const COVER_PAINTERS = Object.freeze({
     rock: (ctx, layer) => paintRockCover(ctx, layer, put),
     city: (ctx, layer) => paintCityCover(ctx, layer, put),
     cityFolk: (ctx, layer) => paintTrainCover(ctx, layer, put),
-    balloon: (ctx, layer) => paintBalloonCover(ctx, layer, put),
     fireworks: (ctx, layer) => paintFireworksCover(ctx, layer, put),
     titan: (ctx, layer) => paintTitanCover(ctx, layer, put),
     cove: (ctx, layer) => paintCoveCover(ctx, layer, put),

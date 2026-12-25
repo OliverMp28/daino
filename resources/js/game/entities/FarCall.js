@@ -50,7 +50,7 @@ export function createFarCallView({ still = false } = {}) {
     const lights = CALL.map(() => {
         const glow = make('glow');
         glow.blendMode = 'add';
-        return { glow, light: make('full'), x: 0, y: 0, bornT: 0, popT: -1, gold: false };
+        return { glow, light: make('full'), x: 0, y: 0, fromX: 0, fromY: 0, bornT: 0, popT: -1, gold: false };
     });
     /** De dónde salen, y en qué están. */
     const from = { x: 0, y: 0 };
@@ -80,10 +80,12 @@ export function createFarCallView({ still = false } = {}) {
             from.x = spot?.x ?? width * 0.6;
             from.y = spot?.y ?? groundY - height * 0.2;
         },
-        /** Se enciende la siguiente. */
-        note() {
+        /** Se enciende la siguiente. @param {{ x: number, y: number } | null} [spot]  Dónde está ahora quien llama. */
+        note(spot = null) {
             if (state !== 'here' || shown >= lights.length) return;
             const l = lights[shown++];
+            l.fromX = spot?.x ?? from.x;
+            l.fromY = spot?.y ?? from.y;
             l.bornT = t;
             l.popT = t + (still ? 0 : FLY_S);
             l.gold = false;
@@ -129,8 +131,8 @@ export function createFarCallView({ still = false } = {}) {
                 const sx = spotX(i, width);
                 const sy = spotY(i, height, groundY);
                 const flown = still ? 1 : Math.min(1, (state === 'here' ? t - l.bornT : FLY_S) / FLY_S);
-                l.x = from.x + (sx - from.x) * ease(flown);
-                l.y = from.y + (sy - from.y) * ease(flown);
+                l.x = l.fromX + (sx - l.fromX) * ease(flown);
+                l.y = l.fromY + (sy - l.fromY) * ease(flown);
                 let alpha = 1 - gone;
                 let size = 1;
                 if (state === 'home') {

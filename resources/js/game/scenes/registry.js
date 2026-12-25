@@ -63,8 +63,8 @@ export const SCENE_ID_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
  * @property {{ to: string, hour: number, quiet: Array<[number, number]> }} [rift]  Las grietas
  *   (T17, rifts.js): a qué escena se pasa, a qué hora se la ve, y a qué horas de aquí se puede
  *   ir uno sin perderse nada. Solo entre escenas con vestuario: lo que se juega va perfilado.
- * @property {Array<[number, number]>} [call]  A qué horas hay aquí quien haga la llamada de
- *   lejos (T18, systems/farCall.js), sin estar en mitad de otra cosa. Sin él, no llama nadie.
+ * @property {Array<[number, number]>} [call]  A qué horas puede haber aquí una llamada de lejos
+ *   (T18, systems/farCall.js): cuando no se está contando otra cosa. La hace la capa `kin`. Sin él, no llama nadie.
  * @property {{ tint: string, mix: number, dark: number }} [overcast]  El cielo
  *   cubierto de la escena: hacia qué color va (`tint`), cuánto (`mix`) y cuánto se
  *   oscurece (`dark`) con el arco `overcast` a tope.
@@ -132,6 +132,8 @@ const CLOUDS = { type: 'clouds', id: 'clouds', label: 'Nubes',
     params: { count: 6, band: [0.04, 0.24], scale: [0.7, 1.35], parallax: 0.25, driftPxS: 8, clearancePx: 380 } };
 /** Los pájaros que levantan el vuelo con la racha (T15.3): sin ella no se ven. */
 const FLOCK = { type: 'flock', id: 'flock', label: 'Bandada' };
+/** Quien llama a Daino en cada era (T18.7, entities/scenery/Kin.js): por dónde anda. */
+const kin = (who, params) => ({ type: 'kin', id: 'kin', label: 'Quien llama', params: { who, ...params } });
 /** Con el cielo cubierto hacen falta más nubes para taparlo. */
 const STORM_CLOUDS = { ...CLOUDS, params: { ...CLOUDS.params, count: 10 } };
 
@@ -172,6 +174,8 @@ const SEA_LIFE = { type: 'seaLife', id: 'seaLife', label: 'Ballena y orcas', par
 const REEF = { type: 'cove', id: 'coveReef', label: 'Bancos de arena', params: { lane: 'reef' } };
 const COVE = { type: 'cove', id: 'coveShore', label: 'Costa pirata', parts: [{ id: 'coveLights', label: 'Antorchas y faroles' }], params: { lane: 'cove' } };
 const SAND = { type: 'ground', id: 'ground', label: 'Arena', params: { sprite: 'groundSand' } };
+/** En su barca, entre el horizonte y los bancos de arena. */
+const SEA_KIN = kin('pirate', { lift: 88, parallax: 0.05 });
 
 // El clima (T02.3): capas que caen delante del paisaje y detrás del juego. La
 // lluvia, en dos profundidades; los relámpagos, detrás de las montañas (el cielo
@@ -208,7 +212,7 @@ const ONE_DAY = bindStory(STORY_DEFS['one-day'], ONE_DAY_SKY);
 const TO_HIS_ERA = (quiet) => ({ to: 'valley', hour: 17.9, quiet });
 /** En la costa: antes de que se hunda el galeón y, con la noche, mientras el otro sale del agua: al volver, ahí está. */
 const WHILE_NO_SHIP = [[0, 18.3], [19.45, 22], [29, 40]];
-/** En el agua siempre hay quien llame, salvo mientras el galeón se hunde. */
+/** A cualquier hora, salvo mientras el galeón se hunde. */
 const ANY_TIDE = [[0, 18.2], [19.6, 28.4], [29.8, 40]];
 const TO_THE_ICE = (quiet) => ({ to: 'snow', hour: 21.5, quiet });
 
@@ -253,7 +257,7 @@ export const SCENES = deepFreeze({
         call: ANY_TIDE,
         sea: COAST_SEA,
         ...SKY,
-        layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, COVE, CLOUDS, SAND],
+        layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, SEA_KIN, COVE, CLOUDS, SAND],
     },
     // Lluvia (T02.3): la Costa bajo una lluvia mansa, sin relámpagos. Arrecia al
     // anochecer (con el clímax) y escampa con el alba. El mar refleja el cielo
@@ -280,7 +284,7 @@ export const SCENES = deepFreeze({
         },
         fx: CLOSED_SKY_FX,
         ...SKY,
-        layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, COVE, STORM_CLOUDS, RAIN, SAND],
+        layers: [ISLANDS, LIGHTHOUSE, FLEET, SEA, SEA_LIFE, REEF, SEA_KIN, COVE, STORM_CLOUDS, RAIN, SAND],
     },
     // Tormenta (T02.3): la Cordillera bajo una tormenta. Llovizna por la tarde,
     // relámpagos desde el ocaso, la tormenta entera con la noche (que cae con el
@@ -307,7 +311,7 @@ export const SCENES = deepFreeze({
         },
         fx: CLOSED_SKY_FX,
         ...SKY,
-        layers: [LIGHTNING, { type: 'titan', id: 'titan', label: 'El que duerme' }, RIDGE_SPECTRUM, FAR_RIDGE, NEAR_RIDGE, STORM_CLOUDS, RAIN, GROUND],
+        layers: [LIGHTNING, { type: 'titan', id: 'titan', label: 'El que duerme' }, RIDGE_SPECTRUM, FAR_RIDGE, NEAR_RIDGE, kin('prehistory', { footing: 'mountainsFar', over: 'mountainsNear', parallax: FAR_RIDGE.params.parallax }), STORM_CLOUDS, RAIN, GROUND],
     },
     // Era glacial (T12.2; hasta entonces, "Nieve": la Cordillera nevada). Un mar
     // helado: picos en el horizonte, la orilla por la que anda la manada de mamuts,
@@ -343,6 +347,7 @@ export const SCENES = deepFreeze({
             { type: 'glacier', id: 'icePeaks', label: 'Picos', params: { lane: 'peaks' } },
             { type: 'glacier', id: 'iceShelf', label: 'Orilla helada', params: { lane: 'shelf' } },
             { type: 'herd', id: 'mammoths', label: 'Mamuts' },
+            kin('ice', { footing: 'iceShelf', parallax: 0.03 }),
             SEA,
             { type: 'glacier', id: 'icebergs', label: 'Icebergs y arco', parts: [{ id: 'iceFallen', label: 'Siluetas del hielo' }], params: { lane: 'sea' } },
             { type: 'glacier', id: 'iceCoast', label: 'Costa helada', parts: [{ id: 'iceHearth', label: 'Lumbre de la cueva' }], params: { lane: 'coast' } },
@@ -393,6 +398,7 @@ export const SCENES = deepFreeze({
             { type: 'valley', id: 'valleyJungle', label: 'Selva del fondo', params: { lane: 'jungle' } },
             { type: 'valley', id: 'valleyShore', label: 'Orilla', params: { lane: 'shore' } },
             { type: 'dinosaurs', id: 'dinosaurs', label: 'Dinosaurios' },
+            kin('prehistory', { footing: 'valleyShore', parallax: 0.03 }),
             SEA,
             { type: 'rock', id: 'rockGlint', label: 'La Roca en el agua', params: { water: true } },
             { type: 'valley', id: 'valleyLagoon', label: 'Islotes', params: { lane: 'lagoon' } },
@@ -412,7 +418,7 @@ export const SCENES = deepFreeze({
         era: 'city',
         kind: 'ambient',
         selectable: true,
-        blurb: 'Calles al sol con su museo, su tren y un globo gigante. Al caer la noche se encienden las ventanas y hay fuegos artificiales.',
+        blurb: 'Calles al sol con su museo, su tren y las aves que la cruzan. Al caer la noche se encienden las ventanas y hay fuegos artificiales.',
         palette: 'urban',
         cycle: 'journey',
         menuHour: 17.4,
@@ -430,7 +436,8 @@ export const SCENES = deepFreeze({
             // suelo, y el guardián lo sabe). Los cercanos dejan huecos.
             // Detrás de ellos, el espectro: luz que sube de entre los tejados.
             { type: 'fireworks', id: 'fireworks', label: 'Fuegos artificiales' },
-            { type: 'balloon', id: 'balloon', label: 'Globo gigante' },
+            // Las aves que cruzan la ciudad, aunque no se las despierte.
+            { ...FLOCK, label: 'Aves', params: { everyS: 17 } },
             CITY_SPECTRUM,
             { type: 'skyline', id: 'cityFar', label: 'Edificios lejanos', color: 'far',
                 parts: [
@@ -451,6 +458,8 @@ export const SCENES = deepFreeze({
                     { id: 'cityEqualizer', label: 'Valla de la música' },
                 ],
                 params: { lane: 'avenue' } },
+            // Los tejados quedan a la altura del viaducto: va por encima de unos y de otro.
+            kin('city', { footing: 'cityRail', parallax: 0.075 }),
             CLOUDS,
             { type: 'ground', id: 'ground', label: 'Calle', params: { sprite: 'groundCity' } },
         ],

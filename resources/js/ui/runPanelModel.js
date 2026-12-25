@@ -58,8 +58,8 @@ const HABIT_NOTE = Object.freeze({
  * @property {'early' | 'late' | null} [habit]  Hacia dónde se va al pulsar, si se nota (systems/timingLog.js).
  * @property {{ had: number, found: number } | null} [fossils]
  *           Fósiles del nivel (máscaras, systems/fossils.js): los de antes y los de esta partida.
- * @property {{ id: string, label: string } | { call: string } | null} [reward]   Ropa que se
- *           acaba de conseguir, o la llamada a la que se acaba de contestar (T18).
+ * @property {{ id: string, label: string } | { call: { id: string, got: number, of: number } } | null} [reward]   Ropa que se
+ *           acaba de conseguir, o a quién se acaba de contestar (T18, assets/kin.js).
  * @property {{ label: string, text: string } | null} [lesson]
  *           Por qué se chocó, si es algo que se aprende y aún toca explicarlo.
  * @property {{ presses: number, biasMs: number, sigmaMs: number } | null} [timing]

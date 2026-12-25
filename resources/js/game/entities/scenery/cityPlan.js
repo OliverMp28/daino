@@ -4,7 +4,7 @@
 // LA HISTORIA. En la ciudad ya no queda ninguno, pero nadie los ha olvidado:
 //
 //   de día         el sol en las fachadas, el tren por su viaducto, el esqueleto en la
-//                  vitrina del museo y, entre los tejados, un globo enorme que se le parece;
+//                  vitrina del museo y unas aves que cruzan sobre los tejados;
 //   al atardecer   la ciudad enciende sus ventanas y, en un tejado, un letrero que corre;
 //   con el clímax  cae la noche y hay fuegos artificiales;
 //   al alba        se apagan las luces, y la ciudad vuelve a empezar.
@@ -56,8 +56,6 @@ export const CITY_LAND = Object.freeze({
 
 /** El tren va a su hora, no a la del cielo: cada cuántos segundos pasa, lo que tarda y cuándo sale el primero. */
 const TRAIN = Object.freeze({ everyS: 27, crossS: 6.5, firstS: 5, length: 552 });
-/** El globo, llevado por el viento: unidades por segundo, dónde empieza y lo que se mece. */
-const DRIFT = Object.freeze({ speed: 9, from: 0.56, length: 236, sway: 7, swayHz: 0.09 });
 
 export const CITY_CAST = Object.freeze({
     id: 'cityFolk',
@@ -67,39 +65,15 @@ export const CITY_CAST = Object.freeze({
     inks: CITY_FOLK_INKS,
     rows: cityFolkRows,
     poses: CITY_FOLK_POSES,
-    stepS: Object.freeze({ train: 1, balloon: 1 }),
-    caller: Object.freeze({ who: Object.freeze(['train']), mouth: Object.freeze({ train: Object.freeze([-132, 20]) }) }),
+    stepS: Object.freeze({ train: 1 }),
     colors: cityFolkColors,
     body: 'train',
     reach: 90,
     actors: Object.freeze([Object.freeze({
         who: 'train', phase: 0,
-        at(hour, W, out, t = 0, since = Infinity, nth = 0, called = Infinity) {
-            const due = (at) => ((at + TRAIN.everyS - TRAIN.firstS) % TRAIN.everyS) / TRAIN.crossS;
-            // Si lo llaman, viene uno: salvo que ya estuviera pasando.
-            const k = called < TRAIN.crossS && due(t - called) >= 1 ? called / TRAIN.crossS : due(t);
-            out.x = k < 1 ? W - (W + TRAIN.length) * k : -9999;
-            out.pose = 'stand';
-        },
-    })]),
-});
-
-/** El globo, por encima de los tejados: sus cuerdas bajan hasta la calle de detrás. */
-export const BALLOON_CAST = Object.freeze({
-    ...CITY_CAST,
-    caller: undefined,
-    id: 'balloon',
-    footing: null,
-    lift: 80,
-    greet: Object.freeze({ balloon: Object.freeze({ hop: 26 }) }),
-    body: 'belly',
-    reach: 398,
-    actors: Object.freeze([Object.freeze({
-        who: 'balloon', phase: 0,
         at(hour, W, out, t = 0) {
-            const span = W + DRIFT.length + 160;
-            out.x = ((((W * DRIFT.from + DRIFT.length - t * DRIFT.speed) % span) + span) % span) - DRIFT.length;
-            out.up = 80 + DRIFT.sway * Math.sin(t * DRIFT.swayHz * Math.PI * 2);
+            const k = ((t + TRAIN.everyS - TRAIN.firstS) % TRAIN.everyS) / TRAIN.crossS;
+            out.x = k < 1 ? W - (W + TRAIN.length) * k : -9999;
             out.pose = 'stand';
         },
     })]),

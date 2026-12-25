@@ -17,7 +17,8 @@
 
 import { RUN_ACTION, keyAction } from './runPanelModel.js';
 import { button, el, range, setLabel } from './kit.js';
-import { callLightsEl } from './callStrip.js';
+import { KIN } from '../game/assets/kin.js';
+import { kinEl } from './callStrip.js';
 import { fossilRow, fossilSlots } from './fossilRow.js';
 import { myDinoLook } from './myDino.js';
 import { setOutfit } from './settings.js';
@@ -259,12 +260,13 @@ function lessonRow({ label, text }) {
  * Ropa recién conseguida (T14): puesta en el Dino, para verla, y un botón para llevarla ya.
  * No se pone sola: puede que quien juega ya haya elegido otra.
  */
-/** Se ha contestado a la llamada de una era (T18): dónde se guarda. */
-function callRow(label) {
+/** Alguien ha oído a Daino (T18): quién, lo que se sabe de él y cuántos van. */
+function callRow({ id, got, of }) {
     const row = el('div', 'daino-run__reward');
     const text = el('div');
-    text.append(pixelText('Te ha oído'), el('span', null, `${label}. Está en «Tu Dino».`));
-    row.append(callLightsEl(true), text);
+    const { name, line } = KIN[id];
+    text.append(pixelText(`${name} te ha oído`), el('span', null, `${line} ${got < of ? `${got} de ${of}.` : 'Ya están los cuatro: míralos en «Tu Dino».'}`));
+    row.append(kinEl(id, true), text);
     return row;
 }
 

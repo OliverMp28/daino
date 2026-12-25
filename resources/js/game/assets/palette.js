@@ -77,8 +77,8 @@ export const PALETTE = Object.freeze({
     0: '#ff4a3c', // luz roja
     '*': '#35c2b4', // chapa pintada
     '@': '#1d7f84', // chapa en sombra
-    // La ropa del Dino (T14): el rojo del gorro y de la bufanda, la misma que lleva el globo
-    // de la Ciudad. Es tela: el rojo de peligro es rosa y no sale en ninguna prenda.
+    // La ropa del Dino (T14): el rojo del gorro y de la bufanda. Es tela: el rojo de
+    // peligro es rosa y no sale en ninguna prenda.
     x: '#d8323c', // tela
     ';': '#96202f', // tela en sombra
     // El mamut que lleva al Dino (T13), en su color a cualquier hora: es de los que se

@@ -46,8 +46,6 @@ export function createScenery(viewport, scene, opts = {}) {
     /** Elementos apagados desde el panel dev: sobreviven a un cambio de escena. */
     const hidden = new Set();
     let lastState = null;
-    /** La capa donde está quien hace la llamada de lejos (T18). */
-    let caller = null;
     /** Cuánto falta para una hora del cielo, si se sabe (T12.10). */
     let forecast = null;
     /** Horizonte del cielo de la escena sobre el suelo (T02.2): lo usan el mar, las islas y el faro. */
@@ -103,7 +101,6 @@ export function createScenery(viewport, scene, opts = {}) {
      * Sus tipos de capa tienen que estar cargados (engine.loadScene).
      */
     function build(sceneDef) {
-        caller = null;
         for (const l of layers) l.dispose();
         shaken = 0;
         byId.clear();
@@ -248,14 +245,22 @@ export function createScenery(viewport, scene, opts = {}) {
             for (let i = 0; i < layers.length; i++) layers[i].answer?.(level);
         },
 
-        /** Va a haber una llamada de lejos (T18): alguien del fondo se prepara. */
+        /** Va a haber una llamada de lejos (T18): entra quien la hace (scenery/Kin.js). */
         call() {
-            caller = null;
-            for (const l of layers) if (l.call?.() === true) caller = l;
+            for (const l of layers) l.call?.();
         },
-        /** De dónde sale, en unidades de mundo; null si no se ve a nadie. */
+        /** De dónde salen sus luces, en unidades de mundo; null si no se ve a nadie. */
         callSpot() {
-            return caller?.callSpot() ?? null;
+            for (const l of layers) if (l.callSpot !== undefined) return l.callSpot();
+            return null;
+        },
+        /** Se le ha contestado, o se le ha dejado pasar. */
+        endCall(heard) {
+            for (const l of layers) l.endCall?.(heard);
+        },
+        /** Otro intento, u otra era: aquí no ha llamado nadie. */
+        clearCall() {
+            for (const l of layers) l.clearCall?.();
         },
 
         /**

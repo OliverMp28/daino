@@ -12,6 +12,8 @@
 //                                         y espectro del fotograma (solo si pinta alguno)
 //       heightAt?(x), heightRange?(),     su silueta (si otra capa se apoya en ella)
 //       answer?(level),                   contesta a la racha de quien juega (T15.3)
+//       call?(), callSpot?(),             quien llama a Daino (T18.7, Kin.js)…
+//       endCall?(heard), clearCall?(),    …si se le ha contestado, y otro intento
 //       quake?(),                         cuánto hace temblar al fondo, en unidades (T12.9)
 //       prewarm?(),                       nodos que saldrán a mitad de canción (systems/prewarm.js)
 //       setDetail?(ratio),                presupuesto de render: lluvia y nieve
@@ -55,6 +57,7 @@ export const LAZY_LAYER_TYPES = Object.freeze({
     storyCliff: () => import('./StoryCliff.js').then((m) => m.createStoryCliffLayer),
     glacier: () => import('./Glacier.js').then((m) => m.createGlacierLayer),
     herd: () => import('./Herd.js').then((m) => m.createHerdLayer),
+    kin: () => import('./Kin.js').then((m) => m.createKinLayer),
     valley: () => import('./Valley.js').then((m) => m.createValleyLayer),
     dinosaurs: () => import('./Dinosaurs.js').then((m) => m.createDinosaurLayer),
     rock: () => import('./Rock.js').then((m) => m.createRockLayer),
@@ -63,7 +66,6 @@ export const LAZY_LAYER_TYPES = Object.freeze({
     seaLife: () => import('./SeaFolk.js').then((m) => m.createSeaLifeLayer),
     city: () => import('./City.js').then((m) => m.createCityLayer),
     cityFolk: () => import('./CityFolk.js').then((m) => m.createCityFolkLayer),
-    balloon: () => import('./CityFolk.js').then((m) => m.createBalloonLayer),
     titan: () => import('./Titan.js').then((m) => m.createTitanLayer),
     fireworks: () => import('./Fireworks.js').then((m) => m.createFireworksLayer),
 });
