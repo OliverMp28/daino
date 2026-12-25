@@ -37,6 +37,7 @@ import { DINO_CENTER_X } from '../../resources/js/game/systems/geometry.js';
 import { buildChart } from '../../resources/js/game/levels/charter.js';
 import { buildMusicModel } from '../../resources/js/game/levels/musicModel.js';
 import { ACCENT_RULES } from '../../resources/js/game/levels/accents.js';
+import { MODE_CASTING } from '../../resources/js/game/levels/modePlan.js';
 import { DIFFICULTY_PROFILES } from '../../resources/js/game/levels/difficulty.js';
 import { CHART_FORMAT_VERSION, normalizeChart } from '../../resources/js/game/levels/chartFormat.js';
 import { CRACKS, duelDrawings } from '../../resources/js/game/entities/duelArt.js';
@@ -204,7 +205,11 @@ test('de una pulsación que no va a servir no se dice «Perfecto», y de una que
     }
 });
 
-test('dónde hay duelo: en las canciones que repiten su ritmo; ni en las de cuerdas ni en Relajado, y nunca en el clímax', async () => {
+test('dónde hay duelo: en las canciones que repiten su ritmo; ni en las de cuerdas ni en Relajado ni en Fácil, y nunca en el clímax', async () => {
+    // El tercero de los oficiales (T16.9): su riff se repite clavado y ahí ningún otro modo encaja.
+    const wolves = await chartOf('running-with-the-wolves', 3);
+    assert.deepEqual(wolves.report.modes.map((m) => m.mode), ['echo', 'charge', 'fly'], 'y no le quita el sitio a los demás momentos');
+    assert.ok(validateChart(wolves.chart, { toleranceS: DIFFICULTY_PROFILES[3].toleranceS }).ok);
     for (const slug of ['mi-fiesta', 'whats-up-danger']) {
         for (const d of [3, 4, 5]) {
             const { chart, report } = await chartOf(slug, d);
@@ -215,7 +220,7 @@ test('dónde hay duelo: en las canciones que repiten su ritmo; ni en las de cuer
             assert.ok(validateChart(chart, { toleranceS: DIFFICULTY_PROFILES[d].toleranceS }).ok, label);
             assert.deepEqual(normalizeChart(chart).warnings, [], label);
         }
-        assert.equal((await chartOf(slug, 1)).chart.events.some(isShard), false, `${slug} en Relajado`);
+        for (const d of [1, 2]) assert.equal((await chartOf(slug, d)).chart.events.some(isShard), false, `${slug} d${d}`);
     }
     for (const slug of ['one-day', 'time', 'hope']) {
         for (const d of [2, 5]) assert.equal((await chartOf(slug, d)).chart.events.some(isShard), false, `${slug} d${d}`);
@@ -223,7 +228,7 @@ test('dónde hay duelo: en las canciones que repiten su ritmo; ni en las de cuer
 });
 
 test('el ritmo es de la canción: se responde en un golpe que se oye, en el sitio de la frase donde lo tocó el gigante', async () => {
-    for (const [slug, d] of [['mi-fiesta', 3], ['mi-fiesta', 5], ['whats-up-danger', 4], ['whats-up-danger', 5]]) {
+    for (const [slug, d] of [['mi-fiesta', 3], ['mi-fiesta', 5], ['running-with-the-wolves', 3], ['whats-up-danger', 4], ['whats-up-danger', 5]]) {
         const { analysis, chart, report } = await chartOf(slug, d);
         const label = `${slug} d${d}`;
         const model = buildMusicModel(analysis);
@@ -257,6 +262,9 @@ test('el ritmo es de la canción: se responde en un golpe que se oye, en el siti
         for (const h of duel.hits.filter((x) => x.round === 0)) assert.ok(model.beats.some((b) => Math.abs(b - h.t) < 0.01), `${label}: ${h.t} fuera del pulso`);
         const hard = duel.hits.filter((h) => h.hard).length;
         assert.ok(hard <= Math.ceil(ACCENT_RULES.maxShare.echo * duel.hits.length), `${label}: ${hard} duras`);
+        // Sin sorpresas: ni la de ensayo ni la primera que cuenta llevan una dura; la última, sí.
+        assert.ok(duel.hits.every((h) => !h.hard || h.round >= MODE_CASTING.echo.plainRounds), `${label}: una dura demasiado pronto`);
+        assert.ok(hard > 0 && duel.hits.some((h) => h.hard && h.round >= duel.rounds.length - 2), `${label}: va a más`);
     }
     // Más dificultad, más golpes y menos rato para mirar.
     const count = async (d) => (await chartOf('whats-up-danger', d)).chart.events.filter(isShard).length;
@@ -264,22 +272,29 @@ test('el ritmo es de la canción: se responde en un golpe que se oye, en el siti
     for (let d = 2; d <= 5; d++) assert.ok(DUEL.flightS[d] < DUEL.flightS[d - 1]);
 });
 
-test('justo para quien lleva el ritmo, imposible para quien aporrea', async () => {
+test('ni regalado ni injusto: lo pasa quien lleva el ritmo, a quien pulsa a ojo le cuesta, y aporrear no sirve', async () => {
     let seed = 7;
     const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
-    for (const [slug, d, least] of [['mi-fiesta', 4, 0.85], ['whats-up-danger', 5, 0.8]]) {
+    for (const [slug, d, least] of [['mi-fiesta', 4, 0.85], ['whats-up-danger', 5, 0.8], ['running-with-the-wolves', 3, 0.9]]) {
         const { chart } = await chartOf(slug, d);
         const speed = speedProfileOf(chart);
         const modes = toSimModes(chart.events);
         const level = toSimObstacles(chart.events.filter(isShard));
         const t0 = modes.find((m) => m.mode === 'echo').t;
-        let ok = 0;
-        for (let r = 0; r < 60; r++) {
-            const off = level.map(() => 0.03 * gauss());
-            if (simulateRun(level, speed, { modes, pressOffset: (i) => off[i] }).ok) ok++;
-        }
-        assert.ok(ok / 60 >= least, `${slug} d${d}: con ±30 ms lo pasa el ${Math.round((100 * ok) / 60)} %`);
+        const rate = (errorS, runs = 80) => {
+            let ok = 0;
+            for (let r = 0; r < runs; r++) {
+                const off = level.map(() => errorS * gauss());
+                if (simulateRun(level, speed, { modes, pressOffset: (i) => off[i] }).ok) ok++;
+            }
+            return ok / runs;
+        };
+        const good = rate(0.03);
+        assert.ok(good >= least, `${slug} d${d}: con ±30 ms lo pasa el ${Math.round(100 * good)} %`);
+        // Con ±45 ms se nota: en el playtest, con las duras repartidas al azar, era "muy fácil".
+        const loose = rate(0.045);
+        assert.ok(loose > 0.35 && loose < 0.94, `${slug} d${d}: con ±45 ms lo pasa el ${Math.round(100 * loose)} %`);
         for (const every of [0.1, 0.13, 0.2, 0.3, 0.42]) {
             for (let k = 0; k < 4; k++) {
                 const taps = [];

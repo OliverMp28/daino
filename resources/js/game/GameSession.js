@@ -532,7 +532,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...(this.engine.sceneryPrewarm?.() ?? []), ...this.spawner.prewarm()]);
         }
 
         // Ticker.

@@ -1,5 +1,5 @@
-// Las eras (T12, doc 13): el viaje agrupado en el catálogo, el vestuario de cada
-// escena y la historia del hielo, contada por la hora del cielo.
+// Las eras (T12, doc 13): el viaje agrupado en el catálogo, los paisajes y lo que pasa en
+// ellos por la hora del cielo. Las historias por momentos, en wanderers.test.mjs.
 //
 // Se comprueba lo que se rompería sin avisar: una escena sin era deja su nivel fuera
 // del catálogo, un rótulo con un carácter sin dibujar sale en blanco, y una pista mal
@@ -117,8 +117,9 @@ function castAt(cast, hour, W) {
 test('nadie da un salto de sitio donde se le ve, y todas las posturas existen', () => {
     // En unidades por hora de cielo, sin depender de la canción: la noche más corta corre a
     // unas 0,6 h por segundo.
+    // (Los repartos con momentos, en wanderers.test.mjs: con canciones y en segundos.)
     const W = WORLD_VIEW.maxWidth;
-    for (const cast of CASTS) {
+    for (const cast of CASTS.filter((c) => c.beats === undefined)) {
         let prev = castAt(cast, 12, W);
         for (let h = 12.05; h <= 31; h += 0.05) {
             const now = castAt(cast, h, W);
@@ -131,53 +132,6 @@ test('nadie da un salto de sitio donde se le ve, y todas las posturas existen', 
             });
             prev = now;
         }
-    }
-});
-
-test('la historia del hielo se entiende: juntos, separados, sola, y juntos otra vez', () => {
-    for (const W of [WORLD_VIEW.minWidth, WORLD_VIEW.maxWidth]) {
-        const at = (h) => { const [, , lead, calf] = castAt(ICE_HERD, h, W); return { lead, calf, last: castAt(ICE_HERD, h, W)[0] }; };
-        const day = at(14);
-        assert.ok(Math.abs(day.lead.x - day.calf.x) < 80, 'de día va con ellos');
-        const dusk = at(19.6);
-        assert.ok(dusk.lead.x - dusk.calf.x > 250, 'al atardecer se queda atrás');
-        for (let h = 21; h <= 27; h += 0.25) {
-            const { last, calf } = at(h);
-            assert.ok(last.x > W - 60, `a las ${h} aún se ve la manada (última en ${Math.round(last.x)} de ${W})`);
-            assert.ok(calf.x > 0 && calf.x < W - 80, `a las ${h} la cría no se ve`);
-        }
-        const dawn = at(30.4);
-        assert.ok(Math.abs(dawn.lead.x - dawn.calf.x) < 80, 'al alba vuelve con ellos');
-    }
-});
-
-test('la cría llama cuando está sola, y le contestan cuando la ven', () => {
-    let calls = 0;
-    let answers = 0;
-    for (let h = 12; h <= 31; h += 0.02) {
-        const [, , lead, calf] = castAt(ICE_HERD, h, WORLD_VIEW.maxWidth);
-        if (calf.pose === 'call') { calls++; assert.ok(lead.x - calf.x > 200, `a las ${h.toFixed(2)} llama estando con ellos`); }
-        if (lead.pose === 'call') { answers++; assert.ok(lead.x < WORLD_VIEW.maxWidth, 'contesta fuera de la pantalla'); }
-    }
-    assert.ok(calls > 0 && answers > 0);
-});
-
-test('la noche que cayó la Roca: comen, miran al cielo, corren, y al alba lo esperan', () => {
-    const who = (h, W, name) => castAt(VALLEY_CAST, h, W).filter((_, i) => VALLEY_CAST.actors[i].who === name);
-    for (const W of [WORLD_VIEW.minWidth, WORLD_VIEW.maxWidth]) {
-        const seen = (a) => a.x > -a.w * 0.5 && a.x < W - a.w * 0.5;
-        assert.ok(who(16, W, 'giant').every((a) => seen(a) && ['stand', 'graze'].includes(a.pose)), 'por la tarde comen a la vista');
-        assert.ok(who(19.2, W, 'giant').every((a) => a.pose === 'look'), 'cuando la Roca se acerca, la miran');
-        assert.ok(who(19.7, W, 'giant').every((a) => a.pose === 'run'), 'cuando cae, corren');
-        // En lo hondo de la noche no quedan los que comían, pero no corre solo.
-        assert.ok(who(23, W, 'giant').every((a) => !seen(a)), 'ya se han ido');
-        assert.ok(who(23, W, 'horned').some(seen), 'alguien corre con él');
-        // Los suyos no se ven hasta el alba, y uno salta de alegría.
-        assert.ok(who(28, W, 'kin').every((a) => a.x >= W), 'los suyos no se ven antes del alba');
-        assert.ok(who(30.4, W, 'kin').every(seen), 'al alba están ahí');
-        let jumps = 0;
-        for (let h = 30; h < 31; h += 0.01) if (who(h, W, 'kin').some((a) => a.pose === 'jump')) jumps++;
-        assert.ok(jumps > 10, 'y uno salta');
     }
 });
 
@@ -219,16 +173,6 @@ test('nadie anda de espaldas: quien va hacia la izquierda mira a la izquierda', 
     assert.equal(facingOf(-1, 0), 1, 'parado, mira hacia donde se corre');
     // El paisaje se va hacia la izquierda: quien anda a la derecha despacio retrocede un poco en la pantalla.
     assert.equal(facingOf(1, -40), 1);
-    // La manada, al alba, vuelve a por la cría: entra por la derecha, así que da la vuelta. A
-    // 0.8 horas por segundo, que es como corre el cielo de noche.
-    let turned = 0;
-    let facing = 1;
-    for (let h = 27.1; h < 28.4; h += 0.8 / 60) {
-        const x = (hour) => castAt(ICE_HERD, hour, WORLD_VIEW.maxWidth)[2].x;
-        facing = facingOf(facing, (x(h + 0.8 / 60) - x(h)) * 60);
-        if (facing === -1) turned++;
-    }
-    assert.ok(turned > 60, 'la manada vuelve de cara');
 });
 
 test('el que duerme: un monte de día, se levanta con la tormenta y al alba vuelve a ser un monte', () => {

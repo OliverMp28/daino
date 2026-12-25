@@ -38,8 +38,8 @@ export const GLACIER_LIGHT = createLandLight({
     dawn: [NIGHT, FIRST_LIGHT, PINK, SUNRISE, MORNING, DAY],
 });
 
-/** La manada: silueta violeta; el lomo coge algo de la luz de la nieve (`lit`). */
-const HERD_LIGHT = Object.freeze({ haze: 0.12, day: hexToRgb('#3f3580'), low: hexToRgb('#261c4c'), night: hexToRgb('#0e1734'), lit: 0.24, tusk: 0.8 });
+/** La manada: silueta violeta; el lomo coge algo de la luz de la nieve (`lit`), y más de noche (`moon`): la cría sola se tiene que ver. */
+const HERD_LIGHT = Object.freeze({ haze: 0.12, day: hexToRgb('#3f3580'), low: hexToRgb('#261c4c'), night: hexToRgb('#0e1734'), lit: 0.24, moon: 0.36, tusk: 0.8 });
 
 const tmp = GLACIER_LIGHT.create();
 const herdOut = { fur: [0, 0, 0], lit: [0, 0, 0], tusk: [0, 0, 0] };
@@ -55,7 +55,7 @@ export function herdColors(state, colors = tmp) {
         const low = H.low[c] + (H.night[c] - H.low[c]) * dark;
         const v = low + (H.day[c] - low) * day;
         herdOut.fur[c] = v + (air[c] - v) * H.haze;
-        herdOut.lit[c] = herdOut.fur[c] + (colors.snow[c] - herdOut.fur[c]) * H.lit;
+        herdOut.lit[c] = herdOut.fur[c] + (colors.snow[c] - herdOut.fur[c]) * (H.lit + H.moon * dark);
         herdOut.tusk[c] = herdOut.fur[c] + (colors.snow[c] - herdOut.fur[c]) * H.tusk;
     }
     return herdOut;

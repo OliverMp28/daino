@@ -1055,6 +1055,8 @@ function getApi() {
         attachAudio,
         detachAudio,
         setWorldSpeed,
+        /** Lo del escenario que saldrá a mitad de canción (systems/prewarm.js). */
+        sceneryPrewarm: () => scenery?.prewarm() ?? [],
         setMusic,
         speedBurst,
         answerWorld,

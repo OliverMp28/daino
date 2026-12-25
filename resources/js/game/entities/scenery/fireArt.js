@@ -46,6 +46,21 @@ export function puffRows(r, seed) {
     return Object.freeze(rows);
 }
 
+/** Un haz que sube: vivo en el centro y abajo, y se deshace hacia los lados y hacia arriba. `half`: medio ancho. */
+export function beamRows(half, tall) {
+    const rows = [];
+    for (let y = 0; y < tall; y++) {
+        const up = 1 - (y + 0.5) / tall;
+        let row = '';
+        for (let x = -half; x < half; x++) {
+            const side = Math.abs(x + 0.5) / half;
+            row += ditherTone((1 - side ** 1.6) * (1 - up ** 2.2) * 1.05, x + 64, y);
+        }
+        rows.push(row);
+    }
+    return Object.freeze(rows);
+}
+
 /** Un disco macizo de radio `r` (las bolas de fuego de la cola de la Roca). */
 export function discRows(r) {
     const n = Math.ceil(r);

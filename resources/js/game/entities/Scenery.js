@@ -45,6 +45,8 @@ export function createScenery(viewport, scene, opts = {}) {
     let lastState = null;
     /** Horizonte del cielo de la escena sobre el suelo (T02.2): lo usan el mar, las islas y el faro. */
     let horizonRise = 0;
+    /** Cuánto tiembla el fondo (T12.9: el golpe de la Gran Roca). El suelo por el que se corre, nunca. */
+    let shaken = 0;
     /** Presupuesto de render para la lluvia y la nieve (T02.3), y si hay relámpagos. */
     let detail = 1;
     let flashes = true;
@@ -75,6 +77,7 @@ export function createScenery(viewport, scene, opts = {}) {
      */
     function build(sceneDef) {
         for (const l of layers) l.dispose();
+        shaken = 0;
         byId.clear();
         horizonRise = sceneDef.horizonRise ?? 0;
         layers = sceneDef.layers.map((def) => {
@@ -100,7 +103,15 @@ export function createScenery(viewport, scene, opts = {}) {
         container,
 
         tick(dt, worldSpeed) {
-            for (let i = 0; i < layers.length; i++) layers[i].tick(dt, worldSpeed);
+            let shake = 0;
+            for (let i = 0; i < layers.length; i++) {
+                layers[i].tick(dt, worldSpeed);
+                shake = Math.max(shake, layers[i].quake?.() ?? 0);
+            }
+            if (shake !== shaken) {
+                for (const l of layers) if (l.container !== byId.get('ground')?.container) l.container.y += shake - shaken;
+                shaken = shake;
+            }
 
             // Dino ambiente: trote a periodo fijo mientras esté visible.
             if (ambientDino.visible) {
@@ -171,6 +182,11 @@ export function createScenery(viewport, scene, opts = {}) {
         setAmbientDinoLook({ skin, outfit }) {
             ambientLook = { skin: normalizeSkinId(skin), outfit };
             paintAmbientDino();
+        },
+
+        /** Lo que saldrá a mitad de canción: se pinta una vez al empezar el intento (systems/prewarm.js). */
+        prewarm() {
+            return layers.flatMap((l) => l.prewarm?.() ?? []);
         },
 
         /** El fondo contesta a la racha (T15.3). @param {number} level  El de la racha. */

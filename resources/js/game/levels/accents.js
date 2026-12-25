@@ -172,7 +172,9 @@ export const ACCENT_RULES = Object.freeze({
      * muro duro cabe en cualquier golpe, y sin tope el tramo entero salía de muros duros
      * (29 de 34 en What's Up Danger): si todo es un acento, nada lo es.
      */
-    maxShare: Object.freeze({ charge: 0.4, echo: 0.4 }),
+    maxShare: Object.freeze({ charge: 0.4, echo: 0.6 }),
+    /** En un duelo cada ronda pide más que la anterior: lo que suma un golpe por cada una que lleva. */
+    roundBonus: 0.2,
     /** Presupuesto mínimo de los acentos, en fracción del de la dificultad. */
     minBudgetShare: 0.15,
     /** Por debajo de esta fracción del presupuesto, se prueba la cuota siguiente. */
@@ -475,7 +477,7 @@ function chooseAccents(actions, ctx, rule, step = ACCENT_RULES.shareSteps[0]) {
             // Un salto con sitio para un paso de medusa puntúa más y entra con menos golpe.
             const gate = gateFits(actions[i], actions[i - 1], rule, ctx, false);
             const score = accentScore(actions[i], gate ? Math.min(minStrength, ACCENT_RULES.relaxedStrength) : minStrength);
-            group.score = Math.max(group.score, score > 0 && gate ? score + ACCENT_RULES.gateBonus : score);
+            group.score = Math.max(group.score, score > 0 ? score + (gate ? ACCENT_RULES.gateBonus : 0) + ACCENT_RULES.roundBonus * (actions[i].round ?? 0) : score);
             group.members.push(actions[i]);
             if (step.relaxed || roomy(i)) group.roomy++;
             groups.set(root, group);

@@ -351,7 +351,8 @@ export const SCENES = deepFreeze({
         ...SKY,
         // Su noche puede durar unos segundos (ciclo `rockfall`): la luna y las estrellas
         // casi no se mueven, o parecería que el cielo se acelera.
-        moon: { ...MOON, rise: 15, set: 36, riseX: 0.26, setX: 0.46 },
+        // Y sale entre el volcán y donde cae la Roca: el haz del golpe no la cruza (T12.9).
+        moon: { ...MOON, rise: 15, set: 36, riseX: 0.43, setX: 0.54 },
         starRotPerHour: 0.006,
         layers: [
             { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'valleyRange', tones: 'valley' } },
@@ -361,6 +362,7 @@ export const SCENES = deepFreeze({
             { type: 'valley', id: 'valleyShore', label: 'Orilla', params: { lane: 'shore' } },
             { type: 'dinosaurs', id: 'dinosaurs', label: 'Dinosaurios' },
             SEA,
+            { type: 'rock', id: 'rockGlint', label: 'La Roca en el agua', params: { water: true } },
             { type: 'valley', id: 'valleyLagoon', label: 'Islotes', params: { lane: 'lagoon' } },
             { type: 'valley', id: 'valleyBank', label: 'Ribera cercana', params: { lane: 'bank' } },
             CLOUDS,

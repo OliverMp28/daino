@@ -9,22 +9,25 @@
 //
 // Puro y sin Pixi: la capa, la portada de los niveles y el guardián leen lo mismo.
 
-import { trackAt } from '../../scenes/stories/index.js';
 import { GLACIER_INKS, floes, frozenRunner, iceArch, iceCoast, iceShelf, iceberg, peakRange, ribcage } from './glacierArt.js';
 import { GLACIER_LIGHT, herdColors } from './glacierLight.js';
 import { lane, pieceBook } from './landKit.js';
-import { MAMMOTH_INKS, MAMMOTH_POSES, mammothRows } from './mammothArt.js';
+import { HERD_POSES, MAMMOTH_INKS, mammothRows } from './mammothArt.js';
+import { cue } from './storyBeats.js';
+
+/** Desde que la cría se cae hasta que siguen todos juntos, el mar se queda abierto: es lo que hay que ver. */
+const OPEN_ICE = Object.freeze({ above: 118, hours: Object.freeze([Object.freeze([17.75, 30])]) });
 
 /** Los planos (landKit.js explica cada campo). */
 const GLACIER_LANES = Object.freeze({
     peaks: lane({ lift: 118, parallax: 0.016, haze: 0.34, period: 1680, mist: { amount: 0.7, reach: 80 }, items: [['peaks', 0]] }),
     shelf: lane({ lift: 112, parallax: 0.03, haze: 0.36, period: 1200, mist: { amount: 0, reach: 1 }, items: [['shelf', 0]] }),
     sea: lane({
-        lift: 82, parallax: 0.06, haze: 0.18, period: 4300, mist: { amount: 0.2, reach: 60 }, reflect: true,
+        lift: 82, parallax: 0.06, haze: 0.18, period: 4300, mist: { amount: 0.2, reach: 60 }, reflect: true, yields: OPEN_ICE,
         items: [['floesA', 150], ['bergWide', 560], ['arch', 860], ['bergSmall', 1290], ['floesB', 1500], ['bergTall', 1800], ['bergSmall', 2030], ['frozen', 2350], ['floesA', 2660], ['arch', 3000], ['bones', 3460], ['bergWide', 3900]],
     }),
     coast: lane({
-        lift: 34, parallax: 0.115, haze: 0, period: 6100, mist: { amount: 0, reach: 1 }, reflect: true,
+        lift: 34, parallax: 0.115, haze: 0, period: 6100, mist: { amount: 0, reach: 1 }, reflect: true, yields: OPEN_ICE,
         items: [['haven', 190], ['floesB', 1080], ['bergSmall', 1500], ['point', 1950], ['floesA', 2560], ['forest', 3100], ['bergWide', 3900], ['floesB', 4300], ['bergSmall', 4800], ['floesA', 5300]],
     }),
 });
@@ -95,71 +98,212 @@ export const ICE_LAND = Object.freeze({
 });
 
 /**
- * La historia del hielo, para CUALQUIER canción: depende de la hora del cielo, y esa
- * la pone la estructura de la canción (skyClock.js). Sin una palabra:
+ * La historia del hielo, para CUALQUIER canción, sin una palabra. Cuándo pasa cada cosa lo
+ * dice la hora del cielo (la pone la canción: skyClock.js); cuánto dura y a qué paso, lo que
+ * se cuenta (storyBeats.js, walker.js):
  *
- *   de día         la manada cruza el horizonte, en la dirección de Daino;
- *   al atardecer   arrecia la nevada y la cría se va quedando atrás;
- *   de noche       la manada ha seguido; la cría anda sola bajo la luna y llama;
- *   al alba        la manada da la vuelta a por ella, y siguen juntos.
+ *   together   de día cruzan el horizonte juntos; la cría va la última y se entretiene
+ *   stumble    al ponerse el sol se cae en la nieve, y nadie lo ve
+ *   parting    se levanta, corre, llama; los demás siguen y la nevada se los traga
+ *   alone      de noche: anda cabizbaja, llama, escucha, se tumba. No contesta nadie
+ *   heard      antes del alba, una voz desde la niebla. Levanta la cabeza y contesta
+ *   return     la madre sale de la niebla hacia ella, y ella echa a correr
+ *   reunion    la madre la toca con la trompa; llegan los demás
+ *   onward     siguen todos juntos, y la cría ya no va la última: va en medio
  *
- * Pistas `[hora, valor]` en horas continuas (las 5:00 son 29). `x`, en fracción del
- * ancho de la vista; `call` ≥ 0.5, con la trompa en alto; `stop` ≥ 0.5, parada.
+ * Hasta el T12.9 el sitio de cada uno salía de la hora del cielo: con una noche corta se
+ * cruzaban la pantalla corriendo y no se entendía que se había perdido (playtest).
  */
-const HERD_TRACKS = Object.freeze({
-    herdX: Object.freeze([[12.5, 0.5], [17.3, 0.6], [18.6, 0.74], [19.8, 1.02], [20.4, 1.25], [27.1, 1.25], [28.5, 0.85], [30.2, 0.84], [33, 0.9]]),
-    herdStop: Object.freeze([[12, 0], [28.5, 0], [28.51, 1], [30.2, 1], [30.21, 0], [36, 0]]),
-    /** Cuánto va la cría con la manada (1, pegada a la primera) o por su cuenta (0, en `calfX`). */
-    calfWith: Object.freeze([[12, 1], [17.3, 1], [18.8, 0], [29.2, 0], [30.2, 1], [36, 1]]),
-    calfX: Object.freeze([[17.3, 0.53], [19.8, 0.56], [24, 0.6], [28.6, 0.64], [29.4, 0.7]]),
-    calfStop: Object.freeze([[12, 0], [20.6, 0], [20.61, 1], [21.4, 1], [21.41, 0], [24, 0], [24.01, 1], [25.2, 1], [25.21, 0], [28, 0], [28.01, 1], [28.7, 1], [28.71, 0], [36, 0]]),
-    calfCall: Object.freeze([[12, 0], [20.7, 0], [20.71, 1], [21.2, 1], [21.21, 0], [24.1, 0], [24.11, 1], [24.9, 1], [24.91, 0], [28.1, 0], [28.11, 1], [28.6, 1], [28.61, 0], [36, 0]]),
-    /** La que manda contesta: cuando la cría la ve al alba. */
-    herdCall: Object.freeze([[12, 0], [28.65, 0], [28.66, 1], [29.4, 1], [29.41, 0], [36, 0]]),
+const ICE_BEATS = Object.freeze([
+    { id: 'together', hour: 0 },
+    { id: 'stumble', hour: 17.75, minS: 2.6 },
+    { id: 'parting', hour: 18.05, minS: 5 },
+    { id: 'alone', hour: 19.6, minS: 5 },
+    { id: 'heard', hour: 27.4, minS: 2.8 },
+    { id: 'return', hour: 28, minS: 3 },
+    { id: 'reunion', hour: 28.3, minS: 4.6 },
+    { id: 'onward', hour: 28.6 },
+].map(Object.freeze));
+
+/**
+ * Dónde va cada uno, desde el sitio de la primera (en fracción del ancho; de ida y de vuelta).
+ * Al final la cría va por delante de su madre.
+ */
+const FAMILY = Object.freeze({
+    out: Object.freeze({ at: 0.66, second: -128, mother: -250, calf: -322 }),
+    home: Object.freeze({ at: 0.8, second: -126, calf: -204, mother: -302 }),
 });
+/** Dónde espera la cría cuando está sola, en fracción del ancho. */
+const ALONE_AT = 0.46;
+/** A qué distancia de la cría sale la madre de la niebla, y la que hay entre las dos al tocarse. */
+const MIST = 320;
+const TOUCH = 46;
+/** Hasta dónde deja ver la nevada mientras se alejan, en fracción del ancho: ahí empieza a taparlos, y ahí ya no están. */
+const SNOWED = Object.freeze([0.8, 0.98]);
 
-/** A cuánta distancia de la primera va cada una y, entre la primera y la segunda, la cría. */
-const HERD_DX = Object.freeze([0, -152, -262]);
-const CALF_DX = -58;
+/** La cría, de día: cada tanto se queda mirando algo y luego corre a pasitos para no perderlos. */
+const DAWDLE = Object.freeze({ everyS: 13, from: 8.4, to: 10.4, until: 12.4 });
+/** Lo que hace cuando ve que se van, y luego en bucle. */
+const LEFT_BEHIND = Object.freeze({ onceS: 6.6, loopS: 7, cues: Object.freeze([[0, 'stand'], [0.9, 'run'], [3.3, 'call'], [5.2, 'stand'], [6.6, 'run'], [9.4, 'call'], [11.6, 'stand']]) });
+/** Sola: segundos y postura; `back`, mirando por donde vino. */
+const SOLITUDE = Object.freeze({ loopS: 20, cues: Object.freeze([[0, 'stand'], [0.7, 'call'], [2.7, 'stand'], [4, 'sad'], [10, 'stand'], [10.8, 'back'], [12, 'down'], [15.4, 'stand'], [16, 'sad']]) });
 
-const T = HERD_TRACKS;
-const adult = (k, phase) => Object.freeze({
-    who: 'adult', phase,
-    at(hour, W, out) {
-        out.x = trackAt(T.herdX, hour) * W + HERD_DX[k];
-        out.pose = k === 0 && trackAt(T.herdCall, hour) >= 0.5 ? 'call' : trackAt(T.herdStop, hour) >= 0.5 ? 'stand' : 'walk';
+const hopping = (t, high) => high * Math.abs(Math.sin((t / 0.36) * Math.PI));
+const BACK = Object.freeze({ mother: 0, second: 1, lead: 2, calf: 3 });
+
+/** Los que siguen adelante sin darse cuenta y vuelven a por ella. */
+const grown = (role, phase) => Object.freeze({
+    who: 'adult', phase, role,
+    act({ beat, s, W, people }, want, self) {
+        const calf = people[BACK.calf];
+        const dx = (lane) => lane.at * W + (role === 'lead' ? 0 : lane[role]);
+        if (beat === 'together') {
+            want.x = dx(FAMILY.out);
+            want.pose = 'walk';
+        } else if (beat === 'stumble' || beat === 'parting') {
+            want.x = 1.5 * W + dx(FAMILY.out);
+            want.pose = 'walk';
+            want.busy = true;
+            const gone = ((self.x ?? 0) / W - SNOWED[0]) / (SNOWED[1] - SNOWED[0]);
+            want.sight = beat === 'stumble' ? 1 : 1 - Math.max(0, Math.min(1, gone));
+        } else if (beat === 'alone' || (role !== 'mother' && (beat === 'heard' || beat === 'return'))) {
+            // La nevada se cierra: ya no se ve a nadie.
+            want.sight = 0;
+            want.pose = 'walk';
+            want.x = self.hidden ? W + 20 : 1.5 * W;
+            want.place = true;
+        } else if (role === 'mother') {
+            const apart = (self.x ?? 0) - (calf.x ?? 0);
+            if (beat === 'heard') {
+                // Se la oye antes de verla.
+                want.sight = 0;
+                want.x = Math.min(W - self.w - 6, (calf.x ?? 0) + MIST);
+                want.place = true;
+                want.face = -1;
+                want.firm = true;
+                want.voice = s < 1.4;
+                want.pose = 'call';
+                return;
+            }
+            want.busy = true;
+            if (beat === 'return' || (beat === 'reunion' && apart > TOUCH + 14)) {
+                want.x = (calf.x ?? 0) + TOUCH;
+                want.pose = apart > TOUCH + 14 ? 'walk' : 'hug';
+                want.face = -1;
+                want.firm = true;
+            } else if (beat === 'reunion' || (beat === 'onward' && s < 1.6)) {
+                want.pose = 'hug';
+                want.face = -1;
+                want.firm = true;
+            } else {
+                // La deja pasar delante.
+                want.busy = false;
+                want.x = dx(FAMILY.home);
+                want.pose = apart > -50 && s < 9 ? 'stand' : 'walk';
+                want.firm = true;
+                want.face = 1;
+            }
+        } else if (beat === 'reunion') {
+            // Salen de la niebla detrás de ella, y llaman.
+            const at = (people[BACK.mother].x ?? 0) + (role === 'second' ? 118 : 236);
+            const near = s > 1 && (self.x ?? 0) - at < 40;
+            want.place = s < 0.2;
+            want.x = want.place ? at + 110 : at;
+            want.pose = near ? 'call' : 'walk';
+            want.voice = near;
+            want.face = -1;
+            want.firm = true;
+        } else {
+            want.x = dx(FAMILY.home);
+            want.pose = 'walk';
+        }
     },
 });
 
-/** Quién anda por la orilla (Wanderers.js), de atrás adelante: la primera, delante de las que la siguen. */
+/** La que se queda atrás. */
+const lost = Object.freeze({
+    who: 'calf', phase: 0.4, role: 'calf',
+    act({ beat, s, W, clock, people }, want, self) {
+        const mother = people[BACK.mother];
+        const home = FAMILY.out.at * W + FAMILY.out.calf;
+        want.x = ALONE_AT * W;
+        want.busy = true;
+        if (beat === 'together') {
+            const t = clock % DAWDLE.everyS;
+            want.busy = false;
+            want.x = home;
+            want.pose = t < DAWDLE.from || t > DAWDLE.until ? 'walk' : t < DAWDLE.to ? 'stand' : 'run';
+            if (want.pose === 'run') want.hop = hopping(t, 5);
+        } else if (beat === 'stumble') {
+            want.x = home;
+            want.pose = s < 3.4 ? 'down' : 'stand';
+            want.face = 1;
+            want.firm = true;
+        } else if (beat === 'parting') {
+            const L = LEFT_BEHIND;
+            want.pose = cue(L.cues, s < L.onceS ? s : L.onceS + ((s - L.onceS) % L.loopS));
+            want.face = 1;
+            if (want.pose === 'run') want.hop = hopping(s, 5);
+        } else if (beat === 'alone') {
+            const pose = cue(SOLITUDE.cues, s % SOLITUDE.loopS);
+            want.pose = pose === 'back' ? 'stand' : pose;
+            want.face = pose === 'back' ? -1 : 1;
+            want.gait = 'sad';
+        } else if (beat === 'heard') {
+            // Levanta la cabeza: ha oído algo. Y contesta.
+            want.x = self.x;
+            want.pose = s > 1.5 && s < 3.4 ? 'call' : 'stand';
+            want.face = 1;
+            want.firm = true;
+        } else if (beat === 'return' || beat === 'reunion') {
+            const apart = (mother.x ?? 0) - (self.x ?? 0);
+            want.x = (mother.x ?? 0) - TOUCH;
+            want.pose = beat === 'return' && apart > TOUCH + 12 ? 'run' : 'stand';
+            want.face = 1;
+            want.firm = true;
+            if (want.pose === 'run') want.hop = hopping(s, 6);
+            else if (beat === 'reunion' && s < 1.44) want.hop = hopping(s, 12);
+        } else {
+            want.x = FAMILY.home.at * W + FAMILY.home.calf;
+            want.pose = 'walk';
+            want.busy = false;
+        }
+        want.voice = want.pose === 'call';
+    },
+});
+
+/** Quién anda por la orilla (Wanderers.js), de atrás adelante. */
 export const ICE_HERD = Object.freeze({
     id: 'mammoth',
     footing: 'iceShelf',
     lift: GLACIER_LANES.shelf.lift,
+    parallax: GLACIER_LANES.shelf.parallax,
     /** Los pies, en la nieve de la orilla. */
     sink: 2,
     inks: MAMMOTH_INKS,
     rows: mammothRows,
-    poses: Object.freeze({ adult: MAMMOTH_POSES, calf: MAMMOTH_POSES }),
+    poses: HERD_POSES,
     /** Segundos por fotograma del paso: los grandes andan despacio; la cría, a pasitos. */
     stepS: Object.freeze({ adult: 0.3, calf: 0.2 }),
+    beats: ICE_BEATS,
+    strides: Object.freeze({
+        adult: Object.freeze({ walk: Object.freeze({ ahead: 28, back: 74, cruise: 34 }) }),
+        calf: Object.freeze({
+            walk: Object.freeze({ ahead: 40, back: 40, cruise: 34 }),
+            run: Object.freeze({ ahead: 72, back: 72, cruise: 52 }),
+            sad: Object.freeze({ ahead: 24, back: 20, cruise: 34 }),
+        }),
+    }),
+    slack: 0.2,
+    /** De dónde sale su voz, en celdas desde el centro y desde los pies. */
+    voice: Object.freeze({ tone: 'tusk', adult: Object.freeze([19, 29]), calf: Object.freeze([12, 18]) }),
     /** Con la trompa en alto, uno detrás de otro; la cría, además, brinca. */
-    greet: Object.freeze({ adult: Object.freeze({ pose: 'call' }), calf: Object.freeze({ pose: 'call', hop: 9 }) }),
+    greet: Object.freeze({ adult: Object.freeze({ pose: 'call', voice: true }), calf: Object.freeze({ pose: 'call', voice: true, hop: 9 }) }),
     colors: (state) => herdColors(state),
     /** Para el guardián: su parte más clara que es masa y hasta dónde llegan. */
     body: 'lit',
     reach: 80,
-    actors: Object.freeze([
-        adult(2, 0.61), adult(1, 0.33), adult(0, 0),
-        Object.freeze({
-            who: 'calf', phase: 0.4,
-            at(hour, W, out) {
-                const own = trackAt(T.calfX, hour) * W;
-                out.x = own + (trackAt(T.herdX, hour) * W + CALF_DX - own) * trackAt(T.calfWith, hour);
-                out.pose = trackAt(T.calfCall, hour) >= 0.5 ? 'call' : trackAt(T.calfStop, hour) >= 0.5 ? 'stand' : 'walk';
-            },
-        }),
-    ]),
+    actors: Object.freeze([grown('mother', 0.61), grown('second', 0.33), grown('lead', 0), lost]),
 });
 
 /** Lumbre de la cueva: se enciende al anochecer (elevación del sol, en grados) y tiembla. */

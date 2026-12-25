@@ -19,6 +19,12 @@ export const MAMMOTH_INKS = Object.freeze({
 /** Fotogramas del paso, y la trompa en alto para llamar. */
 export const MAMMOTH_POSES = Object.freeze(['walk0', 'walk1', 'walk2', 'walk3', 'stand', 'call']);
 
+/** Las de la historia del hielo: la grande acaricia a la cría con la trompa; la cría se cae, y anda cabizbaja. */
+export const HERD_POSES = Object.freeze({
+    adult: Object.freeze([...MAMMOTH_POSES, 'hug']),
+    calf: Object.freeze([...MAMMOTH_POSES, 'sad0', 'sad1', 'sad2', 'sad3', 'down']),
+});
+
 /**
  * Los de quien lleva al Dino (T13), solo el adulto: al galope, embistiendo (la cabeza
  * baja y los colmillos por delante) y despidiéndose (al paso, con la trompa en alto).
@@ -52,6 +58,14 @@ const SHAPES = Object.freeze({
             trunk: { down: [[34.5, 15], [36.6, 10], [34.6, 6.6], [32.4, 7.6]], w0: 4.6, w1: 2 },
             tusk: [[33.6, 11.6], [37.6, 8.4], [41.4, 9.4], [43.6, 12.6]],
         }),
+        /** Con la cabeza baja y la trompa por delante, hasta la cara de la cría. */
+        hug: Object.freeze({
+            head: [[29.6, 18.4, 6.3, 7], [28.8, 24.4, 4.2, 3.3]],
+            ear: [25.6, 18, 2.3, 3.5],
+            eye: [32.6, 19],
+            trunk: { down: [[34, 17], [38, 15.4], [41, 12.4], [44, 12.6]], w0: 4.6, w1: 2 },
+            tusk: [[33.2, 12.6], [36.4, 8.4], [40, 8], [42.6, 11]],
+        }),
     }),
     calf: Object.freeze({
         w: 27, h: 21,
@@ -64,17 +78,35 @@ const SHAPES = Object.freeze({
         legs: { near: [5, 13.5], far: [8, 15.8], w: 3.4, h: 7, swing: 1.5 },
         tail: [[1.4, 11.5], [0.6, 9], [0.8, 6.4]],
         skirt: 4.2,
+        /** Cabizbaja: la cabeza por debajo del lomo y la trompa arrastrando. */
+        sad: Object.freeze({
+            head: [[17.8, 9.6, 4.6, 4.7], [17.2, 13.4, 2.9, 2.2]],
+            ear: [15.2, 8.8, 1.6, 2.8],
+            eye: [20, 9.4],
+            trunk: { down: [[21, 8], [22.8, 5], [23, 2.4], [24.6, 1.2]], w0: 3, w1: 1.5 },
+        }),
+        /** En el suelo: las patas dobladas y la cabeza en la nieve. */
+        down: Object.freeze({
+            body: [[9.5, 5.6, 7.8, 5], [12, 6.4, 5.2, 4.6], [4, 5.2, 3.2, 4.2]],
+            head: [[18, 6, 4.6, 4.7], [17.4, 9.8, 2.9, 2.2]],
+            ear: [15.4, 5.6, 1.7, 2.7],
+            eye: [20.4, 5.8],
+            trunk: { down: [[21, 4.4], [23, 2], [25, 1], [26, 1.4]], w0: 2.8, w1: 1.5 },
+            legs: { near: [4.4, 14], far: [7.4, 16], w: 4, h: 2.4, swing: 0 },
+            tail: [[1.4, 7], [0.6, 4.6], [0.8, 2.4]],
+            skirt: 0.4,
+        }),
     }),
 });
 
 /**
  * @param {'adult' | 'calf'} who
- * @param {typeof MAMMOTH_POSES[number] | typeof MOUNT_POSES[number]} pose
+ * @param {typeof MAMMOTH_POSES[number] | typeof MOUNT_POSES[number] | string} pose  O una de `HERD_POSES`.
  * @returns {ReadonlyArray<string>}
  */
 export function mammothRows(who, pose) {
     const act = pose.replace(/\d$/, '');
-    const M = act === 'ram' ? { ...SHAPES[who], ...SHAPES[who].ram } : SHAPES[who];
+    const M = { ...SHAPES[who], ...SHAPES[who][act] };
     const gait = act === 'run' || act === 'ram' ? GAIT.run : GAIT.walk;
     const { s, ellipse, leg: limb, stroke } = beastSheet(M.w, M.h, act === pose ? pose : `walk${pose.slice(-1)}`);
     const legs = { ...M.legs, swing: M.legs.swing * gait.swing };

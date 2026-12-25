@@ -13,12 +13,15 @@
 // Puro y sin Pixi: las capas (Valley.js, Dinosaurs.js, Rock.js), la portada y el guardián
 // leen lo mismo.
 
-import { trackAt } from '../../scenes/stories/index.js';
 import { DINOSAUR_INKS, DINOSAUR_POSES, dinosaurRows } from './dinosaurArt.js';
 import { earthBank, islet } from './earthArt.js';
 import { lane, pieceBook } from './landKit.js';
+import { SETTLED_S } from './storyBeats.js';
 import { VALLEY_INKS, canopy, grassShore, lilies, volcanoRange } from './valleyArt.js';
 import { VALLEY_LIGHT, dinosaurColors } from './valleyLight.js';
+
+/** Despejado cuando cae la Roca, y al alba, cuando vienen a su encuentro. */
+const OPEN_SHORE = Object.freeze({ above: 124, hours: Object.freeze([Object.freeze([19.4, 19.9]), Object.freeze([25.8, 31])]) });
 
 const LANES = Object.freeze({
     // Los montes no corren con el mundo: el volcán tiene que estar en su sitio cuando
@@ -27,11 +30,11 @@ const LANES = Object.freeze({
     jungle: lane({ lift: 110, parallax: 0.02, haze: 0.3, period: 1280, mist: { amount: 0.4, reach: 44 }, items: [['canopy', 0]] }),
     shore: lane({ lift: 112, parallax: 0.03, haze: 0.24, period: 1200, items: [['shore', 0]] }),
     lagoon: lane({
-        lift: 80, parallax: 0.06, haze: 0.14, period: 4500, mist: { amount: 0.16, reach: 60 }, reflect: true,
+        lift: 80, parallax: 0.06, haze: 0.14, period: 4500, mist: { amount: 0.16, reach: 60 }, reflect: true, yields: OPEN_SHORE,
         items: [['padsA', 120], ['isletTall', 620], ['padsB', 980], ['isletLow', 1360], ['padsA', 1720], ['isletPair', 2180], ['padsB', 2620], ['isletTall', 3060], ['padsA', 3420], ['isletLow', 3960]],
     }),
     bank: lane({
-        lift: 32, parallax: 0.115, haze: 0, period: 6300, reflect: true,
+        lift: 32, parallax: 0.115, haze: 0, period: 6300, reflect: true, yields: OPEN_SHORE,
         items: [['cliff', 60], ['padsA', 800], ['ferns', 1240], ['padsB', 1760], ['grove', 2200], ['padsA', 2860], ['nest', 3300], ['padsB', 3900], ['cape', 4300], ['padsA', 4980], ['ferns', 5440]],
     }),
 });
@@ -68,7 +71,21 @@ export const VALLEY_LAND = Object.freeze({
     deep: 'leafShade',
 });
 
-/** Cuánto arde el volcán, por la hora: humea de día y estalla cuando cae la Roca. */
+/**
+ * Los momentos de esa noche (storyBeats.js). La Roca cae a su hora exacta, con el clímax; lo
+ * que viene después va en segundos: nadie huye más deprisa porque la noche sea corta.
+ */
+export const VALLEY_BEATS = Object.freeze([
+    { id: 'calm', hour: 0 },
+    { id: 'watch', hour: 18.35 },
+    { id: 'fell', hour: 19.5, minS: 6 },
+    { id: 'dawn', hour: 26 },
+].map(Object.freeze));
+
+/** Lo que lleva cayendo la Roca, para lo que la sigue (Rock.js, Valley.js): segundos desde el golpe, sin más momentos. */
+export const FALL_BEATS = Object.freeze(VALLEY_BEATS.filter((b) => b.id === 'calm' || b.id === 'fell'));
+
+/** Cuánto arde el volcán, por la hora: humea de día y estalla cuando cae la Roca (con la onda: `IMPACT.reachS`). */
 export const ERUPTION = Object.freeze([[12, 0.05], [17.25, 0.1], [18.85, 0.28], [19.52, 0.34], [19.75, 1], [26, 0.75], [28.5, 0.35], [30.6, 0.08]]);
 
 /**
@@ -77,61 +94,153 @@ export const ERUPTION = Object.freeze([[12, 0.05], [17.25, 0.1], [18.85, 0.28], 
  * `glow`: el resplandor que queda donde cayó. Un solo destello, que se apaga despacio.
  */
 export const ROCK = Object.freeze({
-    path: Object.freeze({ from: Object.freeze([0.62, 0.13]), to: Object.freeze([0.15, 1.06]), sag: 0.16 }),
+    path: Object.freeze({ from: Object.freeze([0.7, 0.13]), to: Object.freeze([0.3, 1.06]), sag: 0.16 }),
     along: Object.freeze([[14.6, 0], [17.25, 0.14], [18.85, 0.4], [19.25, 0.58], [19.5, 1]]),
     size: Object.freeze([[14.6, 1.4], [17.25, 2.4], [18.85, 5], [19.5, 10]]),
     glow: Object.freeze([[19.46, 0], [19.56, 1], [19.95, 0.62], [21.5, 0.36], [27, 0.2], [29, 0]]),
 });
 
+/**
+ * El golpe, en segundos desde que cae (Rock.js). `reachS`: lo que tarda la onda en llegar al
+ * volcán y a la orilla; hasta entonces todos siguen mirando.
+ */
+export const IMPACT = Object.freeze({
+    reachS: 0.9,
+    /** El haz: lo que tarda en llegar arriba, en empezar a apagarse y en irse. */
+    beam: Object.freeze({ riseS: 0.16, holdS: 0.7, lifeS: 4.2 }),
+    /** La onda: medio anillo de brasas, de `from` a `to` unidades. */
+    ring: Object.freeze({ dots: 54, from: 24, to: 720, flat: 0.46, lifeS: 2.5 }),
+    /** Piedras ardiendo: velocidad hacia arriba y a los lados. */
+    ejecta: Object.freeze({ count: 18, up: Object.freeze([150, 350]), side: 210, gravity: 190 }),
+    /** La columna: cuántas bocanadas, alto del tronco, la copa y lo que tarda en crecer; `thin`, cuánta queda a cada hora. */
+    column: Object.freeze({ puffs: 40, stem: 168, cap: Object.freeze([92, 34]), growS: 6.5, thin: Object.freeze([[25, 1], [28, 0.6], [30, 0]]) }),
+    /** El suelo tiembla al llegar la onda: unidades, y segundos que tarda en calmarse. */
+    quake: Object.freeze({ depth: 5, lifeS: 1.3 }),
+    /** A partir de aquí solo queda la columna. */
+    endS: 6,
+});
+
 // ---------- Quién anda por la orilla ----------
 
-const T = Object.freeze({
-    giants: Object.freeze([[12.5, 0.32], [15.2, 0.4], [17.4, 0.45], [19.52, 0.46], [21.8, 1.3], [27, 1.3], [27.01, -0.25], [28.4, -0.25], [30.2, 0.36], [36, 0.36]]),
-    horned: Object.freeze([[12.5, 0.8], [19.55, 0.78], [20.3, 1.12], [20.9, 1.12], [20.91, -0.2], [25, 1.12], [36, 1.12]]),
-    flyerA: Object.freeze([[12.8, -0.06], [17.6, 1.08], [19.5, 1.08], [19.51, -0.08], [20.8, 1.1], [36, 1.1]]),
-    flyerB: Object.freeze([[14.8, -0.06], [19.2, 1.08], [19.6, 1.08], [19.61, -0.1], [21, 1.1], [36, 1.1]]),
-    // A la derecha: una canción sin alba propia la ve tras superar el nivel, junto al panel.
-    kin: Object.freeze([[28.8, 1.08], [29.9, 0.74], [36, 0.74]]),
-});
+/** El sitio de cada uno en la orilla, en fracción del ancho: comiendo, y al volver con el día. */
+const HOME = Object.freeze({ giants: 0.43, horned: 0.8, back: 0.3, kin: 0.83 });
+/** Segundos que esperan los tricornios fuera de la vista antes de pasar a su lado, y entre una vez y otra. */
+const COMPANY = Object.freeze({ firstS: 2, everyS: 9 });
+
+/** Deja a medias una cosa y empieza otra. */
+function begin(self, task, clock) {
+    if (self.task === task) return;
+    self.task = task;
+    self.since = clock;
+}
 
 /** Los cuellilargos: comen, miran al cielo cuando la Roca se acerca y echan a correr. */
-const giant = (who, dx, phase, restless) => Object.freeze({
+const giant = (who, dx, phase) => Object.freeze({
     who, phase,
-    at(hour, W, out) {
-        out.x = trackAt(T.giants, hour) * W + dx;
-        if (hour < 15.2) out.pose = 'walk';
-        else if (hour < 18.35 + restless) out.pose = Math.floor(hour * 2.2 + phase * 5) % 3 === 0 ? 'stand' : 'graze';
-        else if (hour < 19.52) out.pose = 'look';
-        else if (hour < 21.8) out.pose = 'run';
-        else if (hour < 30.2) out.pose = 'walk';
-        else out.pose = phase > 0.3 ? 'graze' : 'stand';
+    act({ beat, s, W, clock }, want, self) {
+        want.x = HOME.giants * W + dx;
+        const t = clock + phase * 21;
+        if (beat === 'calm') want.pose = t % 15 < 10 ? 'graze' : 'stand';
+        else if (beat === 'watch') {
+            want.pose = s > phase * 1.6 ? 'look' : 'graze';
+        } else if (beat === 'fell' && s < IMPACT.reachS + phase * 0.5) {
+            begin(self, 'flee', clock);
+            want.pose = 'look';
+            want.firm = want.busy = true;
+        } else if (self.task === 'flee' && !self.hidden) {
+            // Hasta perderse de vista, aunque la noche haya acabado antes.
+            want.pose = 'run';
+            want.busy = true;
+            want.x = 1.6 * W;
+        } else if (beat === 'fell') {
+            // Volverán por donde vinieron, con el día.
+            begin(self, '', clock);
+            want.x = dx - self.w - 8;
+            want.place = true;
+        } else {
+            if (self.task === 'flee') {
+                begin(self, '', clock);
+                want.place = true;
+                want.x = dx - self.w - 8;
+                return;
+            }
+            want.x = HOME.back * W + dx;
+            want.pose = t % 15 < 9 ? 'graze' : 'stand';
+        }
     },
 });
+
+/** Los tricornios: salen los primeros, y más tarde pasan corriendo a la par de Daino. */
 const horned = (dx, phase) => Object.freeze({
     who: 'horned', phase,
-    at(hour, W, out) {
-        out.x = trackAt(T.horned, hour) * W + dx;
-        out.pose = hour < 19.55 ? 'stand' : 'run';
+    act({ beat, s, W, clock }, want, self) {
+        want.x = HOME.horned * W + dx;
+        if (beat === 'calm' || beat === 'watch') return;
+        want.busy = true;
+        want.x = 1.5 * W;
+        if (beat === 'fell' && s < IMPACT.reachS * 0.7 + phase * 0.3) {
+            begin(self, 'flee', clock);
+            want.pose = 'stand';
+        } else if (self.task === 'flee' || self.task === 'pass') {
+            // Primero huyen; después, a su lado. Con el día, al paso.
+            want.pose = self.task === 'flee' ? 'run' : beat === 'fell' ? 'trot' : 'walk';
+            if (self.hidden && (self.x ?? 0) > 0) begin(self, self.task === 'flee' ? 'wait' : 'rest', clock);
+        } else {
+            want.x = dx - self.w - 10;
+            want.place = true;
+            if (beat === 'fell' && clock - self.since > (self.task === 'wait' ? COMPANY.firstS : COMPANY.everyS)) begin(self, 'pass', clock);
+        }
     },
 });
-const flyer = (track, dx, up, phase) => Object.freeze({
+
+/** Los que vuelan: planean con él; cuando cae la Roca, huyen. `every`, los segundos de una vuelta a otra. */
+const flyer = (dx, up, phase, startS) => Object.freeze({
     who: 'flyer', phase,
-    at(hour, W, out) {
-        out.x = trackAt(track, hour) * W + dx;
-        out.up = up + 14 * Math.sin(hour * 5 + phase * 6);
-        out.pose = 'walk';
+    act({ beat, s, W, clock }, want, self) {
+        want.air = true;
+        want.busy = true;
+        want.up = up + 14 * Math.sin(clock * 0.5 + phase * 6);
+        if (beat === 'fell' && s < IMPACT.reachS * 0.5) begin(self, 'flee', clock);
+        else if (self.hidden) begin(self, '', clock);
+        want.pose = self.task === 'flee' && clock - self.since > IMPACT.reachS * 0.5 ? 'run' : 'walk';
+        want.x = 1.4 * W;
+        if (self.hidden && ((self.x ?? W) > 0 || clock < startS)) {
+            want.x = -self.w - 6 + dx;
+            want.place = true; // y sale volando en cuanto deja de esperar
+        }
     },
 });
-/** Los suyos: llegan corriendo a su encuentro, y uno no puede esperar quieto. */
-const kin = (dx, phase, glad) => Object.freeze({
+
+/**
+ * Los suyos: con la primera luz vienen andando a su encuentro por la orilla, uno lo llama y
+ * siguen con él. Llegan antes de que acabe la canción y sin correr: aparecer de golpe y dando
+ * saltos, con el nivel ya superado, parecía un fallo (playtest).
+ */
+const kin = (dx, phase, first) => Object.freeze({
     who: 'kin', phase,
-    at(hour, W, out) {
-        out.x = trackAt(T.kin, hour - Math.max(0, dx) * 0.0012) * W + dx;
-        const here = hour >= 29.95 + Math.max(0, dx) * 0.0012;
-        const beat = (hour * (glad ? 15 : 9) + phase) % 1;
-        const high = here && hour < 34 ? Math.max(0, Math.sin(Math.min(1, beat / 0.55) * Math.PI)) * (glad ? 26 : 9) : 0;
-        out.hop = high;
-        out.pose = !here ? 'walk' : high > 2 ? 'jump' : 'stand';
+    act({ beat, s, W, ground, clock }, want, self) {
+        want.busy = true;
+        if (beat !== 'dawn') {
+            want.x = W + 14 + dx;
+            want.place = true;
+            return;
+        }
+        const home = HOME.kin * W + dx;
+        const arrived = (self.x ?? W) - home < 6;
+        want.x = home;
+        want.face = -1;
+        if (s < 7 && !arrived) {
+            want.pose = 'walk';
+            return;
+        }
+        begin(self, 'met', clock);
+        const t = s < SETTLED_S ? clock - self.since - phase : Infinity;
+        want.voice = first && t > 0 && t < 1.6;
+        // Un brinco, y ya.
+        if (t > 0.3 && t < 0.7) want.hop = (first ? 14 : 7) * Math.sin(((t - 0.3) / 0.4) * Math.PI);
+        if (want.hop > 2) want.pose = 'jump';
+        else if (t > 3 && ground > 8) want.pose = 'walk';
+        if (t > 3) want.busy = false;
     },
 });
 
@@ -140,11 +249,22 @@ export const VALLEY_CAST = Object.freeze({
     id: 'dinosaur',
     footing: 'valleyShore',
     lift: LANES.shore.lift,
+    parallax: LANES.shore.parallax,
     sink: 2,
     inks: DINOSAUR_INKS,
     rows: dinosaurRows,
     poses: DINOSAUR_POSES,
-    stepS: Object.freeze({ giant: 0.34, young: 0.24, horned: 0.24, flyer: 0.16, kin: 0.1 }),
+    stepS: Object.freeze({ giant: 0.34, young: 0.24, horned: 0.24, flyer: 0.16, kin: 0.16 }),
+    beats: VALLEY_BEATS,
+    strides: Object.freeze({
+        giant: Object.freeze({ walk: Object.freeze({ ahead: 44, back: 40, cruise: 50 }), run: Object.freeze({ ahead: 118, back: 60, cruise: 78 }) }),
+        young: Object.freeze({ walk: Object.freeze({ ahead: 46, back: 40, cruise: 40 }), run: Object.freeze({ ahead: 122, back: 60, cruise: 74 }) }),
+        horned: Object.freeze({ walk: Object.freeze({ ahead: 40, back: 40, cruise: 40 }), trot: Object.freeze({ ahead: 80, back: 60, cruise: 62 }), run: Object.freeze({ ahead: 132, back: 60, cruise: 82 }) }),
+        flyer: Object.freeze({ walk: Object.freeze({ ahead: 46, back: 40, cruise: 52 }), run: Object.freeze({ ahead: 196, back: 60, cruise: 110 }) }),
+        kin: Object.freeze({ walk: Object.freeze({ ahead: 40, back: 66, cruise: 36 }) }),
+    }),
+    slack: 0.15,
+    voice: Object.freeze({ tone: 'horn', kin: Object.freeze([9, 17]) }),
     greet: Object.freeze({
         giant: Object.freeze({ pose: 'look' }), young: Object.freeze({ pose: 'look', hop: 7 }), horned: Object.freeze({ hop: 8 }),
         flyer: Object.freeze({ hop: 26 }), kin: Object.freeze({ hop: 16 }),
@@ -155,10 +275,9 @@ export const VALLEY_CAST = Object.freeze({
     body: 'lit',
     reach: 130,
     actors: Object.freeze([
-        flyer(T.flyerA, 0, 486, 0), flyer(T.flyerB, -70, 452, 0.4), flyer(T.flyerB, -150, 500, 0.7),
-        giant('giant', -196, 0.4, 0.12), giant('giant', 0, 0, 0),
-        giant('young', -84, 0.6, 0.2),
+        flyer(0, 486, 0, 3), flyer(-30, 452, 0.4, 26), flyer(-110, 500, 0.7, 26),
+        giant('giant', -196, 0.4), giant('giant', 0, 0), giant('young', -84, 0.6),
         horned(0, 0), horned(-128, 0.5),
-        kin(104, 0.3, false), kin(48, 0.62, false), kin(0, 0, true),
+        kin(104, 0.3, false), kin(50, 0.62, false), kin(0, 0, true),
     ]),
 });

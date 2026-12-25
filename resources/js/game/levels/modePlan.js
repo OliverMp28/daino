@@ -76,6 +76,14 @@ export const MODE_RULES = Object.freeze({
      * vuelta del bajo (11.1 s), un tramo entero corriendo.
      */
     minGapS: 10,
+    /** …y si uno de los dos es un duelo: mientras llama el gigante ya se descansa. */
+    minGapEchoS: 8.5,
+    /**
+     * Lo que suma un modo raro (`MODE_CASTING.rare`) donde le va que ni pintado y ningún
+     * otro tiene un momento: hay pocas canciones que den para él, y los demás tienen dónde
+     * salir en casi todas.
+     */
+    rareBonus: 0.4,
     /** Encaje mínimo de un modo con un tramo… */
     minScore: 0.5,
     /**
@@ -143,6 +151,7 @@ export const MODE_RULES = Object.freeze({
  *   plainDebut    Sus primeras acciones (`introActions`) no llevan acento.
  *   plainRounds   …ni las de sus primeras rondas, si se juega por rondas.
  *   riff          Mide `c.riff` en el tramo: cuánto se repite su ritmo de una frase a otra.
+ *   rare(c)       ¿Es de los pocos sitios donde este modo encaja del todo? (`rareBonus`)
  *   maxS          Lo más que dura, si es menos que `MODE_RULES.maxS`.
  *   ownCharter    Sus acciones las pone su propio charter: el de correr no entra en el tramo.
  *   moreApm       Acciones por minuto de más que corriendo: sin saltos de por medio, los
@@ -183,6 +192,8 @@ export const MODE_CASTING = Object.freeze({
         event: (c) => (c.riff ?? 0) * c.rhythmic,
         affinity: (c) => 0.4 * (c.riff ?? 0) + 0.2 * c.rhythmic + 0.12 * (1 - c.epic),
         minDensity: 0.35,
+        // Todas las parejas de frases repiten el ritmo, y es un ritmo de verdad.
+        rare: (c) => c.riff >= 0.95 && c.rhythmic >= 0.8,
         riff: true,
         maxS: 30,
         ownCharter: true,
@@ -241,6 +252,8 @@ export function planModes({ arc, model, profile, tMax }) {
     const changesAt = (bar) => arc.changes?.at(bar) != null;
 
     const candidates = [];
+    /** ¿Es un tramo en el que los demás modos no tienen nada que hacer? */
+    const free = (modeId, c) => allowed.every(([id]) => id === modeId || MODE_CASTING[id].event(c) < R.minContrast || MODE_CASTING[id].affinity(c) < R.minScore);
     const listens = allowed.some(([id]) => MODE_CASTING[id].riff === true);
     for (const seg of arc.segments) {
         const c = listens ? { ...characters[seg.index], riff: round3(echoFit(model, seg).fit) } : characters[seg.index];
@@ -258,7 +271,7 @@ export function planModes({ arc, model, profile, tMax }) {
             if (c.density < cast.minDensity) continue;
             const score = round3(cast.affinity(c));
             if (score < R.minScore) continue;
-            const weight = score + (seg.climax ? (cast.climaxBonus ?? R.climaxBonus) : 0);
+            const weight = score + (seg.climax ? (cast.climaxBonus ?? R.climaxBonus) : 0) + (cast.rare?.(c) === true && free(modeId, c) ? R.rareBonus : 0);
             candidates.push({ mode: modeId, segment: seg.index, climax: seg.climax === true, character: c, score, weight, ...span });
         }
     }
@@ -296,7 +309,8 @@ function bestCombination(candidates, budget, halfS) {
     const clash = (a, b) => {
         if (a.mode === b.mode) return true;
         const [first, second] = a.tIn <= b.tIn ? [a, b] : [b, a];
-        const gap = second.climax && MODE_CASTING[second.mode].chains === true ? 0 : R.minGapS;
+        const calm = a.mode === 'echo' || b.mode === 'echo' ? R.minGapEchoS : R.minGapS;
+        const gap = second.climax && MODE_CASTING[second.mode].chains === true ? 0 : calm;
         return second.tIn < first.tOut + gap - 1e-6;
     };
     const visit = (start, chosen, sum) => {

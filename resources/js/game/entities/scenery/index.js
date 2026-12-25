@@ -12,6 +12,8 @@
 //                                         y espectro del fotograma (solo si pinta alguno)
 //       heightAt?(x), heightRange?(),     su silueta (si otra capa se apoya en ella)
 //       answer?(level),                   contesta a la racha de quien juega (T15.3)
+//       quake?(),                         cuánto hace temblar al fondo, en unidades (T12.9)
+//       prewarm?(),                       nodos que saldrán a mitad de canción (systems/prewarm.js)
 //       setDetail?(ratio),                presupuesto de render: lluvia y nieve
 //       setFlashes?(on),                  "Reducir efectos visuales": relámpagos
 //       dispose(),

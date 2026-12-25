@@ -340,7 +340,8 @@ test('dificultad: Relajado solo embiste; Fácil, además, antigravedad; Normal y
     assert.ok(hard.modes[0].t0 < hard.climax.t0 && hard.modes[0].t1 > hard.climax.t0, 'Difícil cambia de modo en el clímax');
 
     assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[1].modes), ['charge']);
-    assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[2].modes).sort(), ['charge', 'echo', 'flip']);
+    // El duelo pide escuchar y repetir: en Fácil no (playtest del 25 dic).
+    assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[2].modes).sort(), ['charge', 'flip']);
     for (const d of [3, 4, 5]) assert.deepEqual(Object.keys(DIFFICULTY_PROFILES[d].modes).sort(), ['charge', 'echo', 'flip', 'fly']);
 });
 

@@ -35,6 +35,9 @@ export const INK_TONES = Object.freeze({ O: 1, o: 0.65, q: 0.36 });
  * @property {number} haze       Cuánto aire hay delante (landLight.js).
  * @property {number} period     Cada cuánto se repite, en unidades de mundo.
  * @property {{ amount: number, reach: number }} mist  Bruma pegada a su línea de apoyo: cuánta y hasta qué altura.
+ * @property {{ above: number, hours: ReadonlyArray<readonly [number, number]> }} [yields]
+ *   Cede el paso a la historia que se cuenta detrás (clearing.js): a esas horas no saca piezas
+ *   que lleguen más arriba de `above`, en unidades sobre el suelo.
  * @property {boolean} [reflect] Sus piezas están en el agua: llevan reflejo.
  * @property {ReadonlyArray<readonly [string, number]>} items  [pieza, x de su borde izquierdo].
  */

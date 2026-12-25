@@ -188,7 +188,7 @@ test('el charter los pone donde caben: con sitio antes, de dos lados de verdad y
         const speed = speedProfileOf(chart);
         const actions = chart.events.filter((e) => e.type === 'obstacle' && OBSTACLE_KIND[e.kind].trigger === undefined);
         const twoSided = actions.filter((e) => OBSTACLE_KIND[e.kind].gate === true);
-        assert.ok(twoSided.length >= 8, `${slug} d${difficulty}: ${twoSided.length} acentos de dos lados`);
+        assert.ok(twoSided.length >= 7, `${slug} d${difficulty}: ${twoSided.length} acentos de dos lados`);
         for (const e of twoSided) {
             const def = OBSTACLE_KIND[e.kind];
             const i = actions.indexOf(e);

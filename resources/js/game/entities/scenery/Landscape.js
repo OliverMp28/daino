@@ -13,6 +13,8 @@
 
 import { Container } from 'pixi.js';
 import { seaColorAt } from '../../scenes/skyModel.js';
+import { storyHour } from '../../scenes/stories/index.js';
+import { createClearing } from './clearing.js';
 import { INK_TONES, LAND_CELL, REFLECT_INKS, withReflection } from './landKit.js';
 import { landMist } from './landLight.js';
 import { createPalettePainter, paletteAtlas } from './paletteArt.js';
@@ -20,6 +22,8 @@ import { breather } from './prepare.js';
 
 /** El material que late con la música: cuánto lo encienden los graves y el pulso. */
 const PULSE = Object.freeze({ bass: 0.3, pulse: 0.34 });
+/** Parte de la pantalla que tiene que haber cruzado una pieza para no tapar ya la historia. */
+const CLEAR_OF = 0.75;
 /** Hora en la que un plano con `pin` está en su sitio. */
 const PIN_HOUR = 18;
 
@@ -54,8 +58,11 @@ export function landscapeLayer(land, fixtures = {}) {
         const atlas = atlasOf(laneId);
         const painter = createPalettePainter(atlas, LAND_CELL);
 
-        /** @type {Array<{ node: import('pixi.js').Mesh, x: number, w: number, copies: number, extra: object | null }>} */
+        /** @type {Array<{ node: import('pixi.js').Mesh, x: number, w: number, copies: number, extra: object | null, tall: boolean, away: boolean }>} */
         let placed = [];
+        /** Cuándo ceder el paso a lo que se cuenta detrás. `away`: esta vuelta, esa pieza no sale. */
+        const clearing = lane.yields === undefined ? null : createClearing(lane.yields.hours);
+        let speed = 0;
         const extras = new Container({ label: `${def.id}:fixtures` });
         const off = new Set();
         let W = view.width;
@@ -81,7 +88,8 @@ export function landscapeLayer(land, fixtures = {}) {
                         extras.addChild(extra.node);
                         if (last !== null) extra.light(last);
                     }
-                    placed.push({ node, x: x + k * lane.period, w, copies, extra });
+                    const tall = lane.yields !== undefined && lane.lift + piece.height * LAND_CELL > lane.yields.above;
+                    placed.push({ node, x: x + k * lane.period, w, copies, extra, tall, away: false });
                 }
             }
             container.addChild(extras);
@@ -103,7 +111,8 @@ export function landscapeLayer(land, fixtures = {}) {
                 const span = p.copies * lane.period;
                 // El borde izquierdo, dando la vuelta cuando sale entera por la izquierda.
                 const x = ((((p.x - run + p.w) % span) + span) % span) - p.w;
-                const seen = x < W;
+                if (x >= W && p.tall) p.away = clearing.blocks(speed > 0 ? (W * CLEAR_OF + p.w) / speed : 0);
+                const seen = x < W && !p.away;
                 if (seen !== p.node.visible) p.node.visible = seen;
                 const px = Math.round(x);
                 if (seen) p.node.position.set(px, y);
@@ -138,7 +147,11 @@ export function landscapeLayer(land, fixtures = {}) {
         return {
             container,
             tick(dt, worldSpeed) {
-                scroll += worldSpeed * lane.parallax * dt;
+                speed = worldSpeed * lane.parallax;
+                scroll += speed * dt;
+                if (clearing !== null && last !== null && clearing.advance(storyHour(last.hour), dt)) {
+                    for (const p of placed) p.away = p.tall && clearing.blocks(0);
+                }
                 if (scroll > lane.period * 1000) scroll -= lane.period * 1000;
                 place();
                 for (const p of placed) if (p.extra?.node.visible) p.extra.tick(dt, view.still === true);

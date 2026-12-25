@@ -12,7 +12,8 @@ import { LAND_CELL } from './landKit.js';
 import { landscapeLayer } from './Landscape.js';
 import { airColor } from './landLight.js';
 import { hash01 } from './ridgeShape.js';
-import { ERUPTION, VALLEY_LAND } from './valleyPlan.js';
+import { createBeats } from './storyBeats.js';
+import { ERUPTION, FALL_BEATS, IMPACT, VALLEY_LAND } from './valleyPlan.js';
 
 const C = LAND_CELL;
 
@@ -21,11 +22,14 @@ const C = LAND_CELL;
  *             que vive, a qué velocidad sube y cuánto se la lleva el viento.
  *   fountain  Gotas de lava: cuántas, por segundo con el volcán a tope, y su salto.
  *   glow      El resplandor de la boca: su fuerza en calma y estallando.
+ *   waiting   Cuánto arde como mucho entre el golpe de la Roca y su onda, y las gotas con
+ *             las que revienta al llegarle.
  */
 const FIRE = Object.freeze({
     smoke: Object.freeze({ count: 13, everyS: [1.5, 0.52], lifeS: 6.4, rise: 24, wind: 17, alpha: 0.82 }),
     fountain: Object.freeze({ count: 30, perS: 24, from: 0.45, up: [62, 128], side: 34, gravity: 118, lifeS: 1.9 }),
     glow: Object.freeze({ calm: 0.1, full: 0.72, bass: 0.35 }),
+    waiting: Object.freeze({ heat: 0.34, burst: 16 }),
 });
 /** El color de una gota de lava según se enfría. */
 const DROP = Object.freeze([0xfff0a8, 0xffb648, 0xff7a2c, 0xc23a24]);
@@ -61,7 +65,11 @@ function createVolcanoFire({ crater }) {
         return { s, t: Infinity, vx: 0, vy: 0 };
     });
 
+    const beats = createBeats(FALL_BEATS);
+    let hour = null;
+    /** Cuánto arde: lo de su hora, pero revienta cuando le llega la onda del golpe. */
     let heat = 0;
+    let waiting = false;
     let bass = 0;
     let nextPuff = 0;
     let debt = 0;
@@ -106,7 +114,8 @@ function createVolcanoFire({ crater }) {
         dx: crater.x * C,
         dy: -crater.up * C,
         light(state) {
-            heat = trackAt(ERUPTION, state.hour);
+            hour = state.hour;
+            heat = Math.min(trackAt(ERUPTION, hour), waiting ? FIRE.waiting.heat : 1);
             const air = airColor(state);
             // El humo es del color del aire, más oscuro, y se calienta con el volcán.
             const warm = heat * Math.max(0, Math.min(1, (6 - state.elev) / 12));
@@ -125,6 +134,15 @@ function createVolcanoFire({ crater }) {
                 glow.alpha = lerp([FIRE.glow.calm, FIRE.glow.full], heat);
                 return;
             }
+            if (hour !== null) {
+                beats.advance(hour, dt);
+                const before = beats.id === 'fell' && beats.s < IMPACT.reachS;
+                if (waiting && !before) {
+                    heat = 1;
+                    debt = FIRE.waiting.burst;
+                }
+                waiting = before;
+            }
             nextPuff -= dt;
             if (nextPuff <= 0) {
                 nextPuff = lerp(FIRE.smoke.everyS, heat) * (0.8 + 0.4 * hash01(seq, 66));
@@ -138,7 +156,7 @@ function createVolcanoFire({ crater }) {
             }
             const F = FIRE.fountain;
             const force = Math.max(0, (heat - F.from) / (1 - F.from));
-            debt = Math.min(4, debt + F.perS * force * (0.7 + 0.6 * bass) * dt);
+            debt = Math.min(Math.max(4, debt), debt + F.perS * force * (0.7 + 0.6 * bass) * dt);
             for (const d of drops) {
                 if (d.t >= F.lifeS) {
                     if (debt < 1) continue;

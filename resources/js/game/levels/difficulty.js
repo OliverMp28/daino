@@ -182,9 +182,8 @@ export const DIFFICULTY_PROFILES = Object.freeze({
         variety: Object.freeze({ maxRun: 6, debuts: Object.freeze(['duck', 'wide']) }),
         ring: null,
         fly: Object.freeze({ chainBars: 0, comfortPx: 38 }),
-        echo: Object.freeze({ rate: Object.freeze([0.9, 1.4]), maxHits: 4, minGapS: 0.42 }),
-        // Fácil: lo que se juega pulsando (el vuelo pide mantener).
-        modes: Object.freeze({ flip: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }), echo: Object.freeze({ climax: false }) }),
+        // Fácil: lo que se juega pulsando y mirando (el vuelo pide mantener, y el duelo, escuchar).
+        modes: Object.freeze({ flip: Object.freeze({ climax: false }), charge: Object.freeze({ climax: true }) }),
         moments: Object.freeze([36, 120]),
     }),
     3: Object.freeze({
