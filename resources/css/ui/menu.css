@@ -210,3 +210,19 @@ body:not([data-app-state="MENU"]) #auth-anchor {
     letter-spacing: 0;
     text-transform: none;
 }
+
+/* ---------------------------------------------------------------------------
+ * La música del menú (T21.3): un botón pequeño en la esquina de abajo, que dice si está
+ * puesta. Encendida, la nota va en cian: lo que has elegido.
+ * ------------------------------------------------------------------------- */
+
+.daino-menu__music {
+    position: absolute;
+    right: max(1rem, var(--safe-right));
+    bottom: max(1rem, var(--safe-bottom));
+    gap: 0.5rem;
+    color: var(--d-belly);
+}
+
+.daino-menu__music-note { color: var(--d-mute); }
+.daino-menu__music[data-on="true"] .daino-menu__music-note { color: var(--d-spike); }

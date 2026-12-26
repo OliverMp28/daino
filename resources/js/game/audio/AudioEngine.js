@@ -229,6 +229,11 @@ export class AudioEngine {
         if (this.blocked) this.ctx.resume().catch(() => {});
     }
 
+    /** Recién creado, el sonido tarda un instante en estar en marcha: lo espera, sin quedarse colgado. */
+    async ready(maxMs = 400) {
+        for (let ms = 0; ms < maxMs && this.state !== 'running'; ms += 25) await new Promise((r) => { setTimeout(r, 25); });
+    }
+
     /** Decodifica un ArrayBuffer (de FileReader) a AudioBuffer. */
     async decode(arrayBuffer) {
         if (this.ctx === null) await this.start();
@@ -267,6 +272,7 @@ export class AudioEngine {
         }
 
         this._answer?.stop();
+        this.sounds?.quiet();
 
         // Reset del analyser. El gainNode persiste (mantiene el volumen
         // del usuario) y solo recableamos: analyser_new → gainNode → dest.
@@ -316,17 +322,58 @@ export class AudioEngine {
     }
 
     /**
+     * Música que no es la de una partida (la del menú, ui/menuMusic.js): va por el volumen de
+     * la música, pero ni es la canción (`getSongTime`, `choke`) ni mueve el cielo.
+     *
+     * @param {AudioBuffer} buffer
+     * @param {{ fromS?: number, level?: number, fadeInS?: number, onEnd?: () => void }} [opts]
+     * @returns {{ stop: (fadeS: number) => void, at: () => number } | null}  `at`: por dónde va (s).
+     */
+    playBed(buffer, { fromS = 0, level = 1, fadeInS = 0, onEnd } = {}) {
+        if (this.ctx === null || this.ctx.state !== 'running') return null;
+        const src = this.ctx.createBufferSource();
+        const fade = this.ctx.createGain();
+        const from = this.ctx.currentTime;
+        src.buffer = buffer;
+        src.connect(fade).connect(this.gainNode);
+        fade.gain.setValueAtTime(0, from);
+        fade.gain.linearRampToValueAtTime(level, from + Math.max(0.02, fadeInS));
+        let stopped = false;
+        src.onended = () => {
+            fade.disconnect();
+            if (!stopped) onEnd?.();
+        };
+        src.start(0, fromS);
+        return {
+            stop: (fadeS) => {
+                if (stopped) return;
+                stopped = true;
+                const at = this.ctx.currentTime;
+                // Se baja desde donde esté: puede que aún estuviera entrando.
+                const reached = level * Math.min(1, (at - from) / Math.max(0.02, fadeInS));
+                fade.gain.cancelScheduledValues(at);
+                fade.gain.setValueAtTime(reached, at);
+                fade.gain.linearRampToValueAtTime(0, at + fadeS);
+                src.stop(at + fadeS + 0.02);
+            },
+            at: () => fromS + this.ctx.currentTime - from,
+        };
+    }
+
+    /**
      * Un sonido del juego (audio/SoundKit.js). `songT`: en qué instante de la canción
      * tiene que oírse; sin él, ya. Una nota programada sale por el mismo camino que la
      * canción, así que cae con ella tenga el retraso que tenga la salida.
      *
      * @param {string} name
      * @param {{ songT?: number, [k: string]: unknown }} [o]
+     * @returns {boolean}  false: no se oye nada (volumen a cero, o el navegador no deja sonar).
      */
     sound(name, { songT, ...o } = {}) {
-        if (this.sounds === null || this.ctx.state !== 'running' || this.sfxNode.gain.value <= 0) return;
+        if (this.sounds === null || this.ctx.state !== 'running' || this.sfxNode.gain.value <= 0) return false;
         const at = songT !== undefined && this.source !== null ? this._playStartedAt + songT : undefined;
         this.sounds.play(name, { ...o, at, latencyS: this._measuredLatency(), rms: this.getRMS() });
+        return true;
     }
 
     /**

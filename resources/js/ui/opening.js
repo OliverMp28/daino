@@ -15,7 +15,7 @@ import { markOpeningSeen } from './settings.js';
  * @param {{ skin: string, outfit: string | null }} o.look
  * @param {() => void} o.onBloom  El color ha vuelto: es el momento de sacar el rótulo y el menú.
  * @param {AbortSignal} [o.stop]  Se va a otra cosa (soltar una canción): se acaba ya.
- * @returns {Promise<void>}  Cuando se acaba (entero u omitido).
+ * @returns {Promise<{ whole: boolean }>}  Cuando se acaba. `whole`: jugado entero, sin omitirlo.
  */
 export function playOpening({ engine, look, onBloom, stop }) {
     const root = document.createElement('div');
@@ -36,9 +36,11 @@ export function playOpening({ engine, look, onBloom, stop }) {
     document.body.appendChild(root);
 
     return new Promise((resolve) => {
+        let whole = true;
         // Omitir es también un gesto: el audio queda listo para lo que venga.
         const onSkip = () => {
             unlockAudio();
+            whole = whole && root.dataset.done === 'true';
             opening.skip();
         };
         const opening = createOpening({
@@ -60,12 +62,16 @@ export function playOpening({ engine, look, onBloom, stop }) {
                 Input.off('pause', onSkip);
                 root.remove();
                 markOpeningSeen();
-                resolve();
+                resolve({ whole });
             },
         });
         Input.on('pause', onSkip);
         skip.addEventListener('click', onSkip);
-        stop?.addEventListener('abort', () => opening.skip(), { once: true });
-        if (stop?.aborted) opening.skip();
+        const onStop = () => {
+            whole = false;
+            opening.skip();
+        };
+        stop?.addEventListener('abort', onStop, { once: true });
+        if (stop?.aborted) onStop();
     });
 }

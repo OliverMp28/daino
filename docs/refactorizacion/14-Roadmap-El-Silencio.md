@@ -28,7 +28,7 @@ Explica lo que el juego ya hacía: el cielo avanza con la música, chocar es que
 - La primera capa se entiende sin leer; lo demás se insinúa y nunca hace falta para jugar.
 - Nada da ventaja. Nunca se inventan jugadores: si no hay nadie, se dice.
 - Lo nuevo **suma** a lo que ya se veía y se oía. Quien juega mal no ve ni oye menos que antes.
-- Todo lo que suena se genera con código: sin archivos de audio.
+- Los sonidos del juego se generan con código, sin archivos de audio. La música propia (T21) también se compone con código, pero sí es un archivo: la tocan grabaciones de instrumentos en dominio público.
 - Siguen en pie: el rosa es peligro, el mamut es amigo, la Cordillera es la imagen del juego, nada destella más de tres veces por segundo.
 
 ## 3. Trabajos
@@ -165,7 +165,27 @@ Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic
 
 ### T21 — La primera canción
 
-Un tema original, y el final de la historia.
+Un tema original, y el final de la historia. **En curso: la segunda versión del tema y la música del menú están hechas; las juzga el user antes de hacer el nivel.**
+
+- [x] **T21.1 El tema y la pieza larga** (`scripts/music/`; la segunda versión, en T21.2). El user pidió que la música tuviera dirección y base: una melodía que se oye de varias formas (casa, dolor, esperanza que duele, fuerza, épica), con identidad de videojuego y sin que la tapen las canciones de los niveles.
+  - **Las cuatro notas del principio (sol-do-re-sol) no cambian nunca; cambia lo que suena debajo.** No llevan la tercera, que es la nota que dice si algo es triste o alegre.
+  - **El tema son cuatro frases** (pregunta, respuesta, la que duele y la que vuelve a casa), escritas para que encajen también las cuatro a la vez.
+  - **El bajo cuenta la historia.** En casa baja do-si-la-sol; en la pérdida, do-si♭-la♭-sol; la esperanza son esas cuatro del revés, y si el último do es mayor es la cadencia de pasar de nivel de los juegos clásicos.
+  - **La pieza larga** (3:20, a 126 pulsos fijos para que sea un nivel): día, caída, a solas, luces, todos y alba. La melodía se corta antes de su última nota a 0:36, y esa nota no llega hasta 2:43.
+  - **Quién toca:** la voz del Dino es una onda de consola de 8 bits; el resto, una orquesta grabada (VSCO 2 CE y VCSL, dominio público) y sintetizadores hechos con código.
+  - **Cómo se hace:** `theme.py` (el tema), `first_song.py`, `cues.py` (ganar, chocar y las cuatro voces), `menu.py`, `band.py`, `orchestra.py` y `mixer.py`. `python scripts/music/samples.py` baja las grabaciones y `render.py <pieza>` las graba en `storage/music/`, que no va en el repositorio. Hace falta Python con numpy, scipy y soundfile.
+  - **Cómo se comprueba sin oírla:** roces de semitono en la partitura, sonoridad y reparto de graves y agudos contra los oficiales, y el analizador de niveles como oyente que no sabe lo que está escrito: oye 126,1 pulsos, do mayor en el día y do menor después, y la melodía escrita casi siempre por encima de lo demás. Con ese análisis salen niveles jugables en 2, 3 y 4.
+- [x] **T21.2 Segunda versión, con lo que dijo el user.** Eligió la melodía A.
+  - **La voz del Dino ya no es una onda de pulso** (`orchestra.py`, `VOICES`): sus notas gustaban, su sonido chirriaba. Tenía demasiado entre 2 y 6 kHz, que es donde más se nota (a solas, el 23 % del sonido; ahora, menos del 1 %). La nueva sigue siendo de consola, con los armónicos que se apagan pronto, algo de aire y dos voces apenas separadas. Hay otras dos para comparar: silbido y cajita de música.
+  - **Más épica, y solo donde toca.** El llanto casi llega y a 1:13 se corta. La primera vuelta con todos va más contenida. Antes de la llegada hay medio compás en el que el Dino llama solo, y la última frase se canta el doble de despacio, con la llamada subiendo por debajo: la nota que faltaba no llega hasta 2:49. Un órgano suena ahí y en ningún otro sitio. Dura 3:28.
+- [x] **T21.3 El tema por el juego.**
+  - [x] **La música del menú** (`ui/menuMusic.js`, `resources/audio/`). Al user le gustó la idea con condiciones: que no canse, que no suene por sorpresa y que quien juega tenga el control. No suena hasta que se pide con su botón, que está en el menú y se recuerda; va unos dieciocho decibelios por debajo de una canción (el user la pidió un poco más baja); dura un minuto y deja casi tres de silencio; al abrir un panel se calla y al cerrarlo sigue; al irse a jugar se acaba. De noche es otra pieza. La única vez que suena sin pedirla es al acabar entero el principio del juego, y no se apunta como elegida.
+  - [x] **Dos voces para el Dino**, según lo que se oiga. La redonda, en la pieza larga; el silbido, donde se oye muchas veces y sin querer (el menú y los choques): la redonda, repetida, satura.
+  - [x] **La llegada (2:44-3:00), un poco más grande**, sin tocar lo demás: los trombones doblan la melodía, más timbal y tambores, y un gong en la penúltima nota.
+  - [x] **Una nota por choque** (`audio/fallTune.js`): la siguiente de la melodía, silbada y bajita, cuando la canción se ha callado del todo. Para que no suene rara va en la tonalidad en la que estaba la canción al chocar. Si se reintenta, se corta: nunca queda encima de la canción. Con el reintento automático no suena. Por qué nota va cada quien se guarda en su navegador. Son treinta y cinco.
+  - [x] **La frase de cada quien en «Tu Dino»** (`ui/kinVoices.js`): al tocar a uno suena la suya, y «Escuchar» las junta, porque encajan. Se descargan al pedirlas; sin red suena la llamada de antes.
+  - Con la canción de un nivel sonando, nada: sigue en pie la regla del T22.
+- [ ] **T21.4 El último nivel.**
 
 ### T22 — Que se entienda
 

@@ -1,17 +1,18 @@
 // Los que llaman, en «Tu Dino» (T18): cuatro huecos, en el orden del viaje. A quien ya se le ha
 // contestado se le ve, con su nombre y lo que se sabe de él, y se le puede oír: aquí no hay
-// canción sonando. De los demás solo se ve la silueta, y en qué era buscarlos.
+// canción sonando. Cada uno tiene su frase, y juntas encajan (kinVoices.js). De los demás solo se ve la silueta, y en qué era buscarlos.
 
 import { ALL_KIN_LINE, KIN, kinRows } from '../game/assets/kin.js';
 import { CALL, callNote } from '../game/audio/motif.js';
-import { getAudioEngine, unlockAudio } from '../game/audio/sharedEngine.js';
+import { getAudioEngine, loadMusic, unlockAudio } from '../game/audio/sharedEngine.js';
 import { callFind } from '../game/finds.js';
 import { ERAS } from '../game/scenes/eras.js';
-import { button, el, pxWords } from './kit.js';
+import { createKinVoices } from './kinVoices.js';
+import { button, el, pxWords, setLabel } from './kit.js';
 import { artImage, paintArt } from './pixel/sprite.js';
 import { pixelText } from './pixel/text.js';
 
-/** Do: la misma llamada, en la octava de quien la hace. */
+/** Sin red no hay frases: suena la llamada sola. Do, en la octava de quien la hace. */
 const ROOT = Object.freeze({ ice: 72, pirate: 60, city: 84, prehistory: 72 });
 /** De una nota a otra, y de una era a la siguiente (s). Un hueco dura lo mismo que una llamada: es un silencio. */
 const NOTE_S = 0.32;
@@ -51,21 +52,40 @@ export function callsHint(got) {
  */
 export function createCallStrip(finds) {
     const node = el('section', 'daino-field daino-calls');
-    /** Lo que falta por sonar. */
+    const voices = createKinVoices({ audio: getAudioEngine(), load: loadMusic });
+    /** Lo que falta por sonar, sin red. */
     let timers = [];
     let slots = [];
+    /** El botón de oírlos a todos, que también los calla. */
+    let listen = null;
+    /** Quién suena: 'all', el lugar de uno, o null. */
+    let sounding = null;
     const hint = el('p', 'daino-field__hint');
 
     function stop() {
+        voices.stop();
         for (const id of timers) clearTimeout(id);
         timers = [];
+        sounding = null;
         for (const s of slots) s.classList.remove('is-sounding');
+        if (listen !== null) setLabel(listen, 'Escuchar');
     }
 
-    /** Suenan todos, o solo uno. */
-    function play(found) {
+    /** Suenan todos los encontrados a la vez, o solo uno. Pedir lo que ya suena lo calla. */
+    async function play(found, who) {
+        const again = sounding === who;
         stop();
+        if (again) return;
         unlockAudio();
+        sounding = who;
+        if (who === 'all') setLabel(listen, 'Parar');
+        slots.forEach((s, i) => s.classList.toggle('is-sounding', found[i]));
+        const ok = await voices.play(ERAS.filter((_, i) => found[i]).map((e) => e.id), stop);
+        if (!ok && sounding === who) playCalls(found);
+    }
+
+    /** Sin red: la llamada de cada uno, una detrás de otra. */
+    function playCalls(found) {
         const audio = getAudioEngine();
         const only = found.filter(Boolean).length === 1 ? found.indexOf(true) : -1;
         const later = (s, fn) => timers.push(setTimeout(fn, s * 1000));
@@ -81,13 +101,14 @@ export function createCallStrip(finds) {
 
     /** Uno solo, con lo que se sabe de él. */
     function meet(i, found) {
-        play(found.map((_, k) => k === i));
+        void play(found.map((_, k) => k === i), i);
         slots.forEach((s, k) => s.setAttribute('aria-pressed', String(k === i)));
         hint.textContent = KIN[ERAS[i].id].line;
     }
 
     function refresh() {
         stop();
+        listen = null;
         const found = ERAS.map((e) => finds.has(callFind(e.id)));
         const got = found.filter(Boolean).length;
         const row = el('div', 'daino-calls__row');
@@ -109,11 +130,11 @@ export function createCallStrip(finds) {
         const head = el('div', 'daino-calls__head');
         head.appendChild(pixelText('Quién llama', { className: 'daino-field__label' }));
         if (got > 0) {
-            const listen = button('Escuchar', 'daino-btn daino-btn--sm');
+            listen = button('Escuchar', 'daino-btn daino-btn--sm');
             listen.addEventListener('click', () => {
                 for (const s of slots) s.removeAttribute('aria-pressed');
                 hint.textContent = callsHint(got);
-                play(found);
+                void play(found, 'all');
             });
             head.appendChild(listen);
         }

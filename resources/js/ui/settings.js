@@ -296,6 +296,17 @@ export function openingSeen() {
     try { return localStorage.getItem(KEY_OPENING) !== null; } catch { return true; }
 }
 
+const KEY_MENU_MUSIC = 'daino:menu_music';
+/** La música del menú (T21.3): lo elegido con su botón, o null si nunca se ha tocado. */
+export function getMenuMusic() {
+    const raw = safeGet(KEY_MENU_MUSIC);
+    return raw === null ? null : raw === '1';
+}
+
+export function setMenuMusic(on) {
+    safeSet(KEY_MENU_MUSIC, on ? '1' : '0');
+}
+
 const KEY_LAST_PLAYED = 'daino:last_played';
 /** Cuándo se jugó por última vez, en este navegador (ms), o null (T18, menuLife.js). */
 export function lastPlayed() {

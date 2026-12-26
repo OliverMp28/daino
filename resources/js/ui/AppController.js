@@ -49,7 +49,8 @@ import { readSeedFromUrl } from '../game/levels/Seed.js';
 import { createLevelLoader, LevelLoadError, LOAD_STAGE } from '../game/levels/levelLoader.js';
 import { createWorkerAnalyzer, spawnAnalysisWorker } from '../game/levels/analysisClient.js';
 import { GameSession } from '../game/GameSession.js';
-import { getAudioEngine } from '../game/audio/sharedEngine.js';
+import { getAudioEngine, loadMusic, unlockAudio } from '../game/audio/sharedEngine.js';
+import { FALL_DELAY_S, fallNote } from '../game/audio/fallTune.js';
 import { ANALYSIS_SAMPLE_RATE } from '../game/audio/AudioEngine.js';
 import { ownSongs, sharedLevelCache } from '../storage/ownSongs.js';
 import { sha256Hex } from '../storage/hash.js';
@@ -58,7 +59,8 @@ import { myBests } from './myBests.js';
 import { myChallenges, myRuns } from './myChallenges.js';
 import { watchChallenges } from './challengeNews.js';
 import { routeBeforeSignIn } from './signIn.js';
-import { createMenuLife } from './menuLife.js';
+import { createMenuLife, menuSkyAt } from './menuLife.js';
+import { createMenuMusic } from './menuMusic.js';
 import { followMyDino, keepFind, myDinoLook, myFalls, myFinds, myFossils } from './myDino.js';
 import { KIN } from '../game/assets/kin.js';
 import { callFind } from '../game/finds.js';
@@ -87,7 +89,7 @@ import { fetchBinary, getUser, init as clientInit, isIdentityKnown, request as a
 import { invalidateLevels } from '../api/levelsCache.js';
 import {
     countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, getPracticeSafe, setPracticeSafe, countRunAndShouldHint,
-    getFxLevel, FX_LEVEL_EVENT, lastPlayed, markPlayed, openingSeen,
+    getFxLevel, FX_LEVEL_EVENT, lastPlayed, markPlayed, openingSeen, getMenuMusic, setMenuMusic,
 } from './settings.js';
 import { openRunPanel, closeRunPanel } from './runPanel.js';
 import { RUN_ACTION, runPanelView, createAttemptCounter } from './runPanelModel.js';
@@ -145,6 +147,9 @@ let pendingExit = null;
 let router = null;
 /** Lo que el menú sabe de quien está delante (T18, menuLife.js). */
 let menuLife = null;
+/** Su música, si se quiere (T21.3, menuMusic.js), y quien le avisa de que se abre o se cierra algo. */
+let menuMusic = null;
+let offMenuMusic = null;
 /** Quien mira si ha pasado algo en los retos (T20). */
 let challengeWatch = null;
 let offCatalogView = null;
@@ -216,7 +221,9 @@ export function start(cfg) {
     // slider de volumen aplica en vivo cuando hay audio sonando.
     menu.mount({
         onSettings: () => openSettingsModal({ getActiveAudioEngine, replayOpening: engineApi.reducedMotion ? null : runOpening }),
+        onMusic: () => menuMusic?.toggle(),
     });
+    startMenuMusic();
 
     setState(STATE.MENU);
 
@@ -302,6 +309,10 @@ export function dispose() {
     if (onViewportChange) window.removeEventListener('resize', onViewportChange);
     menuLife?.dispose();
     menuLife = null;
+    offMenuMusic?.();
+    offMenuMusic = null;
+    menuMusic?.dispose();
+    menuMusic = null;
     challengeWatch?.dispose();
     challengeWatch = null;
     offCatalogView?.();
@@ -418,6 +429,33 @@ function showPlace(place) {
     }
 }
 
+/** La música del menú: dónde puede sonar y quién le dice que algo ha cambiado. */
+function startMenuMusic() {
+    const audio = getAudioEngine();
+    menuMusic = createMenuMusic({
+        audio: { playBed: (buffer, o) => audio.playBed(buffer, o), unlock: unlockAudio, running: () => audio.state === 'running' },
+        load: loadMusic,
+        // Con el mundo en gris (sin internet) tampoco: sin canción no hay sonido.
+        canSound: () => state === STATE.MENU && !document.hidden && navigator.onLine !== false && document.querySelector('dialog[open]') === null,
+        isNight: () => menuSkyAt(new Date()).hour !== null,
+        getChoice: getMenuMusic,
+        setChoice: setMenuMusic,
+        onChange: (on) => menu.setMusic(on),
+    });
+    menu.setMusic(getMenuMusic() === true);
+    const refresh = () => { if (state === STATE.MENU) menuMusic?.refresh(); };
+    const gesture = () => { if (state === STATE.MENU) menuMusic?.gesture(); };
+    // Los paneles son <dialog>, cada uno en su módulo: se mira el atributo que ponen todos.
+    const panels = new MutationObserver(refresh);
+    panels.observe(document.body, { subtree: true, attributeFilter: ['open'] });
+    const heard = [[document, 'visibilitychange', refresh], [window, 'online', refresh], [window, 'offline', refresh], [window, 'pointerup', gesture], [window, 'keyup', gesture]];
+    for (const [target, type, fn] of heard) target.addEventListener(type, fn, { passive: true });
+    offMenuMusic = () => {
+        panels.disconnect();
+        for (const [target, type, fn] of heard) target.removeEventListener(type, fn);
+    };
+}
+
 /** El principio del juego (T15.5): el mundo mudo, tres saltos y el color. Después, el menú. */
 async function runOpening() {
     if (state !== STATE.MENU) return;
@@ -428,13 +466,14 @@ async function runOpening() {
     const stop = new AbortController();
     let finished = () => {};
     opening = { stop: () => stop.abort(), done: new Promise((resolve) => { finished = resolve; }) };
+    let whole = false;
     const showMenu = () => {
         setState(STATE.MENU);
         menu.setVisible(true);
     };
     try {
         const { playOpening } = await import('./opening.js');
-        await playOpening({
+        ({ whole } = await playOpening({
             engine: engineApi,
             look: myDinoLook(),
             stop: stop.signal,
@@ -442,7 +481,7 @@ async function runOpening() {
                 menu.playEntrance();
                 menu.setVisible(true);
             },
-        });
+        }));
     } catch (err) {
         // Sin su trozo de código (sin red), se entra al menú como siempre.
         console.warn('[AppController] no se pudo enseñar el principio:', err);
@@ -450,6 +489,7 @@ async function runOpening() {
     }
     opening = null;
     showMenu();
+    if (whole) menuMusic?.afterOpening();
     finished();
 }
 
@@ -683,6 +723,8 @@ async function handlePlayRequest(request) {
         catalogLevelId: loaded.levelId,
         catalogTab: catalogTabFor(levelMeta),
         published,
+        /** En qué tono está la canción (null: no se sabe). */
+        tone: levelMeta?.tone ?? null,
         // Solo si es el nivel del servidor: uno generado aquí no es el que juegan los demás.
         chartHash: published && loaded.analysis === null ? (levelMeta.chart_hash ?? null) : null,
         challenge,
@@ -934,7 +976,11 @@ function handleGameState(ev) {
         return;
     }
 
-    if (kind === 'collision') myFalls.add(myDinoLook().outfit);
+    if (kind === 'collision') {
+        myFalls.add(myDinoLook().outfit);
+        // Una nota, cuando la canción se calla. Si se reintenta solo, no: la siguiente ya empieza.
+        if (!getAutoRetry() && lastAudioEngine?.sound('fall', { ...fallNote(myFalls.notes(), run.tone, reachedSec), delayS: FALL_DELAY_S })) myFalls.heard();
+    }
     const checkpoint = checkpointAt(reachedSec);
     const reward = run.won.at(-1) ?? null;
     run.won = [];
@@ -1282,7 +1328,11 @@ function setState(next) {
         engineApi?.setSkyHour?.(null);
         // Recién salido el sol del principio, no se hace de noche de golpe.
         menuLife?.enter({ sky: from !== STATE.OPENING });
-    } else menuLife?.leave();
+        menuMusic?.refresh();
+    } else {
+        menuLife?.leave();
+        menuMusic?.leave();
+    }
 
     // Presupuesto de render del estado (Ola 1). Las claves de STATE y de
     // RENDER_PROFILES coinciden a propósito.

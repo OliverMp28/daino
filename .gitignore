@@ -40,6 +40,10 @@ docs/refactorizacion/HISTORIA-DAINO.md
 /storage/analysis-debug/
 # MP3 del catálogo oficial: pistas comerciales, el remote es público.
 /storage/official/
+# Grabaciones de dominio público con las que se compone la música propia: scripts/music/samples.py
+/storage/music-samples/
+/storage/music/
+__pycache__/
 
 # Editors
 .vscode/

@@ -6,7 +6,8 @@
 //     cada salto (T22.1): lo que contesta a quien juega bien es la propia canción
 //     (audio/songAnswer.js). De aquí salen solo golpes sin altura, y donde se ve uno: un muro
 //     que revienta, una piedra contra el suelo, un choque. Las notas son del principio, que
-//     es mudo.
+//     es mudo, y de después de chocar, con la canción ya callada (fallTune.js): si vuelve a
+//     sonar una, se cortan (`quiet`).
 //   - Entra DESPUÉS del analizador del espectro (audio/output.js): los efectos
 //     siguen bailando con la canción y no con los saltos.
 //   - Con la canción callada, más bajo (`loudness`): lo que en un estribillo acompaña, en
@@ -137,6 +138,21 @@ const VOICES = {
         for (const [delay, k2] of [[0.23, 0.3], [0.46, 0.13]]) tone(k, at + delay, { freq, type: 'sine', peak: peak * k2, attack: 0.03, decay: holdS * 0.8 });
     },
 
+    /**
+     * Después de chocar, con la canción ya callada: alguien silba una nota, de lejos.
+     * `rest`: donde acaba una frase, la tónica debajo, muy suave.
+     */
+    fall: (k, at, { freq, rest = null, delayS = 0 }) => {
+        const from = at + delayS;
+        const tail = k.tail(from + 2.6);
+        tone(tail, from, { freq, type: 'sine', peak: 0.1, attack: 0.05, decay: 0.95 });
+        tone(tail, from, { freq: freq * 2, type: 'sine', peak: 0.011, attack: 0.07, decay: 0.5 });
+        puff(tail, from, { from: freq, q: 14, peak: 0.05, attack: 0.03, decay: 0.3 });
+        for (const [delay, k2] of [[0.31, 0.26], [0.62, 0.1]]) tone(tail, from + delay, { freq, type: 'sine', peak: 0.1 * k2, attack: 0.06, decay: 0.8 });
+        if (rest === null) return;
+        for (const [ratio, peak] of [[1, 0.06], [1.5, 0.035]]) tone(tail, from + 0.04, { freq: rest * ratio, type: 'triangle', peak, attack: 0.12, decay: 1.7 });
+    },
+
     /** El color vuelve al mundo: un acorde que se abre de golpe. */
     bloom: (k, at, { notes = [] }) => {
         puff(k, at, { from: 300, to: 7000, q: 0.5, peak: 0.24, attack: 0.05, decay: 0.9 });
@@ -162,6 +178,8 @@ export const SOUND_NAMES = Object.freeze(Object.keys(VOICES));
  */
 export function createSoundKit(ctx, out, { maxLive = MAX_LIVE } = {}) {
     let live = 0;
+    /** Lo que se corta si vuelve a sonar una canción. */
+    let tails = [];
     const k = {
         ctx,
         out,
@@ -177,6 +195,14 @@ export function createSoundKit(ctx, out, { maxLive = MAX_LIVE } = {}) {
             if (offset === undefined) src.start(at);
             else src.start(at, offset);
             src.stop(at + lengthS + 0.03);
+        },
+        /** Dónde suena lo que no puede quedarse encima de una canción; acaba en `endS`. */
+        tail(endS) {
+            const gain = ctx.createGain();
+            gain.connect(out);
+            tails = tails.filter((t) => t.endS > ctx.currentTime);
+            tails.push({ gain, endS });
+            return { ...k, out: gain };
         },
     };
 
@@ -194,6 +220,14 @@ export function createSoundKit(ctx, out, { maxLive = MAX_LIVE } = {}) {
             k.count++;
             k.gain = RHYTHMIC.has(name) ? loudness(o.rms ?? 1) : 1;
             voice(k, Math.max(ctx.currentTime, o.at ?? 0), o);
+        },
+        /** Empieza una canción: lo que quedara sonando (o por sonar) de después de la anterior se apaga. */
+        quiet() {
+            for (const { gain } of tails) {
+                gain.gain.setValueAtTime(1, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.05);
+            }
+            tails = [];
         },
     };
 }

@@ -11,19 +11,21 @@
 // Esquina sup-der: chip de identidad (auth.js → #auth-anchor), no se toca aquí.
 //
 // API:
-//   - mount({ root, onPlay, onUpload, onDino, onRanking, onProfile, onSettings })
+//   - mount({ root, onPlay, onUpload, onDino, onRanking, onProfile, onSettings, onMusic })
 //     Monta el menú en `root` y registra los callbacks. Idempotente.
 //   - setVisible(boolean)  Muestra/oculta con CSS, sin recrear el DOM.
+//   - setMusic(boolean)    Enciende o apaga el botón de la música (ui/menuMusic.js).
 //   - dispose()            Quita el menú + listeners.
 
 import { openRankingModal, openProfileModal, openSettingsModal } from './modals.js';
 import { openCatalog, openUploadSong } from './catalog.js';
 import { openDinoModal } from './dinoPanel.js';
 import { prefetchLevels } from '../api/levelsCache.js';
-import { pixelText } from './pixel/text.js';
+import { pixelText, setPixelText } from './pixel/text.js';
 
 let rootEl = null;
 let callbacks = {};
+let musicBtn = null;
 
 export function mount(opts = {}) {
     if (rootEl !== null) return rootEl;
@@ -38,6 +40,7 @@ export function mount(opts = {}) {
         onRanking: opts.onRanking ?? openRankingModal,
         onProfile: opts.onProfile ?? openProfileModal,
         onSettings: opts.onSettings ?? (() => openSettingsModal()),
+        onMusic: opts.onMusic ?? (() => {}),
     };
 
     // Precalentar la pestaña que abre JUGAR (defecto D9): mientras el jugador
@@ -85,7 +88,7 @@ export function mount(opts = {}) {
     nav.appendChild(secondary);
 
     main.appendChild(nav);
-    rootEl.appendChild(main);
+    rootEl.append(main, musicButton());
     root.appendChild(rootEl);
 
     return rootEl;
@@ -104,6 +107,29 @@ function actionButton({ label, key, className }) {
     btn.append(cursor, pixelText(label, { className: 'daino-menu__action-label' }));
     btn.addEventListener('click', () => handleAction(key));
     return btn;
+}
+
+/** La música del menú: se pone y se quita aquí, y se ve de un vistazo si está puesta. */
+function musicButton() {
+    musicBtn = document.createElement('button');
+    musicBtn.type = 'button';
+    musicBtn.className = 'daino-btn daino-btn--sm daino-menu__music';
+    musicBtn.dataset.interactive = 'true';
+    const note = pixelText('♪', { className: 'daino-menu__music-note' });
+    note.setAttribute('aria-hidden', 'true');
+    note.querySelector('.px__sr')?.remove();
+    musicBtn.append(note, pixelText('MÚSICA: NO', { className: 'daino-menu__music-label' }));
+    musicBtn.addEventListener('click', () => callbacks.onMusic());
+    setMusic(false);
+    return musicBtn;
+}
+
+/** @param {boolean} on */
+export function setMusic(on) {
+    if (musicBtn === null) return;
+    musicBtn.dataset.on = String(on);
+    setPixelText(musicBtn.querySelector('.daino-menu__music-label'), on ? 'MÚSICA: SÍ' : 'MÚSICA: NO');
+    musicBtn.title = on ? 'Quitar la música del menú' : 'Poner la música del menú: suena bajito y a ratos';
 }
 
 function handleAction(key) {
@@ -146,6 +172,7 @@ export function dispose() {
     if (rootEl === null) return;
     rootEl.remove();
     rootEl = null;
+    musicBtn = null;
     callbacks = {};
 }
 

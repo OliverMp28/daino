@@ -1,5 +1,6 @@
-// Cuántas veces ha chocado quien juega y con qué ropa, en este navegador (T18). Solo sirve
-// para lo que enseña entities/scenery/fallen.js: no es una marca y no sale de aquí.
+// Cuántas veces ha chocado quien juega y con qué ropa, en este navegador (T18), y por qué nota
+// va (T21.3). Solo sirve para lo que enseñan entities/scenery/fallen.js y audio/fallTune.js: no
+// es una marca y no sale de aquí.
 
 const STORAGE_KEY = 'daino:falls';
 const KEEP = 3;
@@ -23,17 +24,30 @@ export function createLocalFalls(deps = {}) {
             outfits: Array.isArray(own?.outfits) ? own.outfits.filter((o) => typeof o === 'string').slice(0, KEEP) : [],
         };
     };
+    const notes = () => {
+        const n = map[key()]?.notes;
+        return Number.isInteger(n) && n > 0 ? n : 0;
+    };
+    const save = (own) => {
+        map[key()] = own;
+        try {
+            storage?.setItem(STORAGE_KEY, JSON.stringify(map));
+        } catch {
+            // Cuota o bloqueado: dura la visita.
+        }
+    };
     return {
         get,
+        /** Cuántas notas han sonado ya al chocar. */
+        notes,
+        /** Ha sonado una más. */
+        heard() {
+            save({ ...get(), notes: notes() + 1 });
+        },
         /** Un choque más. @param {string | null} outfit */
         add(outfit) {
             const { count, outfits } = get();
-            map[key()] = { count: count + 1, outfits: outfit === null ? outfits : [outfit, ...outfits.filter((o) => o !== outfit)].slice(0, KEEP) };
-            try {
-                storage?.setItem(STORAGE_KEY, JSON.stringify(map));
-            } catch {
-                // Cuota o bloqueado: dura la visita.
-            }
+            save({ count: count + 1, outfits: outfit === null ? outfits : [outfit, ...outfits.filter((o) => o !== outfit)].slice(0, KEEP), notes: notes() });
         },
     };
 }

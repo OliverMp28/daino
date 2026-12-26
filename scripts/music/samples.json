@@ -1,0 +1,206 @@
+{
+ "refs": {
+  "VSCO-2-CE": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+  "VCSL": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e"
+ },
+ "instruments": {
+  "cello": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Cello Section/susvib": ["susvib_A2_v1_1.wav", "susvib_A2_v3_1.wav", "susvib_B1_v1_1.wav", "susvib_B1_v3_1.wav", "susvib_B3_v1_1.wav", "susvib_B3_v3_1.wav", "susvib_C1_v1_1.wav", "susvib_C1_v3_1.wav", "susvib_C3_v1_1.wav", "susvib_C3_v3_1.wav", "susvib_D2_v1_1.wav", "susvib_D2_v3_1.wav", "susvib_D4_v1_1.wav", "susvib_D4_v3_1.wav", "susvib_E1_v1_1.wav", "susvib_E1_v1_2.wav", "susvib_E1_v3_1.wav", "susvib_E3_v1_1.wav", "susvib_E3_v3_1.wav", "susvib_F2_v1_1.wav", "susvib_F2_v3_1.wav", "susvib_F4_v1_1.wav", "susvib_F4_v3_1.wav", "susvib_G1_v1_1.wav", "susvib_G1_v3_1.wav", "susvib_G3_v1_1.wav", "susvib_G3_v3_1.wav"]
+   }
+  },
+  "cello_sp": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Cello Section/spic": ["spic_A2_v1_RR1.wav", "spic_A2_v1_RR2.wav", "spic_A2_v2_RR1.wav", "spic_A2_v2_RR2.wav", "spic_B1_v1_RR1.wav", "spic_B1_v1_RR2.wav", "spic_B1_v2_RR1.wav", "spic_B1_v2_RR2.wav", "spic_B3_v1_RR1.wav", "spic_B3_v1_RR2.wav", "spic_B3_v2_RR1.wav", "spic_B3_v2_RR2.wav", "spic_C1_v1_RR1.wav", "spic_C1_v1_RR2.wav", "spic_C1_v2_RR1.wav", "spic_C1_v2_RR2.wav", "spic_C3_v1_RR1.wav", "spic_C3_v1_RR2.wav", "spic_C3_v2_RR1.wav", "spic_C3_v2_RR2.wav", "spic_D2_v1_RR1.wav", "spic_D2_v1_RR2.wav", "spic_D2_v2_RR1.wav", "spic_D2_v2_RR2.wav", "spic_D4_v1_RR1.wav", "spic_D4_v1_RR2.wav", "spic_D4_v2_RR1.wav", "spic_D4_v2_RR2.wav", "spic_E1_v1_RR1.wav", "spic_E1_v1_RR2.wav", "spic_E1_v2_RR1.wav", "spic_E1_v2_RR2.wav", "spic_E3_v1_RR1.wav", "spic_E3_v1_RR2.wav", "spic_E3_v2_RR1.wav", "spic_E3_v2_RR2.wav", "spic_F2_v1_RR1.wav", "spic_F2_v1_RR2.wav", "spic_F2_v2_RR1.wav", "spic_F2_v2_RR2.wav", "spic_F4_v1_RR1.wav", "spic_F4_v1_RR2.wav", "spic_F4_v2_RR1.wav", "spic_F4_v2_RR2.wav", "spic_G1_v1_RR1.wav", "spic_G1_v1_RR2.wav", "spic_G1_v2_RR1.wav", "spic_G1_v2_RR2.wav", "spic_G3_v1_RR1.wav", "spic_G3_v1_RR2.wav", "spic_G3_v2_RR1.wav", "spic_G3_v2_RR2.wav"]
+   }
+  },
+  "viola": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Viola Section/susvib": ["ViolaEns_susvib_A3_v1_1.wav", "ViolaEns_susvib_A3_v2_1.wav", "ViolaEns_susvib_B2_v1_1.wav", "ViolaEns_susvib_B2_v2_1.wav", "ViolaEns_susvib_B4_v1_1.wav", "ViolaEns_susvib_B4_v2_1.wav", "ViolaEns_susvib_C2_v1_1.wav", "ViolaEns_susvib_C2_v2_1.wav", "ViolaEns_susvib_C4_v1_1.wav", "ViolaEns_susvib_C4_v2_1.wav", "ViolaEns_susvib_D2_v1_1.wav", "ViolaEns_susvib_D2_v2_1.wav", "ViolaEns_susvib_D3_v1_1.wav", "ViolaEns_susvib_D3_v2_1.wav", "ViolaEns_susvib_D5_v1_1.wav", "ViolaEns_susvib_D5_v2_1.wav", "ViolaEns_susvib_E2_v1_1.wav", "ViolaEns_susvib_E2_v2_1.wav", "ViolaEns_susvib_E4_v1_1.wav", "ViolaEns_susvib_E4_v2_1.wav", "ViolaEns_susvib_F3_v1_1.wav", "ViolaEns_susvib_F3_v2_1.wav", "ViolaEns_susvib_G2_v1_1.wav", "ViolaEns_susvib_G2_v2_1.wav", "ViolaEns_susvib_G4_v1_1.wav", "ViolaEns_susvib_G4_v2_1.wav"]
+   }
+  },
+  "viola_sp": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Viola Section/spic": ["Violas_spic_A3_v1_rr1.wav", "Violas_spic_A3_v1_rr2.wav", "Violas_spic_A3_v2_rr1.wav", "Violas_spic_A3_v2_rr2.wav", "Violas_spic_B2_v1_rr1.wav", "Violas_spic_B2_v1_rr2.wav", "Violas_spic_B2_v2_rr1.wav", "Violas_spic_B2_v2_rr2.wav", "Violas_spic_B4_v1_rr1.wav", "Violas_spic_B4_v1_rr2.wav", "Violas_spic_B4_v2_rr1.wav", "Violas_spic_B4_v2_rr2.wav", "Violas_spic_C2_v1_rr1.wav", "Violas_spic_C2_v1_rr2.wav", "Violas_spic_C2_v2_rr1.wav", "Violas_spic_C2_v2_rr2.wav", "Violas_spic_C4_v1_rr1.wav", "Violas_spic_C4_v1_rr2.wav", "Violas_spic_C4_v2_rr1.wav", "Violas_spic_C4_v2_rr2.wav", "Violas_spic_D3_v1_rr1.wav", "Violas_spic_D3_v1_rr2.wav", "Violas_spic_D3_v2_rr1.wav", "Violas_spic_D3_v2_rr2.wav", "Violas_spic_D5_v1_rr1.wav", "Violas_spic_D5_v1_rr2.wav", "Violas_spic_D5_v2_rr1.wav", "Violas_spic_D5_v2_rr2.wav", "Violas_spic_E2_v1_rr1.wav", "Violas_spic_E2_v1_rr2.wav", "Violas_spic_E2_v2_rr1.wav", "Violas_spic_E2_v2_rr2.wav", "Violas_spic_E4_v1_rr1.wav", "Violas_spic_E4_v1_rr2.wav", "Violas_spic_E4_v2_rr1.wav", "Violas_spic_E4_v2_rr2.wav", "Violas_spic_F3_v1_rr1.wav", "Violas_spic_F3_v1_rr2.wav", "Violas_spic_F3_v2_rr1.wav", "Violas_spic_F3_v2_rr2.wav", "Violas_spic_G2_v1_rr1.wav", "Violas_spic_G2_v1_rr2.wav", "Violas_spic_G2_v2_rr1.wav", "Violas_spic_G2_v2_rr2.wav", "Violas_spic_G4_v1_rr1.wav", "Violas_spic_G4_v1_rr2.wav", "Violas_spic_G4_v2_rr1.wav", "Violas_spic_G4_v2_rr2.wav"]
+   }
+  },
+  "violin": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Violin Section/susVib": ["VlnEns_susVib_A2_v1.wav", "VlnEns_susVib_A2_v2.wav", "VlnEns_susVib_A3_v1.wav", "VlnEns_susVib_A3_v2.wav", "VlnEns_susVib_B2_v1.wav", "VlnEns_susVib_B2_v2.wav", "VlnEns_susVib_B4_v1.wav", "VlnEns_susVib_B4_v2.wav", "VlnEns_susVib_C4_v1.wav", "VlnEns_susVib_C4_v2.wav", "VlnEns_susVib_D3_v1.wav", "VlnEns_susVib_D3_v2.wav", "VlnEns_susVib_D5_v1.wav", "VlnEns_susVib_D5_v2.wav", "VlnEns_susVib_E4_v1.wav", "VlnEns_susVib_E4_v2.wav", "VlnEns_susVib_F#3_v1.wav", "VlnEns_susVib_F#3_v2.wav", "VlnEns_susVib_G2_v1.wav", "VlnEns_susVib_G2_v2.wav", "VlnEns_susVib_G4_v1.wav", "VlnEns_susVib_G4_v2.wav"]
+   }
+  },
+  "violin_sp": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Violin Section/Spic": ["VlnEns_Spic_A2_v1_rr1.wav", "VlnEns_Spic_A2_v1_rr2.wav", "VlnEns_Spic_A2_v2_rr1.wav", "VlnEns_Spic_A2_v2_rr2.wav", "VlnEns_Spic_A3_v1_rr1.wav", "VlnEns_Spic_A3_v1_rr2.wav", "VlnEns_Spic_A3_v2_rr1.wav", "VlnEns_Spic_A3_v2_rr2.wav", "VlnEns_Spic_B2_v1_rr1.wav", "VlnEns_Spic_B2_v1_rr2.wav", "VlnEns_Spic_B2_v2_rr1.wav", "VlnEns_Spic_B2_v2_rr2.wav", "VlnEns_Spic_B4_v1_rr1.wav", "VlnEns_Spic_B4_v1_rr2.wav", "VlnEns_Spic_B4_v2_rr1.wav", "VlnEns_Spic_B4_v2_rr2.wav", "VlnEns_Spic_C4_v1_rr1.wav", "VlnEns_Spic_C4_v1_rr2.wav", "VlnEns_Spic_C4_v2_rr1.wav", "VlnEns_Spic_C4_v2_rr2.wav", "VlnEns_Spic_D3_v1_rr1.wav", "VlnEns_Spic_D3_v1_rr2.wav", "VlnEns_Spic_D3_v2_rr1.wav", "VlnEns_Spic_D3_v2_rr2.wav", "VlnEns_Spic_D5_v1_rr1.wav", "VlnEns_Spic_D5_v1_rr2.wav", "VlnEns_Spic_D5_v2_rr1.wav", "VlnEns_Spic_D5_v2_rr2.wav", "VlnEns_Spic_E4_v1_rr1.wav", "VlnEns_Spic_E4_v1_rr2.wav", "VlnEns_Spic_E4_v2_rr1.wav", "VlnEns_Spic_E4_v2_rr2.wav", "VlnEns_Spic_F#3_v1_rr1.wav", "VlnEns_Spic_F#3_v1_rr2.wav", "VlnEns_Spic_F#3_v2_rr1.wav", "VlnEns_Spic_F#3_v2_rr2.wav", "VlnEns_Spic_G2_v1_rr1.wav", "VlnEns_Spic_G2_v1_rr2.wav", "VlnEns_Spic_G2_v2_rr1.wav", "VlnEns_Spic_G2_v2_rr2.wav", "VlnEns_Spic_G4_v1_rr1.wav", "VlnEns_Spic_G4_v1_rr2.wav", "VlnEns_Spic_G4_v2_rr1.wav", "VlnEns_Spic_G4_v2_rr2.wav"]
+   }
+  },
+  "violin_tr": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Violin Section/Trem": ["VlnEns_Trem_A2_v1.wav", "VlnEns_Trem_A2_v2.wav", "VlnEns_Trem_A3_v1.wav", "VlnEns_Trem_A3_v2.wav", "VlnEns_Trem_B2_v1.wav", "VlnEns_Trem_B2_v2.wav", "VlnEns_Trem_B4_v1.wav", "VlnEns_Trem_B4_v2.wav", "VlnEns_Trem_C4_v1.wav", "VlnEns_Trem_C4_v2.wav", "VlnEns_Trem_D3_v1.wav", "VlnEns_Trem_D3_v2.wav", "VlnEns_Trem_D5_v1.wav", "VlnEns_Trem_D5_v2.wav", "VlnEns_Trem_E4_v1.wav", "VlnEns_Trem_E4_v2.wav", "VlnEns_Trem_F#3_v1.wav", "VlnEns_Trem_G2_v1.wav", "VlnEns_Trem_G2_v2.wav", "VlnEns_Trem_G4_v1.wav", "VlnEns_Trem_G4_v2.wav"]
+   }
+  },
+  "svln": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Solo Violin/Arco Vib": ["LLVln_ArcoVib_A3_f.wav", "LLVln_ArcoVib_A3_p.wav", "LLVln_ArcoVib_A4_f.wav", "LLVln_ArcoVib_A4_p.wav", "LLVln_ArcoVib_A5_f.wav", "LLVln_ArcoVib_A5_p.wav", "LLVln_ArcoVib_A6_f.wav", "LLVln_ArcoVib_A6_p.wav", "LLVln_ArcoVib_C4_f.wav", "LLVln_ArcoVib_C4_p.wav", "LLVln_ArcoVib_C5_f.wav", "LLVln_ArcoVib_C5_p.wav", "LLVln_ArcoVib_C6_f.wav", "LLVln_ArcoVib_C6_p.wav", "LLVln_ArcoVib_C7_f.wav", "LLVln_ArcoVib_C7_p.wav", "LLVln_ArcoVib_E4_f.wav", "LLVln_ArcoVib_E4_p.wav", "LLVln_ArcoVib_E5_f.wav", "LLVln_ArcoVib_E5_p.wav", "LLVln_ArcoVib_E6_f.wav", "LLVln_ArcoVib_E6_p.wav", "LLVln_ArcoVib_G3_f.wav", "LLVln_ArcoVib_G3_p.wav", "LLVln_ArcoVib_G4_f.wav", "LLVln_ArcoVib_G4_p.wav", "LLVln_ArcoVib_G5_f.wav", "LLVln_ArcoVib_G5_p.wav", "LLVln_ArcoVib_G6_f.wav", "LLVln_ArcoVib_G6_p.wav"]
+   }
+  },
+  "bass": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Solo Contrabass/SusVib": ["BKCtbss_SusVib_A#0_v1_rr1.wav", "BKCtbss_SusVib_A#0_v3_rr1.wav", "BKCtbss_SusVib_A1_v1_rr1.wav", "BKCtbss_SusVib_A1_v3_rr1.wav", "BKCtbss_SusVib_B2_v1_rr1.wav", "BKCtbss_SusVib_B2_v3_rr1.wav", "BKCtbss_SusVib_C#2_v1_rr1.wav", "BKCtbss_SusVib_C#2_v3_rr1.wav", "BKCtbss_SusVib_C1_v1_rr1.wav", "BKCtbss_SusVib_C1_v3_rr1.wav", "BKCtbss_SusVib_D1_v1_rr1.wav", "BKCtbss_SusVib_D1_v3_rr1.wav", "BKCtbss_SusVib_E1_v1_rr1.wav", "BKCtbss_SusVib_E1_v3_rr1.wav", "BKCtbss_SusVib_E2_v1_rr1.wav", "BKCtbss_SusVib_E2_v3_rr1.wav", "BKCtbss_SusVib_F#0_v1_rr1.wav", "BKCtbss_SusVib_F#0_v3_rr1.wav", "BKCtbss_SusVib_F#1_v1_rr1.wav", "BKCtbss_SusVib_F#1_v3_rr1.wav", "BKCtbss_SusVib_G#1_v1_rr1.wav", "BKCtbss_SusVib_G#1_v3_rr1.wav", "BKCtbss_SusVib_G#2_v1_rr1.wav", "BKCtbss_SusVib_G#2_v3_rr1.wav", "BKCtbss_SusVib_G0_v1_rr1.wav", "BKCtbss_SusVib_G0_v3_rr1.wav"]
+   }
+  },
+  "horn": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Brass/F Horn/sus": ["MOHorn_sus_A#1_v1_1.wav", "MOHorn_sus_A#1_v2_1.wav", "MOHorn_sus_A#1_v3_1.wav", "MOHorn_sus_A0_v1_1.wav", "MOHorn_sus_A2_v1_1.wav", "MOHorn_sus_A2_v2_1.wav", "MOHorn_sus_A2_v3_1.wav", "MOHorn_sus_C1_v1_1.wav", "MOHorn_sus_C1_v2_1.wav", "MOHorn_sus_C1_v3_1.wav", "MOHorn_sus_C3_v1_1.wav", "MOHorn_sus_C3_v2_1.wav", "MOHorn_sus_C3_v3_1.wav", "MOHorn_sus_C3_v4_1.wav", "MOHorn_sus_D#1_v1_1.wav", "MOHorn_sus_D#1_v2_1.wav", "MOHorn_sus_D#1_v3_1.wav", "MOHorn_sus_D2_v1_1.wav", "MOHorn_sus_D2_v2_1.wav", "MOHorn_sus_D2_v3_1.wav", "MOHorn_sus_D2_v4_1.wav", "MOHorn_sus_D4_v1_1.wav", "MOHorn_sus_F2_v1_1.wav", "MOHorn_sus_F2_v2_1.wav", "MOHorn_sus_F2_v3_1.wav", "MOHorn_sus_F4_v1_1.wav", "MOHorn_sus_G1_v1_1.wav", "MOHorn_sus_G1_v2_1.wav", "MOHorn_sus_G1_v3_1.wav"]
+   }
+  },
+  "tbn": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Brass/Tenor Trombone/sus": ["tenortbn_sus_A#0_v2_1.wav", "tenortbn_sus_A#1_v2_1.wav", "tenortbn_sus_A#1_v3_1.wav", "tenortbn_sus_C#1_v2_1.wav", "tenortbn_sus_C#3_v2_1.wav", "tenortbn_sus_C#3_v3_1.wav", "tenortbn_sus_C3_v2_1.wav", "tenortbn_sus_C3_v3_1.wav", "tenortbn_sus_D#1_v2_1.wav", "tenortbn_sus_D#1_v3_1.wav", "tenortbn_sus_D#3_v2_1.wav", "tenortbn_sus_D#3_v3_1.wav", "tenortbn_sus_D2_v2_1.wav", "tenortbn_sus_D2_v3_1.wav", "tenortbn_sus_F1_v2_1.wav", "tenortbn_sus_F1_v3_1.wav", "tenortbn_sus_F2_v2_1.wav", "tenortbn_sus_F2_v3_1.wav", "tenortbn_sus_F3_v2_1.wav", "tenortbn_sus_F3_v3_1.wav"]
+   }
+  },
+  "tuba": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Brass/Tuba/sus": ["Tuba3_sus_A#0_v2_rr1_Mid.wav", "Tuba3_sus_A#0_v3_rr1_Mid.wav", "Tuba3_sus_A#1_v2_rr1_Mid.wav", "Tuba3_sus_A#1_v3_rr1_Mid.wav", "Tuba3_sus_A#2_v2_rr1_Mid.wav", "Tuba3_sus_A#2_v3_rr1_Mid.wav", "Tuba3_sus_D#1_v2_rr1_Mid.wav", "Tuba3_sus_D#1_v3_rr1_Mid.wav", "Tuba3_sus_D2_v2_rr1_Mid.wav", "Tuba3_sus_D2_v3_rr1_Mid.wav", "Tuba3_sus_F1_v2_rr1_Mid.wav", "Tuba3_sus_F1_v3_rr1_Mid.wav", "Tuba3_sus_F2_v2_rr1_Mid.wav", "Tuba3_sus_F2_v3_rr1_Mid.wav"]
+   }
+  },
+  "trumpet": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Brass/Trumpet/sus": ["Sum_SHTrumpet_sus_A#3_v3_rr1.wav", "Sum_SHTrumpet_sus_A2_v3_rr1.wav", "Sum_SHTrumpet_sus_A4_v3_rr1.wav", "Sum_SHTrumpet_sus_C3_v3_rr1.wav", "Sum_SHTrumpet_sus_C5_v3_rr1.wav", "Sum_SHTrumpet_sus_D#3_v3_rr1.wav", "Sum_SHTrumpet_sus_D4_v3_rr1.wav", "Sum_SHTrumpet_sus_F2_v3_rr1.wav", "Sum_SHTrumpet_sus_F4_v3_rr1.wav", "Sum_SHTrumpet_sus_G3_v3_rr1.wav"]
+   }
+  },
+  "harp": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Strings/Harp": ["KSHarp_A2_mf.wav", "KSHarp_A4_mf.wav", "KSHarp_A6_mf.wav", "KSHarp_B1_mf.wav", "KSHarp_B3_mf.wav", "KSHarp_B5_mf.wav", "KSHarp_B6_mf.wav", "KSHarp_C3_mf.wav", "KSHarp_C5_mf.wav", "KSHarp_D2_mf.wav", "KSHarp_D4_mf.wav", "KSHarp_D6_mf.wav", "KSHarp_D7_f.wav", "KSHarp_E1_f.wav", "KSHarp_E3_mf.wav", "KSHarp_E5_mf.wav", "KSHarp_F2_mf.wav", "KSHarp_F4_mf.wav", "KSHarp_F6_mf.wav", "KSHarp_F7_f.wav", "KSHarp_G1_mp.wav", "KSHarp_G3_mf.wav", "KSHarp_G5_mf.wav"]
+   }
+  },
+  "flute": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Woodwinds/Flute/susvib": ["LDFlute_susvib_A3_v1_1.wav", "LDFlute_susvib_A4_v1_1.wav", "LDFlute_susvib_A5_v1_1.wav", "LDFlute_susvib_C3_v1_1.wav", "LDFlute_susvib_C4_v1_1.wav", "LDFlute_susvib_C4_v1_2.wav", "LDFlute_susvib_C5_v1_1.wav", "LDFlute_susvib_C6_v1_1.wav", "LDFlute_susvib_E3_v1_1.wav", "LDFlute_susvib_E4_v1_1.wav", "LDFlute_susvib_E4_v1_2.wav", "LDFlute_susvib_E5_v1_1.wav", "LDFlute_susvib_E5_v1_2.wav"]
+   }
+  },
+  "timp": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "Percussion/Timpani": ["Timpani1_Hit_v1_rr1_Sum.wav", "Timpani1_Hit_v1_rr2_Sum.wav", "Timpani1_Hit_v3_rr1_Sum.wav", "Timpani1_Hit_v3_rr2_Sum.wav", "Timpani2_Hit_v1_rr1_Sum.wav", "Timpani2_Hit_v1_rr2_Sum.wav", "Timpani2_Hit_v3_rr1_Sum.wav", "Timpani2_Hit_v3_rr2_Sum.wav", "Timpani2_Hit_v4_rr1_Sum.wav", "Timpani2_Hit_v4_rr2_Sum.wav", "Timpani3_Hit_v1_rr1_Sum.wav", "Timpani3_Hit_v1_rr2_Sum.wav", "Timpani3_Hit_v3_rr1_Sum.wav", "Timpani3_Hit_v3_rr2_Sum.wav", "Timpani3_Hit_v4_rr1_Sum.wav", "Timpani3_Hit_v4_rr2_Sum.wav", "Timpani4_Hit_v1_rr1_Sum.wav", "Timpani4_Hit_v1_rr2_Sum.wav", "Timpani4_Hit_v3_rr1_Sum.wav", "Timpani4_Hit_v3_rr2_Sum.wav", "Timpani4_Hit_v4_rr1_Sum.wav", "Timpani4_Hit_v4_rr2_Sum.wav", "Timpani5_Hit_v1_rr1_Sum.wav", "Timpani5_Hit_v1_rr2_Sum.wav", "Timpani5_Hit_v3_rr1_Sum.wav", "Timpani5_Hit_v3_rr2_Sum.wav", "Timpani5_Hit_v4_rr1_Sum.wav", "Timpani5_Hit_v4_rr2_Sum.wav"]
+   }
+  },
+  "giant": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "VSCO 1 Percussion/drums/other/ethnic/giant/mallet": ["EthnicLargeMallet_hit_f_1.wav", "EthnicLargeMallet_hit_ff_1.wav", "EthnicLargeMallet_hit_ff_2.wav", "EthnicLargeMallet_hit_mf_1.wav", "EthnicLargeMallet_hit_pp_1.wav"]
+   }
+  },
+  "giant_st": {
+   "from": "VSCO-2-CE",
+   "folders": {
+    "VSCO 1 Percussion/drums/other/ethnic/giant/sticks": ["EthnicLargeSticks_hit_f_1.wav", "EthnicLargeSticks_hit_f_2.wav", "EthnicLargeSticks_hit_fff_1.wav", "EthnicLargeSticks_hit_mf_1.wav", "EthnicLargeSticks_hit_mf_2.wav", "EthnicLargeSticks_hit_mp_1.wav", "EthnicLargeSticks_hit_p_1.wav", "EthnicLargeSticks_hit_pp_1.wav", "EthnicLargeSticks_hit_ppp_1.wav", "EthnicLargeSticks_hit_ppp_2.wav"]
+   }
+  },
+  "bd": {
+   "from": "VCSL",
+   "folders": {
+    "Membranophones/Struck Membranophones/Bass Drum 2": ["bassdrum_cresc_med.wav", "bassdrum_hit_f.wav", "bassdrum_hit_ff.wav", "bassdrum_hit_mf1.wav", "bassdrum_hit_mp1.wav", "bassdrum_roll_mp.wav"]
+   }
+  },
+  "frame": {
+   "from": "VCSL",
+   "folders": {
+    "Membranophones/Struck Membranophones/Frame Drum": ["HDrumL_Hand_rr1_Sum.wav", "HDrumL_HitMuted_v2_rr1_Sum.wav", "HDrumL_HitMuted_v2_rr2_Sum.wav", "HDrumL_HitMuted_v3_rr1_Sum.wav", "HDrumL_HitMuted_v3_rr2_Sum.wav", "HDrumL_Hit_v2_rr1_Sum.wav", "HDrumL_Hit_v2_rr2_Sum.wav", "HDrumL_Hit_v3_rr1_Sum.wav", "HDrumL_Hit_v3_rr2_Sum.wav", "HDrumS_Hand_v1_rr1_Sum.wav", "HDrumS_HitMuted_v2_rr1_Sum.wav", "HDrumS_HitMuted_v2_rr2_Sum.wav", "HDrumS_HitMuted_v3_rr1_Sum.wav", "HDrumS_HitMuted_v3_rr2_Sum.wav", "HDrumS_Hit_v2_rr1_Sum.wav", "HDrumS_Hit_v2_rr2_Sum.wav", "HDrumS_Hit_v3_rr1_Sum.wav", "HDrumS_Hit_v3_rr2_Sum.wav"]
+   }
+  },
+  "tenor": {
+   "from": "VCSL",
+   "folders": {
+    "Membranophones/Struck Membranophones/Legacy Toms/tenor_lower": ["tenor_f_rr1.wav", "tenor_f_rr2.wav", "tenor_ff_rr1.wav", "tenor_ff_rr2.wav", "tenor_ff_rr3.wav", "tenor_fff_rr1.wav", "tenor_fff_rr2.wav", "tenor_fff_rr3.wav", "tenor_fff_rr4.wav", "tenor_mf_rr1.wav", "tenor_mf_rr2.wav", "tenor_mf_rr3.wav", "tenor_mf_rr4.wav", "tenor_mp_rr1.wav", "tenor_pp_rr1.wav", "tenor_pp_rr2.wav", "tenor_pp_rr3.wav", "tenor_pp_rr4.wav", "tenor_ppp_rr1.wav"]
+   }
+  },
+  "snare": {
+   "from": "VCSL",
+   "folders": {
+    "Membranophones/Struck Membranophones/Snare Drum, Rope Tension/Low": ["RopeSnare_low_sn_Main_vl1_rr1.wav", "RopeSnare_low_sn_Main_vl1_rr2.wav", "RopeSnare_low_sn_Main_vl2_rr1.wav", "RopeSnare_low_sn_Main_vl2_rr2.wav", "RopeSnare_low_sn_Main_vl3_rr1.wav", "RopeSnare_low_sn_Main_vl3_rr3.wav", "RopeSnare_low_tsn_Main_vl1_rr1.wav", "RopeSnare_low_tsn_Main_vl1_rr2.wav", "RopeSnare_low_tsn_Main_vl2_rr1.wav", "RopeSnare_low_tsn_Main_vl2_rr2.wav", "RopeSnare_low_tsn_Main_vl3_rr1.wav", "RopeSnare_low_tsn_Main_vl3_rr2.wav", "RopeSnare_low_tsn_Main_vl4_rr1.wav", "RopeSnare_low_tsn_Main_vl4_rr4.wav"]
+   }
+  },
+  "cym": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Struck Idiophones/Suspended Cymbal 1": ["susCymb1_cresc_1.5s.wav", "susCymb1_cresc_2s.wav", "susCymb1_cresc_4s.wav", "susCymb1_cresc_7.5s.wav", "susCymb1_hit_f1.wav", "susCymb1_hit_fff1.wav", "susCymb1_hit_mp1.wav", "susCymb1_hit_pp1.wav"]
+   }
+  },
+  "gong": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Struck Idiophones/Gong 1": ["gong_fff.wav", "gong_mf.wav", "gong_p.wav", "gong_scrape_mf.wav"]
+   }
+  },
+  "glock": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Struck Idiophones/Glockenspiel": ["glock_medium_C5_01.wav", "glock_medium_C6_01.wav", "glock_medium_C7_01.wav", "glock_medium_G4_01.wav", "glock_medium_G5_01.wav", "glock_medium_G6_01.wav", "glock_soft_C5_02.wav", "glock_soft_C6_01.wav", "glock_soft_C7_03.wav", "glock_soft_G4_01.wav", "glock_soft_G5_01.wav", "glock_soft_G6_01.wav"]
+   }
+  },
+  "marimba": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Struck Idiophones/Marimba": ["Marimba_hit_Outrigger_B2_loud_01.wav", "Marimba_hit_Outrigger_B2_med_01.wav", "Marimba_hit_Outrigger_B4_loud_01.wav", "Marimba_hit_Outrigger_B4_med_01.wav", "Marimba_hit_Outrigger_C2_loud_01.wav", "Marimba_hit_Outrigger_C2_med_01.wav", "Marimba_hit_Outrigger_C4_loud_01.wav", "Marimba_hit_Outrigger_C4_med_01.wav", "Marimba_hit_Outrigger_C6_loud_01.wav", "Marimba_hit_Outrigger_C6_med_01.wav", "Marimba_hit_Outrigger_F1_loud_01.wav", "Marimba_hit_Outrigger_F1_med_01.wav", "Marimba_hit_Outrigger_F3_loud_01.wav", "Marimba_hit_Outrigger_F3_med_01.wav", "Marimba_hit_Outrigger_F5_loud_01.wav", "Marimba_hit_Outrigger_F5_med_01.wav", "Marimba_hit_Outrigger_G2_loud_01.wav", "Marimba_hit_Outrigger_G2_med_01.wav", "Marimba_hit_Outrigger_G4_loud_01.wav", "Marimba_hit_Outrigger_G4_med_01.wav"]
+   }
+  },
+  "kalimba": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Plucked Idiophones/Kalimba, Kenya": ["Mbira6_Normal_MainSpirit_A4_k1_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_B2_k8_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_B3_k12_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_B3_k3_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_B4_k15_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_C#3_k7_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_C#4_k2_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_D#3_k6_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_D#3_k9_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_D#4_k13_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_F#3_k10_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_F#3_k5_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_F#4_k14_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_G#3_k11_vl3_rr2.wav", "Mbira6_Normal_MainSpirit_G#3_k4_vl3_rr2.wav"]
+   }
+  },
+  "mbira": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Plucked Idiophones/Kalimba, Tanzania": ["MBira3_pluck_Main_A#2_k8_50_100_rr2.wav", "MBira3_pluck_Main_A#3_k18_50_100_rr2.wav", "MBira3_pluck_Main_A#4_k2_50_100_rr2.wav", "MBira3_pluck_Main_B1_k13_50_100_rr2.wav", "MBira3_pluck_Main_B4_k23_50_100_rr2.wav", "MBira3_pluck_Main_C#2_k10_50_100_rr2.wav", "MBira3_pluck_Main_C#3_k16_50_100_rr2.wav", "MBira3_pluck_Main_C#4_k5_50_100_rr2.wav", "MBira3_pluck_Main_C#5_k24_50_100_rr2.wav", "MBira3_pluck_Main_C#6_k27_50_100_rr2.wav", "MBira3_pluck_Main_D#2_k14_50_100_rr2.wav", "MBira3_pluck_Main_D#3_k7_50_100_rr2.wav", "MBira3_pluck_Main_D#4_k20_50_100_rr2.wav", "MBira3_pluck_Main_D#4_k4_50_100_rr2.wav", "MBira3_pluck_Main_D4_k19_50_100_rr2.wav", "MBira3_pluck_Main_E5_k25_50_100_rr2.wav", "MBira3_pluck_Main_F#5_k1_50_100_rr2.wav", "MBira3_pluck_Main_F2_k9alt_50_100_rr2.wav", "MBira3_pluck_Main_F3_k17_50_100_rr2.wav", "MBira3_pluck_Main_F4_k21_50_100_rr2.wav", "MBira3_pluck_Main_F4_k3_50_100_rr2.wav", "MBira3_pluck_Main_G#1_k11_50_100_rr2.wav", "MBira3_pluck_Main_G#5_k26_50_100_rr2.wav", "MBira3_pluck_Main_G1_k12_50_100_rr2.wav", "MBira3_pluck_Main_G2_k15_50_100_rr2.wav", "MBira3_pluck_Main_G3_k6_50_100_rr2.wav", "MBira3_pluck_Main_G4_k22_50_100_rr2.wav"]
+   }
+  },
+  "ocarina": {
+   "from": "VCSL",
+   "folders": {
+    "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/SusVib": ["StdOcarina_SusVib_A#4.wav", "StdOcarina_SusVib_A3.wav", "StdOcarina_SusVib_A4.wav", "StdOcarina_SusVib_C#4.wav", "StdOcarina_SusVib_C4.wav", "StdOcarina_SusVib_C5.wav", "StdOcarina_SusVib_D#4.wav", "StdOcarina_SusVib_E4.wav", "StdOcarina_SusVib_F#4.wav", "StdOcarina_SusVib_G#4.wav"]
+   }
+  },
+  "ocarina_nv": {
+   "from": "VCSL",
+   "folders": {
+    "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus": ["StdOcarina_Sus_A#4.wav", "StdOcarina_Sus_A3.wav", "StdOcarina_Sus_A4.wav", "StdOcarina_Sus_B3.wav", "StdOcarina_Sus_C#4.wav", "StdOcarina_Sus_C#5.wav", "StdOcarina_Sus_C5.wav", "StdOcarina_Sus_D4.wav", "StdOcarina_Sus_E4.wav", "StdOcarina_Sus_F#4.wav", "StdOcarina_Sus_G#4.wav"]
+   }
+  },
+  "glass": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow": ["glass1_D#4_Slow_1_Main.wav", "glass2_F#4_Slow_1_Main.wav", "glass3_A#4_Slow_1_Main.wav", "glass4_D5_Slow_2_Main.wav"]
+   }
+  },
+  "piano": {
+   "from": "VCSL",
+   "folders": {
+    "Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains": ["GrandPno_Main_Sus_A2_v1_rr1.wav", "GrandPno_Main_Sus_A2_v2_rr1.wav", "GrandPno_Main_Sus_A2_v3_rr1.wav", "GrandPno_Main_Sus_A4_v1_rr1.wav", "GrandPno_Main_Sus_A4_v2_rr1.wav", "GrandPno_Main_Sus_A4_v3_rr1.wav", "GrandPno_Main_Sus_B3_v1_rr1.wav", "GrandPno_Main_Sus_B3_v2_rr1.wav", "GrandPno_Main_Sus_B3_v3_rr1.wav", "GrandPno_Main_Sus_C0_v1_rr1.wav", "GrandPno_Main_Sus_C0_v2_rr1.wav", "GrandPno_Main_Sus_C0_v3_rr1.wav", "GrandPno_Main_Sus_C1_v1_rr1.wav", "GrandPno_Main_Sus_C1_v2_rr1.wav", "GrandPno_Main_Sus_C1_v3_rr1.wav", "GrandPno_Main_Sus_C2_v1_rr1.wav", "GrandPno_Main_Sus_C2_v2_rr1.wav", "GrandPno_Main_Sus_C2_v3_rr1.wav", "GrandPno_Main_Sus_C3_v1_rr1.wav", "GrandPno_Main_Sus_C3_v2_rr1.wav", "GrandPno_Main_Sus_C3_v3_rr1.wav", "GrandPno_Main_Sus_C5_v1_rr1.wav", "GrandPno_Main_Sus_C5_v2_rr1.wav", "GrandPno_Main_Sus_C5_v3_rr1.wav", "GrandPno_Main_Sus_C6_v1_rr1.wav", "GrandPno_Main_Sus_C6_v2_rr1.wav", "GrandPno_Main_Sus_C6_v3_rr1.wav", "GrandPno_Main_Sus_C7_v3_rr1.wav", "GrandPno_Main_Sus_D4_v1_rr1.wav", "GrandPno_Main_Sus_D4_v2_rr1.wav", "GrandPno_Main_Sus_D4_v3_rr1.wav", "GrandPno_Main_Sus_E3_v1_rr1.wav", "GrandPno_Main_Sus_E3_v2_rr1.wav", "GrandPno_Main_Sus_E3_v3_rr1.wav", "GrandPno_Main_Sus_F2_v1_rr1.wav", "GrandPno_Main_Sus_F2_v2_rr1.wav", "GrandPno_Main_Sus_F2_v3_rr1.wav", "GrandPno_Main_Sus_F4_v1_rr1.wav", "GrandPno_Main_Sus_F4_v2_rr1.wav", "GrandPno_Main_Sus_F4_v3_rr1.wav", "GrandPno_Main_Sus_G0_v1_rr1.wav", "GrandPno_Main_Sus_G0_v2_rr1.wav", "GrandPno_Main_Sus_G0_v3_rr1.wav", "GrandPno_Main_Sus_G1_v1_rr1.wav", "GrandPno_Main_Sus_G1_v2_rr1.wav", "GrandPno_Main_Sus_G1_v3_rr1.wav", "GrandPno_Main_Sus_G3_v1_rr1.wav", "GrandPno_Main_Sus_G3_v2_rr1.wav", "GrandPno_Main_Sus_G3_v3_rr1.wav", "GrandPno_Main_Sus_G5_v1_rr1.wav", "GrandPno_Main_Sus_G5_v2_rr1.wav", "GrandPno_Main_Sus_G5_v3_rr1.wav", "GrandPno_Main_Sus_G6_v1_rr1.wav", "GrandPno_Main_Sus_G6_v2_rr1.wav", "GrandPno_Main_Sus_G6_v3_rr1.wav"]
+   }
+  },
+  "bells": {
+   "from": "VCSL",
+   "folders": {
+    "Idiophones/Struck Idiophones/Tubular Bells 2": ["TB_hit_A4_v4_1.wav", "TB_hit_B4_v4_1.wav", "TB_hit_C4_v4_1.wav", "TB_hit_C5_v4_1.wav", "TB_hit_D4_v4_2.wav", "TB_hit_D5_v4_1.wav", "TB_hit_E4_v4_1.wav", "TB_hit_E5_v4_2.wav", "TB_hit_F4_v4_1.wav", "TB_hit_F5_v4_1.wav", "TB_hit_G4_v4_1.wav"]
+   }
+  }
+ }
+}

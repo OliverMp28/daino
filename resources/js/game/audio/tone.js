@@ -2,7 +2,7 @@
 // (T15.2, doc 14).
 //
 // Mientras se juega no suena ninguna (T22.1: por afinada que esté, estorba a la melodía);
-// queda para lo que suene en un hueco de la canción. Da las notas de su escala pentatónica.
+// es para lo que suene cuando la canción ya se ha callado (fallTune.js). Da las notas de su escala pentatónica.
 // Por qué la pentatónica y no el acorde de cada momento:
 //   - ninguna de sus cinco notas choca con los acordes habituales de la tonalidad;
 //   - una tonalidad y su relativa (el error más corriente al detectarla: Do mayor por
@@ -39,6 +39,8 @@ export const midiToHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
  * @typedef {Object} SongTone
  * @property {(t: number, step: number) => number} noteAt  Frecuencia del escalón `step` de la
  *   escala que rige en `t`. El escalón puede ser negativo o pasar de una octava.
+ * @property {(t: number) => { midi: number, minor: boolean, tuning: number }} keyAt  La tónica que
+ *   rige en `t`, y lo que se desvía la canción de la afinación corriente.
  */
 
 /**
@@ -59,16 +61,25 @@ export function createSongTone(tone) {
     }
     spans.sort((a, b) => a.t - b.t);
 
+    const at = (t) => {
+        let { key } = spans[0];
+        for (const s of spans) if (s.t <= t) key = s.key;
+        return key;
+    };
+    // La tónica, en la octava que la deje más cerca de Do5: todas las canciones suenan en la
+    // misma zona, estén en la tonalidad que estén.
+    const rootOf = (key) => BASE_MIDI + (key.root > 6 ? key.root - 12 : key.root);
+
     return {
         noteAt(t, step) {
-            let { key } = spans[0];
-            for (const s of spans) if (s.t <= t) key = s.key;
+            const key = at(t);
             const n = key.scale.length;
             const octave = Math.floor(step / n);
-            // La tónica, en la octava que la deje más cerca de Do5: todas las canciones
-            // suenan en la misma zona, estén en la tonalidad que estén.
-            const root = BASE_MIDI + (key.root > 6 ? key.root - 12 : key.root);
-            return midiToHz(root + 12 * octave + key.scale[step - octave * n]) * tuning;
+            return midiToHz(rootOf(key) + 12 * octave + key.scale[step - octave * n]) * tuning;
+        },
+        keyAt(t) {
+            const key = at(t);
+            return { midi: rootOf(key), minor: key.scale === SCALE.minor, tuning };
         },
     };
 }

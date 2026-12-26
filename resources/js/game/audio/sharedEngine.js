@@ -27,3 +27,10 @@ export function getAudioEngine() {
 export function unlockAudio() {
     void getAudioEngine().start();
 }
+
+/** Una música propia del juego (resources/audio), lista para sonar con `playBed`. @param {string} url */
+export async function loadMusic(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return getAudioEngine().decode(await res.arrayBuffer());
+}
