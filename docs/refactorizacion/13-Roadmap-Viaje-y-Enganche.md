@@ -163,7 +163,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18, T20, T22 y T23. El T17 no pide nada al desplegar; el T18 y el T20, solo sus migraciones; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
+> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18 y T20-T23. El T17 no pide nada al desplegar; el T18 y el T20, solo sus migraciones; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
 >
 > Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
 
@@ -184,15 +184,16 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - `022_finds.sql` (T18): tabla de lo que encuentra cada persona fuera de los niveles. Vacía; no toca nada más.
 - `023_challenges.sql` (T20): los retos, sus carreras y la cuenta de intentos por conexión. Tablas nuevas y vacías. Se limpian solas (30 días sin jugarse); en el peor caso, unos cientos de MB.
 - `024_guest_names.sql` (T20.9): el nombre que se pone quien juega un reto sin cuenta. Una columna vacía.
+- `025_arrivals.sql` (T21.4): qué niveles no salen en el catálogo, y el color y la ropa de quien termina un nivel. Columnas vacías.
 
 **A mano, en la Terminal de `daino-php` de Coolify, después de desplegar:**
-1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan).
+1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan). También crea el último nivel (T21.4), cuya canción va dentro de la imagen: tiene que decir `first-song … created`.
 2. `php scripts/moderator.php add <usuario>` — el permiso de moderar para la cuenta del user, si aún no lo tiene allí.
 
 **Opcional (T12):** los niveles de jugadores conservan el escenario que les tocó. Para que el automático pueda darles la Prehistoria hay que volver a repartir en el analizador (`python -m daino_analyzer cast`); solo cambia el fondo, no el chart ni las marcas.
 
 **A tener en cuenta:**
-- Last Christmas y Mi Fiesta no se publican: son canciones de prueba (`"local": true` en `database/seeds/official/manifest.json`) y fuera de local el sembrador las deja aparte (`local-only`), aunque estuviera su MP3. En producción hay siete oficiales.
+- Last Christmas y Mi Fiesta no se publican: son canciones de prueba (`"local": true` en `database/seeds/official/manifest.json`) y fuera de local el sembrador las deja aparte (`local-only`), aunque estuviera su MP3. En producción hay siete oficiales a la vista, y el del T21.4, que hay que encontrar.
 - Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
 - T14: nada más que la migración. El gorro de Navidad se quita solo el 5 de enero; si se despliega más tarde, nadie lo verá puesto hasta el diciembre siguiente (sigue en «Tu Dino»).
 - T08: PHP 8.5.14, nginx 1.30.9 y el ffmpeg nuevo del analizador van dentro de las imágenes; no hay nada que hacer a mano. Después, `https://daino.vout.cloud/api/health` debe decir `8.5.14`.

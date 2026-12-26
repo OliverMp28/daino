@@ -61,6 +61,7 @@ const HABIT_NOTE = Object.freeze({
  * @property {'early' | 'late' | null} [habit]  Hacia dónde se va al pulsar, si se nota (systems/timingLog.js).
  * @property {{ had: number, found: number } | null} [fossils]
  *           Fósiles del nivel (máscaras, systems/fossils.js): los de antes y los de esta partida.
+ * @property {{ total: number | null, signedIn: boolean } | null} [ending]  Ha llegado al final de La primera canción (T21.4).
  * @property {{ id: string, label: string } | { call: { id: string, got: number, of: number } } | null} [reward]   Ropa que se
  *           acaba de conseguir, o a quién se acaba de contestar (T18, assets/kin.js).
  * @property {boolean} [dare]                  Se puede retar con este nivel: está publicado (T20).
@@ -95,7 +96,7 @@ export function runPanelView(run) {
     let heading = 'Pausa';
     if (win) {
         tone = 'win';
-        heading = practice ? '¡Llegaste al final!' : '¡Nivel superado!';
+        heading = practice ? '¡Llegaste al final!' : run.ending ? 'Otra vez cinco' : '¡Nivel superado!';
     } else if (results) {
         tone = newBest ? 'record' : 'fail';
         heading = newBest ? '¡Nuevo récord!' : 'Llegaste al';
@@ -111,6 +112,8 @@ export function runPanelView(run) {
         else note = 'En práctica no se guarda la marca.';
     } else if (results && !counts) {
         note = 'Sin colisiones: esta partida no deja marca.';
+    } else if (win && run.ending) {
+        note = endingText(run.ending);
     } else if (win) {
         // Completado ya, lo que queda por mejorar son los puntos.
         if (prevPct < 100) note = 'Primera vez que lo completas.';
@@ -202,6 +205,20 @@ export function runPanelView(run) {
         /** Solo tras chocar: el interruptor de reintento automático (estilo Geometry Dash). */
         offerAutoRetry: results && !win,
     };
+}
+
+/**
+ * El final de La primera canción (T21.4): de quién son los Dinos que han llegado al alba. Nunca
+ * se dice que hay alguien si no lo hay.
+ *
+ * @param {{ total: number | null, signedIn: boolean }} ending  `total`: cuántas personas habían
+ *        llegado antes; null, no se sabe (sin conexión).
+ */
+export function endingText({ total, signedIn }) {
+    const mine = signedIn ? 'A partir de ahora, el tuyo sale en el amanecer de quien venga detrás.' : 'Juégalo con tu cuenta y el tuyo saldrá en el amanecer de quien venga detrás.';
+    if (total === null) return mine;
+    if (total === 0) return `Nadie más ha llegado aún hasta aquí. ${mine}`;
+    return `${total === 1 ? 'El Dino que ha llegado al alba es de otra persona que también los encontró' : `Los Dinos que han llegado al alba son de otras ${total} personas que también los encontraron`}. ${mine}`;
 }
 
 /**

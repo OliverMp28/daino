@@ -14,7 +14,7 @@ use App\Core\Database;
 final class Find
 {
     /** Los mismos ids que resources/js/game/finds.js. */
-    public const KNOWN = ['call-ice', 'call-pirate', 'call-city', 'call-prehistory'];
+    public const KNOWN = ['call-ice', 'call-pirate', 'call-city', 'call-prehistory', 'together'];
 
     /** @param list<string> $ids  Los desconocidos se ignoran: un cliente más nuevo puede traer otros. */
     public static function add(int $userId, array $ids): void

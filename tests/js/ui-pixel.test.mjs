@@ -167,7 +167,7 @@ test('rejilla: cada unidad mide un número entero de píxeles de pantalla, a cua
 // --------------------------- Las portadas ---------------------------
 
 /** Capas que son solo efecto: a propósito, no salen en la portada. */
-const NOT_ON_COVER = new Set(['spectrum', 'lightning', 'flock', 'kin']);
+const NOT_ON_COVER = new Set(['spectrum', 'lightning', 'flock', 'kin', 'hush']);
 
 test('portada: cada escena se dibuja entera, a cualquiera de sus horas', () => {
     for (const scene of Object.values(SCENES)) {

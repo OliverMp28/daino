@@ -139,12 +139,17 @@ function begin(self, task, clock) {
 }
 
 /** Los cuellilargos: comen, miran al cielo cuando la Roca se acerca y echan a correr. No vuelven. */
-const giant = (who, dx, phase) => Object.freeze({
+const giant = (who, dx, phase, returns = false) => Object.freeze({
     who, phase,
     act({ beat, s, W, clock }, want, self) {
         want.x = HOME.giants * W + dx;
         const t = clock + phase * 21;
         if (beat === 'calm') want.pose = t % 15 < 10 ? 'graze' : 'stand';
+        else if (returns && beat === 'dawn') {
+            // Vuelven andando, y en cuanto llegan se ponen a comer.
+            begin(self, 'back', clock);
+            want.pose = Math.abs((self.x ?? W) - want.x) > 8 ? 'walk' : t % 15 < 10 ? 'graze' : 'stand';
+        }
         else if (beat === 'watch') {
             want.pose = s > phase * 1.6 ? 'look' : 'graze';
         } else if (beat === 'fell' && s < IMPACT.reachS + phase * 0.5) {
@@ -193,7 +198,7 @@ const horned = (dx, phase) => Object.freeze({
 });
 
 /** Los que vuelan: planean con él; cuando cae la Roca, huyen. `every`, los segundos de una vuelta a otra. */
-const flyer = (dx, up, phase, startS) => Object.freeze({
+const flyer = (dx, up, phase, startS, returns = false) => Object.freeze({
     who: 'flyer', phase,
     act({ beat, s, W, clock }, want, self) {
         want.air = true;
@@ -204,7 +209,7 @@ const flyer = (dx, up, phase, startS) => Object.freeze({
         want.pose = self.task === 'flee' && clock - self.since > IMPACT.reachS * 0.5 ? 'run' : 'walk';
         want.x = 1.4 * W;
         // Después de la Roca no queda ninguno en el cielo.
-        const empty = beat === 'dawn' || (beat === 'fell' && s > 2);
+        const empty = (beat === 'dawn' && !returns) || (beat === 'fell' && s > 2);
         if (self.hidden && ((self.x ?? W) > 0 || clock < startS || empty)) {
             want.x = -self.w - 6 + dx;
             want.place = true; // y sale volando en cuanto deja de esperar
@@ -280,5 +285,15 @@ export const VALLEY_CAST = Object.freeze({
         giant('giant', -196, 0.4), giant('giant', 0, 0), giant('young', -84, 0.6),
         horned(0, 0), horned(-128, 0.5),
         kin(104, 0.3, false), kin(50, 0.62, false), kin(0, 0, true),
+    ]),
+});
+
+/** Los de La primera canción (T21.4): nadie viene a su encuentro por aquí (crewPlan.js), y con el día vuelven los grandes. */
+export const FIRST_SONG_CAST = Object.freeze({
+    ...VALLEY_CAST,
+    actors: Object.freeze([
+        flyer(0, 486, 0, 3, true), flyer(-30, 452, 0.4, 26, true), flyer(-110, 500, 0.7, 26, true),
+        giant('giant', -196, 0.4, true), giant('giant', 0, 0, true), giant('young', -84, 0.6, true),
+        horned(0, 0), horned(-128, 0.5),
     ]),
 });

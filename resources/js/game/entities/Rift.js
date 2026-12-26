@@ -172,13 +172,13 @@ export function createRift() {
             mesh.visible = true;
         },
 
-        /** Tapa el mundo con la foto mientras debajo se cambia: al ir, con la raja puesta; al volver, entera. */
-        hold(going) {
+        /** Tapa el mundo con la foto mientras debajo se cambia: al ir, con la raja puesta; al volver, entera. `seen`: por la raja se estaba viendo adónde se va. */
+        hold(going, seen = true) {
             const half = going ? Math.max(CRACK.half[0], u.uSlit[1]) : u.uBlocks[0] * 2;
             const tip = going ? Math.max(u.uSlit[2], floor * u.uBlocks[1] * CRACK.down[0]) : u.uBlocks[1] * 3;
             slit(half, tip);
             whole();
-            look(going ? 1 : 0, going ? 2 : 1, going ? 1 : 0);
+            look(going ? 1 : 0, going && seen ? 2 : 1, going ? 1 : 0);
             run = { kind: 'hold', t: 0, half, tip };
             mesh.visible = true;
         },

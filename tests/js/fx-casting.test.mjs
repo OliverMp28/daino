@@ -29,6 +29,7 @@ const SLUGS = readdirSync(BAKED).filter((f) => f.endsWith('.json')).map((f) => f
  * siempre vale). Juicio escuchándolas; la propuesta real va en EXPECTED.
  */
 const ACCEPTABLE = {
+    'first-song': [['fucsia', null], ['meteors', null]],               // orquestal con percusión (juega su historia: no la usa)
     'dawn-of-faith': [['fucsia', null], ['meteors', null]],            // épica orquestal en menor
     hope: [['rose', 'ice', null], ['aurora', null]],                   // tranquila, en mayor
     'last-christmas': [['ice', 'rose', null], [null]],                 // pop con campanas
@@ -42,6 +43,7 @@ const ACCEPTABLE = {
 
 /** [paleta, ruta, firma, ruta]. */
 const EXPECTED = {
+    'first-song': [null, null, null, null],
     'dawn-of-faith': ['fucsia', 'drama', null, null],
     hope: ['rose', 'warm', 'aurora', 'serene'],
     'last-christmas': ['ice', 'crystal', null, null],

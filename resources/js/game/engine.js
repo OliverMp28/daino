@@ -77,6 +77,7 @@ import { SCENERY, DT_CAP_S, WORLD_VIEW, WORLD_VIEW_PORTRAIT_MENU } from './confi
 import { resolveBudget } from './RenderProfile.js';
 import { createFrameGovernor } from './systems/frameGovernor.js';
 import { createFramePacer, divisorFor } from './systems/framePacer.js';
+import { prewarm } from './systems/prewarm.js';
 import { skyBandCount, skyBufferFor } from './systems/skyGrid.js';
 import { computeWorldView, sameView } from './systems/worldView.js';
 import { DEFAULT_SCENE, RIFT_ELEMENT, SKY_ELEMENTS, resolveScene, sceneElements } from './scenes/registry.js';
@@ -105,9 +106,10 @@ let skyShader = null;      // resultado de createSkyShader() (null con reduced m
 let skyBuffer = null;      // donde se pinta: shaders/skyBuffer.js
 let scenery = null;        // resultado de createScenery(): el que se ve (en una grieta, el de la otra era)
 /**
- * Las grietas (T17): la otra era, ya montada y escondida, y la raja. `step`: lo que le toca
- * hacer en los próximos fotogramas (uno para la foto, otro para el cambio y ya se abre).
- * @type {null | { home: object, to: object, near: object, far: object, view: ReturnType<typeof createRift>, away: boolean, step: string | null, going: boolean }}
+ * Las grietas (T17): las otras eras, ya montadas y escondidas (una, salvo en una historia de
+ * autor), y la raja. `at`: en cuál se está (null, en casa). `step`: lo que le toca hacer en los
+ * próximos fotogramas (uno para la foto, otro para el cambio y ya se abre).
+ * @type {null | { key: string, home: object, near: object, fars: Map<string, { to: object, far: object }>, view: ReturnType<typeof createRift>, at: string | null, step: string | null, going: string | null }}
  */
 let rift = null;
 /** Elementos apagados desde el panel dev: también en la otra era. */
@@ -659,7 +661,7 @@ const RIFT_X = 0.7;
 /** Hasta dónde baja la raja antes de abrirse, en unidades sobre el suelo: por encima de donde se juega. */
 const RIFT_FLOOR_PX = 136;
 
-const sceneries = () => (rift === null ? [scenery] : [rift.near, rift.far]).filter((s) => s !== null);
+const sceneries = () => (rift === null ? [scenery] : [rift.near, ...[...rift.fars.values()].map((f) => f.far)]).filter((s) => s !== null);
 
 const placeRift = () => rift.view.place(view, { x: RIFT_X, floorY: (view.screenGroundY - RIFT_FLOOR_PX * view.scale) / view.screenHeight });
 
@@ -671,16 +673,17 @@ function shootRift(which) {
     for (const c of hidden) c.visible = true;
 }
 
-/** Cambia de era: el escenario que se ve, su cielo y lo que dejan hacer a los efectos. */
-function showEra(away) {
-    if (rift === null || rift.away === away) return;
-    rift.away = away;
+/** Cambia de era: el escenario que se ve, su cielo y lo que dejan hacer a los efectos. @param {string | null} id  null, la de casa. */
+function showEra(id) {
+    if (rift === null || rift.at === id) return;
+    rift.at = id;
     // Quien corría al lado se queda en su era.
-    rift.near.clearCall();
-    scenery = away ? rift.far : rift.near;
-    scene = away ? rift.to : rift.home;
-    rift.near.container.visible = !away;
-    rift.far.container.visible = away;
+    scenery.clearCall();
+    const away = id === null ? null : rift.fars.get(id);
+    scenery = away?.far ?? rift.near;
+    scene = away?.to ?? rift.home;
+    rift.near.container.visible = away === null;
+    for (const [other, { far }] of rift.fars) far.container.visible = other === id;
     applyHorizon();
     skyDirty = true;
     skyStale = true;
@@ -688,58 +691,71 @@ function showEra(away) {
 }
 
 /**
- * Deja lista la otra era de un nivel (bajo el fundido, al empezar el intento): la monta
- * escondida y le hace la foto que se verá por la raja, que de paso sube a la gráfica todo su
- * dibujo. En un reintento ya está.
+ * Deja listas las otras eras de un nivel (bajo el fundido, al empezar el intento): las monta
+ * escondidas y les hace una foto, que de paso sube a la gráfica todo su dibujo. La que se verá
+ * por la raja es la de la primera. En un reintento ya está.
  *
- * @param {string} id     Su escena, ya cargada (`loadScene`).
- * @param {number} hour   A qué hora se la ve.
+ * @param {ReadonlyArray<{ to: string, hour: number, clear?: boolean }>} places  Su escena, ya cargada
+ *   (`loadScene`), a qué hora se la ve y si hay que despejar la vista.
  * @returns {boolean}  false si aquí no puede haber grietas: movimiento reducido, efectos al
  *   mínimo, un equipo que va justo o una escena que no ha llegado.
  */
-export function prepareRift(id, hour) {
+export function prepareRift(places) {
     if (veil === null || view === null || fxPref === 'min' || governor.state.tier === 'low' || governor.state.pace === 'steady') return false;
     clearRift();
-    const to = resolveScene(id);
-    if (rift !== null && rift.to === to && rift.home === scene) return true;
+    const wanted = new Map(places.map((p) => [p.to, p.hour]));
+    const key = [...wanted].join();
+    if (rift !== null && rift.key === key && rift.home === scene) return true;
     dropRift();
-    if (to.id !== id || to === scene || !layerTypesReady(to) || !lookReady(to)) return false;
-    const far = createScenery({ width: view.width, height: view.height }, to, { still: false });
-    far.setAmbientDinoVisible(false);
-    far.setDetail(budget.particleRatio);
-    far.setFlashes(true);
-    for (const e of hiddenElements) far.setElementVisible(e, false);
-    sceneryLayer.addChild(far.container);
-    rift = { home: scene, to, near: scenery, far, view: createRift(), away: false, step: null, going: false };
+    const eras = [...wanted.keys()].map(resolveScene);
+    if (eras.some((to) => !wanted.has(to.id) || to === scene || !layerTypesReady(to) || !lookReady(to))) return false;
+    const fars = new Map();
+    for (const to of eras) {
+        const far = createScenery({ width: view.width, height: view.height }, to, { still: false });
+        far.setAmbientDinoVisible(false);
+        far.setDetail(budget.particleRatio);
+        far.setFlashes(true);
+        if (places.some((p) => p.to === to.id && p.clear)) far.clearView();
+        for (const e of hiddenElements) far.setElementVisible(e, false);
+        far.container.visible = false;
+        sceneryLayer.addChild(far.container);
+        fars.set(to.id, { to, far });
+    }
+    rift = { key, home: scene, near: scenery, fars, view: createRift(), at: null, step: null, going: null };
     worldRoot.addChildAt(rift.view.view, worldRoot.getChildIndex(gameLayer));
     placeRift();
     rift.view.view.scale.set(view.width, view.height);
     rift.view.view.renderable = !hiddenElements.has(RIFT_ELEMENT.id);
-    // Su foto, con su cielo. Después, todo como estaba.
-    showEra(true);
-    skyStateAt(hour, to, skyState);
-    far.light(skyState);
-    far.tick(1 / 60, worldSpeed);
-    drawSky();
-    shootRift('glimpse');
+    // Su foto, con su cielo, y la primera la última: es la que se queda. Después, todo como estaba.
+    for (const { to, far } of [...fars.values()].reverse()) {
+        showEra(to.id);
+        skyStateAt(wanted.get(to.id), to, skyState);
+        far.light(skyState);
+        far.tick(1 / 60, worldSpeed);
+        drawSky();
+        shootRift('glimpse');
+        // Y quien solo sale después (el que llama allí), una vez aunque nadie lo vea.
+        prewarm(app.renderer, app.stage, far.prewarm());
+    }
     // La de lo que se va ya tiene su sitio en la gráfica: no se reserva a mitad de canción.
     shootRift('photo');
-    showEra(false);
+    showEra(null);
     return true;
 }
 
 /** La raja, creciendo (0..1), mientras la canción sube. */
 export function crackRift(k) {
-    if (rift !== null && !rift.away && rift.step === null) rift.view.crack(k);
+    if (rift !== null && rift.at === null && rift.step === null) rift.view.crack(k);
 }
 
 /**
  * Pasa a la otra era, o vuelve. La foto de lo que se va se hace aquí mismo, antes de que quien
  * llama cambie la hora: si no, saldría con la luz del otro sitio. `now`: de golpe, bajo un
  * fundido (practicar desde ahí).
+ * @param {string | null} going  A qué escena; null, a casa.
  */
 export function crossRift(going, { now = false } = {}) {
-    if (rift === null || rift.away === going) return;
+    if (rift === null || rift.at === going) return;
     if (now) {
         rift.view.clear();
         showEra(going);
@@ -747,7 +763,8 @@ export function crossRift(going, { now = false } = {}) {
     }
     rift.going = going;
     shootRift('photo');
-    rift.view.hold(going);
+    // De una era a otra, por la raja no se veía la que toca.
+    rift.view.hold(going !== null, rift.at === null);
     rift.step = 'swap';
 }
 
@@ -764,7 +781,7 @@ function tickRift(dt) {
     if (rift.step === 'swap') return;
     if (rift.step === 'go') {
         rift.step = null;
-        if (rift.going) rift.view.open();
+        if (rift.going !== null) rift.view.open();
         else rift.view.close();
     }
     rift.view.tick(dt);
@@ -785,18 +802,18 @@ export function clearRift() {
     if (rift === null) return;
     rift.step = null;
     rift.view.clear();
-    showEra(false);
+    showEra(null);
 }
 
 /** Fuera la otra era: otro nivel, o el menú. */
 function dropRift() {
     if (rift === null) return;
     clearRift();
-    const { far, view: crack } = rift;
+    const { fars, view: crack } = rift;
     rift = null;
     crack.view.removeFromParent();
     crack.dispose();
-    far.dispose();
+    for (const { far } of fars.values()) far.dispose();
 }
 
 // --------------------------- El velo (T15.1) ---------------------------
@@ -1241,9 +1258,24 @@ export function answerWorld(level) {
     if (!REDUCED_MOTION && budget.sceneryAnimated) scenery?.answer(level);
 }
 
-/** Alguien del fondo va a llamar (T18, systems/farCall.js). */
-export function callWorld() {
-    scenery?.call();
+/** Alguien del fondo va a llamar (T18, systems/farCall.js). @param {string} [who]  Quién, si la escena tiene a varios. */
+export function callWorld(who) {
+    scenery?.call(who);
+}
+
+/** A quién se había encontrado ya al empezar el intento (T21.4). @param {ReadonlyArray<string>} who */
+export function setMet(who) {
+    scenery?.setMet(who);
+}
+
+/** Quienes han llegado antes hasta aquí (T21.4): cómo son. @param {Array<{ skin: string, outfit: string | null }>} looks */
+export function setArrivals(looks) {
+    scenery?.setArrivals(looks);
+}
+
+/** En el menú, Daino ya no corre solo (T21.4). */
+export function setCompany(on) {
+    scenery?.setCompany(on);
 }
 
 /** Se ha contestado a quien llamaba, o se le ha dejado pasar. @param {boolean} heard */
@@ -1255,6 +1287,14 @@ export function endCall(heard) {
 export function clearCall() {
     for (const s of sceneries()) s.clearCall();
 }
+
+/** Dónde está el sol, en unidades de mundo. */
+export function getSunSpot() {
+    sunSpot.x = skyState.sun.pos[0] * view.width;
+    sunSpot.y = skyState.sun.pos[1] * (view.groundY - scene.horizonRise);
+    return sunSpot;
+}
+const sunSpot = { x: 0, y: 0 };
 
 /** De dónde sale esa llamada, o null si no se ve a nadie. */
 export function getCallSpot() {
@@ -1278,10 +1318,14 @@ function getApi() {
         speedBurst,
         answerWorld,
         callWorld,
+        setMet,
         endCall,
         clearCall,
         getCallSpot,
         setFallen,
+        setArrivals,
+        setCompany,
+        getSunSpot,
         setMenuSky,
         restDino,
         silenceWorld,

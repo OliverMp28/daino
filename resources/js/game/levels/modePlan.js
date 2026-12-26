@@ -237,10 +237,10 @@ export function momentBudget(profile, durationSec) {
  * @param {number} p.tMax  Última acción posible del nivel.
  * @returns {ModeSpan[]}  En orden temporal.
  */
-export function planModes({ arc, model, profile, tMax }) {
+export function planModes({ arc, model, profile, tMax, only = null }) {
     const R = MODE_RULES;
     const budget = momentBudget(profile, model.durationSec);
-    const allowed = Object.entries(profile.modes ?? {}).filter(([id]) => MOVEMENT_MODES[id] !== undefined && MODE_CASTING[id] !== undefined);
+    const allowed = Object.entries(profile.modes ?? {}).filter(([id]) => MOVEMENT_MODES[id] !== undefined && MODE_CASTING[id] !== undefined && (only === null || only.includes(id)));
     if (budget <= 0 || allowed.length === 0 || arc.segments.length === 0 || model.bars.length === 0) return [];
 
     const characters = describeSegments(model, arc);

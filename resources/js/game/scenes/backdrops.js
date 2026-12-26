@@ -270,6 +270,10 @@ export const LAYER_BACKDROPS = Object.freeze({
     rock: () => null,
     /** Quien llama (T18.7): uno solo, la mitad de grande que el Dino, perfilado, y unos segundos. */
     kin: () => null,
+    /** Quienes corren con él (T21.4): lo mismo, y siempre por encima de donde vuela el ptero. */
+    crew: () => null,
+    /** Un gris oscuro que se mezcla con todo lo de detrás: lo que se juega, perfilado y en color, se ve más y no menos. */
+    hush: () => null,
     /** Siempre por encima de lo que se juega (`clearancePx`, con su propio test). */
     clouds: () => null,
     /** Silueta fina, del color de las montañas, que sale por encima de donde vuela el ptero. */

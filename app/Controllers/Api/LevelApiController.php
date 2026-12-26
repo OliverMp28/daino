@@ -220,7 +220,7 @@ final class LevelApiController
             $items = Level::findByScope($scope, $limit, $offset);
             $total = Level::countByScope($scope);
         } else {
-            throw new ValidationException(['scope' => 'Debe ser official, community, public o mine.']);
+            throw new ValidationException(['scope' => 'Debe ser official, community, public, secret o mine.']);
         }
 
         return Response::json([
@@ -230,6 +230,23 @@ final class LevelApiController
             'limit'  => $limit,
             'offset' => $offset,
         ]);
+    }
+
+    /** Cómo iban los últimos: los que caben en el paisaje (`CREW_MOVE.arrivals`, crewPlan.js). */
+    private const ARRIVALS = 14;
+
+    /**
+     * Quienes han superado un nivel, sin contar a quien mira (T21.4): cuántos, y el color y la
+     * ropa de los últimos.
+     *
+     * @param array<string, string> $params
+     */
+    public function arrivals(Request $req, array $params): Response
+    {
+        $level = self::visibleLevel(self::parseId($params));
+        return $level === null
+            ? Response::json(['error' => 'not_found'], 404)
+            : Response::json(Progress::arrivals($level->id, AuthContext::tryUser()?->id, self::ARRIVALS));
     }
 
     /**

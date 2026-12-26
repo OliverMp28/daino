@@ -21,8 +21,9 @@ import { hash01 } from '../entities/scenery/ridgeShape.js';
  *   embers     brasas que caen del volcán
  *   ash        ceniza que cae después
  *   windows    ventanas encendidas de la ciudad
+ *   hush       el mundo se apaga: gris por encima de todo el escenario (T21.4)
  */
-export const ARC_KEYS = Object.freeze(['overcast', 'rain', 'lightning', 'snow', 'embers', 'ash', 'windows']);
+export const ARC_KEYS = Object.freeze(['overcast', 'rain', 'lightning', 'snow', 'embers', 'ash', 'windows', 'hush']);
 
 /** Hora "de la noche continua": de 12:00 a 35:59 (las 5:00 son 29), como skyModel. */
 function continuousHour(hour) {

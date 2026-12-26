@@ -15,7 +15,8 @@
 
 import { Container, Sprite } from 'pixi.js';
 import { GROUND_OFFSET_PX, DINO_X, DINO_SIZE } from '../config.js';
-import { getTexture, normalizeSkinId, PIXEL_SCALE } from '../assets/pixelart.js';
+import { artTexture, getTexture, normalizeSkinId, PIXEL_SCALE } from '../assets/pixelart.js';
+import { kinRows, outlinedRows } from '../assets/kin.js';
 import { layerFactory } from './scenery/index.js';
 
 /** Las zetas de quien duerme, en unidades de mundo desde su centro y desde el suelo. */
@@ -23,6 +24,8 @@ const SNORE = Object.freeze({ count: 3, lifeS: 3.6, x: 44, y: 40, drift: 34, ris
 
 /** Periodo fijo del trote del dino ambiente del menú (no depende del BPM). */
 const AMBIENT_RUN_PERIOD_S = 0.3;
+/** Quién va a su lado en el menú (T21.4), y a cuánto de él: uno detrás y los demás delante. */
+const COMPANY = Object.freeze([{ who: 'prehistory', dx: -74 }, { who: 'ice', dx: 74 }, { who: 'pirate', dx: 146 }, { who: 'city', dx: 218 }]);
 
 /**
  * @param {{ width: number, height: number }} viewport  Vista en unidades de mundo.
@@ -55,6 +58,8 @@ export function createScenery(viewport, scene, opts = {}) {
     /** Presupuesto de render para la lluvia y la nieve (T02.3), y si hay relámpagos. */
     let detail = 1;
     let flashes = true;
+    /** Cómo iban quienes han llegado antes a donde se juega (T21.4). */
+    let arrivals = [];
 
     // ---------- Dino ambiente (solo menú) ----------
     // Corre en el MISMO sitio donde la GameSession montará el Dino real: la
@@ -74,6 +79,8 @@ export function createScenery(viewport, scene, opts = {}) {
         s.alpha = 0;
         return s;
     });
+    /** Los cuatro, a su lado en el menú (T21.4): quien llega al final ya no corre solo. */
+    let company = [];
     container.addChild(ambientDino, ...snores);
 
     function paintAmbientDino() {
@@ -94,6 +101,17 @@ export function createScenery(viewport, scene, opts = {}) {
 
     function layoutAmbientDino() {
         ambientDino.position.set(DINO_X + DINO_SIZE.w / 2, groundY);
+        company.forEach(({ sprite, dx }) => sprite.position.set(ambientDino.x + dx, groundY));
+    }
+
+    /** Cada uno a su paso; si Daino se sienta o se duerme, ellos también. */
+    function paintCompany() {
+        const pose = ambientRest === 'sleep' ? 'dinoDuckSleep' : ambientRest === 'sit' ? 'dinoSit' : null;
+        company.forEach(({ sprite, who }, i) => {
+            const name = pose ?? ((ambientFrame + i) % 2 === 0 ? 'dinoRunA' : 'dinoRunB');
+            sprite.texture = artTexture(`company:${who}:${name}`, outlinedRows(kinRows(who, name)));
+            sprite.visible = ambientDino.visible;
+        });
     }
 
     /**
@@ -118,6 +136,7 @@ export function createScenery(viewport, scene, opts = {}) {
             l.setDetail?.(detail);
             l.setFlashes?.(flashes);
             l.setForecast?.(forecast);
+            l.setArrivals?.(arrivals);
         }
         if (lastState) for (const l of layers) l.light(lastState);
     }
@@ -147,6 +166,7 @@ export function createScenery(viewport, scene, opts = {}) {
                     ambientT -= AMBIENT_RUN_PERIOD_S;
                     ambientFrame = 1 - ambientFrame;
                     paintAmbientDino();
+                    paintCompany();
                 }
             }
         },
@@ -215,6 +235,7 @@ export function createScenery(viewport, scene, opts = {}) {
         setAmbientDinoVisible(visible) {
             ambientDino.visible = visible;
             if (visible) paintAmbientDino();
+            paintCompany();
             for (const s of snores) s.visible = visible;
         },
 
@@ -224,6 +245,22 @@ export function createScenery(viewport, scene, opts = {}) {
             ambientT = 0;
             for (const s of snores) s.alpha = 0;
             paintAmbientDino();
+            paintCompany();
+        },
+
+        /** Que los cuatro corran con él en el menú (T21.4). */
+        setCompany(on) {
+            if (on === company.length > 0) return;
+            for (const { sprite } of company) sprite.destroy();
+            company = on ? COMPANY.map(({ who, dx }) => {
+                const sprite = new Sprite();
+                sprite.anchor.set(0.5, 1);
+                sprite.scale.set(PIXEL_SCALE);
+                container.addChildAt(sprite, container.getChildIndex(ambientDino));
+                return { sprite, who, dx };
+            }) : [];
+            layoutAmbientDino();
+            paintCompany();
         },
 
         /**
@@ -246,8 +283,21 @@ export function createScenery(viewport, scene, opts = {}) {
         },
 
         /** Va a haber una llamada de lejos (T18): entra quien la hace (scenery/Kin.js). */
-        call() {
-            for (const l of layers) l.call?.();
+        call(who) {
+            for (const l of layers) l.call?.(who);
+        },
+        /** Quienes han llegado antes hasta aquí (T21.4). */
+        setArrivals(looks) {
+            arrivals = looks;
+            for (const l of layers) l.setArrivals?.(looks);
+        },
+        /** Nada alto delante de lo que se cuenta (scenery/Landscape.js). */
+        clearView() {
+            for (const l of layers) l.clearView?.();
+        },
+        /** Un intento empieza habiendo encontrado ya a estos (T21.4, la práctica). @param {ReadonlyArray<string>} who */
+        setMet(who) {
+            for (const l of layers) l.setMet?.(who);
         },
         /** De dónde salen sus luces, en unidades de mundo; null si no se ve a nadie. */
         callSpot() {

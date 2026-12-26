@@ -107,6 +107,7 @@ final class LevelPresenter
             'generator_seed' => $level->generatorSeed,
             'is_public'      => $level->isPublic,
             'is_official'    => $level->isOfficial,
+            'is_secret'      => $level->isSecret,
             // `file_path` NO se expone (defecto D5): es una ruta interna del
             // servidor. La UI solo necesita saber si hay audio subido.
             'has_audio'      => $level->filePath !== null,

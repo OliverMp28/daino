@@ -12,7 +12,7 @@ export const KIN_VOICES = Object.freeze({
 });
 
 /** Una sola, y lo que baja cada una cuando suenan varias. */
-const LEVEL = 0.6;
+const LEVEL = 0.36;
 export const kinLevel = (n) => LEVEL / Math.max(1, n) ** 0.5;
 const FADE_OUT_S = 0.25;
 

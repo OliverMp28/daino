@@ -185,6 +185,24 @@ dialog.daino-catalog[open] {
     line-height: 1.4;
 }
 
+/* Lo que hay al final del viaje, mientras falte alguien (T21.4). */
+.daino-secret {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.4rem;
+    padding: 1rem 1.2rem;
+    background: var(--d-raise);
+    color: var(--d-belly);
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.daino-secret > p { flex: 1 1 14rem; margin: 0; }
+.daino-secret__who { display: flex; gap: var(--u2); }
+.daino-secret__kin { --cell: var(--u2); }
+.daino-secret__count { --cell: var(--u2); color: var(--d-spike); }
+
 .daino-catalog__more {
     display: flex;
     margin: 1.5rem auto 0;

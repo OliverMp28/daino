@@ -24,6 +24,7 @@ const SLUGS = readdirSync(BAKED).filter((f) => f.endsWith('.json')).map((f) => f
  * escuchándolas; la propuesta real va en EXPECTED.
  */
 const ACCEPTABLE = {
+    'first-song': ['valley', 'storm', null],                // orquestal con percusión (juega su historia, T21.4)
     'dawn-of-faith': ['storm', null],                       // épica orquestal en menor
     hope: ['coast', 'snow', 'rain', null],                  // tranquila, en mayor
     'last-christmas': ['snow', 'city', 'coast', null],      // pop con campanas
@@ -36,6 +37,7 @@ const ACCEPTABLE = {
 };
 
 const EXPECTED = {
+    'first-song': [null, null],
     'dawn-of-faith': ['storm', 'drama'],
     hope: ['coast', 'warm'],
     'last-christmas': ['snow', 'shimmer'],

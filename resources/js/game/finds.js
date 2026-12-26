@@ -9,4 +9,7 @@ import { ERAS } from './scenes/eras.js';
 /** Haber contestado a la llamada de una era (systems/farCall.js). */
 export const callFind = (eraId) => `call-${eraId}`;
 
-export const FIND_IDS = Object.freeze(ERAS.map((e) => callFind(e.id)));
+/** Haber llegado al final de La primera canción (T21.4). */
+export const TOGETHER_FIND = 'together';
+
+export const FIND_IDS = Object.freeze([...ERAS.map((e) => callFind(e.id)), TOGETHER_FIND]);

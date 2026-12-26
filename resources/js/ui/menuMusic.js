@@ -14,8 +14,8 @@
 // Va por el volumen de la música y no por el analizador: el cielo solo baila con canciones.
 
 export const MENU_MUSIC = Object.freeze({
-    /** Unos dieciocho decibelios por debajo de una canción. */
-    volume: 0.36,
+    /** Unos veintidós decibelios por debajo de una canción. */
+    volume: 0.22,
     fadeInS: 2.4,
     fadeOutS: 0.5,
     /** El silencio entre una vez y la siguiente, y al volver de jugar. */

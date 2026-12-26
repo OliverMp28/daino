@@ -23,8 +23,8 @@ const TTL_MS = 30_000;
 /** Tamaño de página: una rejilla de 4 columnas × 6 filas en escritorio. */
 export const PAGE_SIZE = 24;
 
-/** @typedef {'public' | 'mine'} CatalogTab */
-export const CATALOG_TABS = Object.freeze(['public', 'mine']);
+/** `secret` no es una pestaña: lo que se abre al encontrarlo (ui/secret.js). @typedef {'public' | 'mine' | 'secret'} CatalogTab */
+export const CATALOG_TABS = Object.freeze(['public', 'mine', 'secret']);
 
 /**
  * @typedef {Object} CatalogPage

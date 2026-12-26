@@ -22,7 +22,7 @@ import { WINDOW_STEPS, buildingWindows, facadeTint, skylineBuildings } from '../
 import { paintCityCover, paintFireworksCover, paintTitanCover, paintTrainCover } from './coverCity.js';
 import { paintCoveCover, paintFleetCover, paintSeaLifeCover } from './coverCove.js';
 import { paintGlacierCover, paintHerdCover } from './coverGlacier.js';
-import { paintDinosaurCover, paintRockCover, paintValleyCover } from './coverValley.js';
+import { paintCrewCover, paintDinosaurCover, paintRockCover, paintValleyCover } from './coverValley.js';
 
 /** Medidas de la portada, en celdas. */
 export const COVER = Object.freeze({
@@ -461,6 +461,7 @@ export const COVER_PAINTERS = Object.freeze({
     valley: (ctx, layer) => paintValleyCover(ctx, layer, put),
     dinosaurs: (ctx, layer) => paintDinosaurCover(ctx, layer, put),
     rock: (ctx, layer) => paintRockCover(ctx, layer, put),
+    crew: (ctx, layer) => paintCrewCover(ctx, layer, put),
     city: (ctx, layer) => paintCityCover(ctx, layer, put),
     cityFolk: (ctx, layer) => paintTrainCover(ctx, layer, put),
     fireworks: (ctx, layer) => paintFireworksCover(ctx, layer, put),

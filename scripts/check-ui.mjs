@@ -49,7 +49,7 @@ const openMenu = (key) => document.querySelector(`[data-action="${key}"]`).click
 const closeAll = () => document.querySelectorAll('dialog[open]').forEach((d) => d.close());
 
 /** El menú y todo lo que se abre desde él. */
-async function menus({ page, look, signedIn }) {
+async function menus({ page, look, vite, signedIn }) {
     await look('menú', 'body');
     for (const key of ['dino', 'ranking', 'profile', 'settings', 'upload', 'play']) {
         await page.run(openMenu, key);
@@ -69,6 +69,29 @@ async function menus({ page, look, signedIn }) {
         }
         await page.run(closeAll);
         await sleep(200);
+    }
+    if (!signedIn) await fourLights({ page, look, vite });
+}
+
+/** Lo que cambia según a cuántos de los que llaman se ha contestado (T21.4). */
+async function fourLights({ page, look, vite }) {
+    const four = ['call-ice', 'call-pirate', 'call-city', 'call-prehistory'];
+    for (const [name, finds] of [['uno de cuatro', four.slice(0, 1)], ['los cuatro', four], ['el final visto', [...four, 'together']], ['nadie', []]]) {
+        await page.run(async (from, ids) => {
+            const { myFinds } = await import(`${from}ui/myDino.js`);
+            myFinds.has = (id) => ids.includes(id);
+            window.__daino.engine.setCompany(ids.includes('together'));
+        }, vite, finds);
+        if (finds.length === 0) return;
+        await page.run(openMenu, 'play');
+        await page.until(() => document.querySelector('.daino-era[data-era="secret"]') !== null, 20000);
+        // Solo esa parte: con la lista corrida, el borde de arriba corta una tarjeta por la mitad.
+        await page.run(() => document.querySelectorAll('.daino-era:not([data-era="secret"])').forEach((e) => { e.style.display = 'none'; }));
+        await sleep(300);
+        await look(`niveles: ${name}`);
+        await page.run(closeAll);
+        await sleep(200);
+        await look(`menú: ${name}`);
     }
 }
 
@@ -119,6 +142,8 @@ async function panels({ page, look, vite }) {
             'reto perdido': { ...run, reward: { call: { id: 'city', got: 4, of: 4 } }, fossils, inChallenge: true, challenge: { ...versus, won: false, title: 'Usuario_con_nombre_largo sigue delante', text: 'Te han faltado 123.456 puntos. Vas 100.º de 100.' } },
             'reto superado': { ...run, kind: 'win', percentage: 100, fossils, inChallenge: true, challenge: { ...versus, won: true, title: '¡Te superas!', text: '1234 puntos más que en tu mejor carrera. Vas en cabeza de 100.' } },
             'reto sin nombre': { ...run, fossils, nameless: true, inChallenge: true, reward: { call: { id: 'city', got: 4, of: 4 } }, challenge: { ...versus, won: false, title: 'Usuario_con_nombre_largo sigue delante', text: 'Te han faltado 123.456 puntos. Vas 100.º de 100.' } },
+            final: { ...run, kind: 'win', percentage: 100, guest: true, fossils, ending: { total: 12345, signedIn: false } },
+            'los cuatro': { ...run, lesson, fossils, reward: { call: { id: 'prehistory', got: 4, of: 4, first: true } } },
             retar: { ...run, dare: true },
             práctica: { ...run, practice: true },
             'práctica hasta el final': { ...run, practice: true, kind: 'win', percentage: 100 },

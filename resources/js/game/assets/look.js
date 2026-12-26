@@ -77,7 +77,9 @@ export async function loadLook(scene) {
     if (id === undefined || ready.has(id)) return;
     const load = WARDROBES[id];
     if (load === undefined) throw new Error(`aspecto: vestuario desconocido "${id}" (escena "${scene.id}")`);
-    ready.set(id, dress(await load()));
+    const art = await load();
+    // Se puede haber pedido dos veces a la vez: vale el primero.
+    if (!ready.has(id)) ready.set(id, dress(art));
 }
 
 /** El aspecto de una escena (el de siempre si no tiene vestuario o no se ha cargado). */

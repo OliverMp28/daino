@@ -63,9 +63,11 @@ import { createMenuLife, menuSkyAt } from './menuLife.js';
 import { createMenuMusic } from './menuMusic.js';
 import { followMyDino, keepFind, myDinoLook, myFalls, myFinds, myFossils } from './myDino.js';
 import { KIN } from '../game/assets/kin.js';
-import { callFind } from '../game/finds.js';
+import { TOGETHER_FIND, callFind } from '../game/finds.js';
+import { SECRET_EVENT, secretLevel } from './secret.js';
 import { ERAS } from '../game/scenes/eras.js';
 import { OUTFITS, outfitsWon } from '../game/assets/outfits.js';
+import { normalizeSkinId } from '../game/assets/pixelart.js';
 import { isDevMode } from './devMode.js';
 import * as menu from './menu.js';
 import { fadeOverlay } from './transitions.js';
@@ -83,7 +85,7 @@ import { START_POINT, chartFrom, lastCheckpoint } from '../game/systems/checkpoi
 import { openPracticePicker } from './practicePanel.js';
 import { practiceSpots } from './practiceModel.js';
 import { DEFAULT_SCENE, playSceneId, resolveScene } from '../game/scenes/registry.js';
-import { riftSceneOf } from '../game/scenes/rifts.js';
+import { riftScenesOf } from '../game/scenes/rifts.js';
 import { resolveFxIdentity } from '../game/fx/identity.js';
 import { fetchBinary, getUser, init as clientInit, isIdentityKnown, request as apiRequest } from '../api/client.js';
 import { invalidateLevels } from '../api/levelsCache.js';
@@ -117,6 +119,7 @@ let onPause = null;
 let onViewportChange = null;
 let loader = null;
 let onPrefetch = null;
+let onSecret = null;
 const attempts = createAttemptCounter();
 
 /**
@@ -165,6 +168,8 @@ let loadingPlay = null;
 let leavingTo = null;
 /** Lo que se espera a saber quién mira antes de abrir un enlace («Míos», un nivel propio sin publicar). */
 const INITIAL_AUTH_WAIT_MS = 4000;
+/** Lo que se espera, como mucho, a saber quién ha llegado al final de un nivel (T21.4). */
+const ARRIVALS_WAIT_MS = 1200;
 
 /** Cuenta atrás al reanudar desde la pausa: de cuánto, cada cuánto y cuándo se comprueba que el audio volvió. */
 const RESUME_COUNTDOWN = Object.freeze({ from: 3, stepMs: 420, watchMs: 500 });
@@ -238,6 +243,8 @@ export function start(cfg) {
         if (state === STATE.MENU && ev.detail?.level) void loader.prefetchCatalog(ev.detail.level);
     };
     window.addEventListener(PREFETCH_REQUEST_EVENT, onPrefetch);
+    onSecret = () => { void openSecret(); };
+    window.addEventListener(SECRET_EVENT, onSecret);
 
     // ESC (o el botón de pausa del HUD) durante partida → pausa explícita.
     onPause = () => handlePauseRequested();
@@ -269,7 +276,10 @@ export function start(cfg) {
 
     // El color y la ropa del Dino del menú, y en vivo al cambiarlos en «Tu Dino». La
     // GameSession los lee al arrancar cada partida.
-    followMyDino((look) => engineApi.setAmbientDinoLook?.(look));
+    followMyDino((look) => {
+        engineApi.setAmbientDinoLook?.(look);
+        engineApi.setCompany?.(myFinds.has(TOGETHER_FIND));
+    });
 
     // "Efectos visuales" (T03.1): cuánto de los efectos de la música quiere el
     // jugador (y, con los mínimos, sin los relámpagos del escenario), también en vivo.
@@ -303,6 +313,8 @@ export function dispose() {
     if (onPlayRequest) window.removeEventListener(PLAY_REQUEST_EVENT, onPlayRequest);
     if (onGameState) window.removeEventListener('daino:gamestate', onGameState);
     if (onPrefetch) window.removeEventListener(PREFETCH_REQUEST_EVENT, onPrefetch);
+    if (onSecret) window.removeEventListener(SECRET_EVENT, onSecret);
+    onSecret = null;
     if (onPause) Input.off('pause', onPause);
     if (onAudioPause) window.removeEventListener('audio:pause', onAudioPause);
     cancelResume();
@@ -561,6 +573,12 @@ async function handlePlayRequest(request) {
     menu.setVisible(false);
     showHintWithText(request.source === 'local' ? 'Leyendo tu canción…' : 'Preparando nivel…');
 
+    // Lo que ya se sabe que va a hacer falta se prepara mientras llega la canción: el
+    // escenario y, en el último nivel, quiénes han llegado antes (T21.4).
+    engineApi.setFallen?.(myFalls.get());
+    if (request.level) preloadScenes(request.level);
+    const arriving = request.level?.is_secret === true ? loadArrivals(request.level.id) : null;
+
     // La carrera del rival viaja mientras se prepara el nivel.
     const preparingChallenge = dared === null ? null : prepareChallenge(dared);
     let challenge = null;
@@ -673,17 +691,15 @@ async function handlePlayRequest(request) {
     // y publicarla no vuelven a pedir el archivo. Sin esperar: no retrasa la partida.
     if (loaded.audioBlob && levelMeta?.is_mine === true) void ownSongs.add(loaded.sha256, loaded.audioBlob);
 
-    // El escenario del nivel (T02): sus capas se descargan ahora, con el aviso de
-    // carga aún en pantalla, y se pone al empezar, bajo el fundido.
-    engineApi.setFallen?.(myFalls.get());
+    // El escenario del nivel (T02): sus capas se descargan con el aviso de carga aún en
+    // pantalla (si no lo estaban ya), y se pone al empezar, bajo el fundido.
     const scene = await engineApi.loadScene(playSceneId(levelMeta));
     if (seq !== playRequestSeq) return;
-    // Y el de la otra era, si en esta canción se rasga el cielo (T17).
-    const across = riftSceneOf(loaded.chart, loaded.audioBuffer.duration, resolveScene(scene));
-    if (across !== null) {
-        await engineApi.loadScene(across);
-        if (seq !== playRequestSeq) return;
-    }
+    // Y el de las otras eras, si en esta canción se rasga el cielo (T17).
+    await Promise.all(riftScenesOf(loaded.chart, loaded.audioBuffer.duration, resolveScene(scene)).map((across) => engineApi.loadScene(across)));
+    if (arriving !== null) await Promise.race([arriving.ready, new Promise((resolve) => { window.setTimeout(resolve, ARRIVALS_WAIT_MS); })]);
+    const ending = arriving?.ending ?? null;
+    if (seq !== playRequestSeq) return;
 
     const backToCatalog = () => {
         menu.setVisible(true);
@@ -723,6 +739,8 @@ async function handlePlayRequest(request) {
         catalogLevelId: loaded.levelId,
         catalogTab: catalogTabFor(levelMeta),
         published,
+        /** Solo en La primera canción (T21.4): cuántas personas habían llegado a su final. */
+        ending,
         /** En qué tono está la canción (null: no se sabe). */
         tone: levelMeta?.tone ?? null,
         // Solo si es el nivel del servidor: uno generado aquí no es el que juegan los demás.
@@ -976,6 +994,7 @@ function handleGameState(ev) {
         return;
     }
 
+    if (run.ending !== null && kind === 'win' && counts) keepFind(TOGETHER_FIND);
     if (kind === 'collision') {
         myFalls.add(myDinoLook().outfit);
         // Una nota, cuando la canción se calla. Si se reintenta solo, no: la siguiente ya empieza.
@@ -1016,11 +1035,13 @@ function handleGameState(ev) {
         onBeat: detail.onBeat ?? null,
         habit: detail.habit ?? null,
         fossils: detail.fossils ?? null,
-        dare: run.chartHash !== null,
+        // El último nivel no se manda en un enlace: hay que encontrarlo.
+        dare: run.chartHash !== null && run.ending === null,
         inChallenge: run.challenge !== null,
         challenge: versus,
         nameless: isIdentityKnown() && getUser() === null && myChallenges.name === null,
         reward: told ? { call: { id: heard.era, got: answered, of: ERAS.length } } : reward === null ? null : { id: reward, label: OUTFITS[reward].label },
+        ending: run.ending === null ? null : { ...run.ending, signedIn: getUser() !== null },
         lesson: detail.lesson && countLesson(detail.lesson.id) ? detail.lesson : null,
         checkpointSec: checkpoint?.at ?? null,
         // Invitado del portal: se le dice que su marca solo queda en este navegador.
@@ -1230,12 +1251,49 @@ async function retry(practice = null) {
     });
 }
 
+/** Empieza a preparar el escenario de un nivel y las eras por las que pasa su historia. */
+function preloadScenes(level) {
+    const home = resolveScene(playSceneId(level));
+    for (const id of [home.id, ...(home.story?.visits ?? []).map((v) => v.to)]) void engineApi.loadScene(id);
+}
+
+/**
+ * Quienes han llegado al final de un nivel (T21.4): sus Dinos salen al alba. Si tarda, se empieza
+ * sin esperarlo y entra cuando llegue; sin conexión se juega igual y no se dice cuántos son.
+ *
+ * @returns {{ ending: { total: number | null }, ready: Promise<void> }}
+ */
+function loadArrivals(id) {
+    const ending = { total: null };
+    engineApi.setArrivals?.([]);
+    const ready = apiRequest('GET', `/api/levels/${id}/arrivals`).then((res) => {
+        if (!res.ok || !Array.isArray(res.data?.looks)) return;
+        ending.total = Number(res.data.total) || 0;
+        engineApi.setArrivals?.(res.data.looks.map(({ skin, outfit }) => ({ skin: normalizeSkinId(skin), outfit: Object.hasOwn(OUTFITS, outfit ?? '') ? outfit : null })));
+    }).catch(() => { /* sin conexión: no se sabe */ });
+    return { ending, ready };
+}
+
+/** «Ir con ellos», desde «Tu Dino» o desde los resultados. */
+async function openSecret() {
+    const level = await secretLevel();
+    if (level === null) {
+        showToast('No hay conexión con el servidor. Prueba otra vez.');
+        return;
+    }
+    if (state === STATE.MENU) {
+        closeAllModals();
+        openCatalog({ level });
+    } else if (state === STATE.RESULTS) void leaveTo('levels', null, level);
+}
+
 /**
  * Deja la partida: al menú, al catálogo con el nivel jugado a la vista o al reto.
  * @param {'menu' | 'levels' | 'challenge'} destination
  * @param {import('./challengeModel.js').Challenge | null} [created]  Un reto recién creado, si se va a él.
+ * @param {object | null} [level]  La ficha con la que se abre el catálogo.
  */
-async function leaveTo(destination, created = null) {
+async function leaveTo(destination, created = null, level = null) {
     // Ola 5: si ya no quedaba ningún obstáculo ("¡Superado!") y solo faltaba
     // que la canción terminase, salir no pierde el nivel: se cierra como
     // victoria (handleGameState guarda la marca y vuelve aquí).
@@ -1253,7 +1311,7 @@ async function leaveTo(destination, created = null) {
         catalogOpts = { challenge: { code: challenge.code, data: challenge } };
         route = challengeRoute({ code: challenge.code, title: challenge.level.title });
     } else if (destination !== 'menu') {
-        catalogOpts = { tab: run?.catalogTab, focusLevelId: run?.catalogLevelId };
+        catalogOpts = level !== null ? { level } : { tab: run?.catalogTab, focusLevelId: run?.catalogLevelId };
         route = { name: 'levels', tab: catalogOpts.tab ?? 'public' };
     }
 
@@ -1291,6 +1349,7 @@ async function transitionToMenu(onMenu) {
 
             closeAllModals();
             menu.setVisible(true);
+            engineApi.setCompany?.(myFinds.has(TOGETHER_FIND));
 
             // setState dentro del negro del fundido: el chip de auth arranca
             // su transición oculto y no hace "pop" al aparecer.

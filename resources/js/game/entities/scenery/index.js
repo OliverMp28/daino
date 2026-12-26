@@ -12,8 +12,9 @@
 //                                         y espectro del fotograma (solo si pinta alguno)
 //       heightAt?(x), heightRange?(),     su silueta (si otra capa se apoya en ella)
 //       answer?(level),                   contesta a la racha de quien juega (T15.3)
-//       call?(), callSpot?(),             quien llama a Daino (T18.7, Kin.js)…
+//       call?(who?), callSpot?(),         quien llama a Daino (T18.7, Kin.js)…
 //       endCall?(heard), clearCall?(),    …si se le ha contestado, y otro intento
+//       setArrivals?(looks),              quienes han llegado antes hasta aquí (T21.4, Crew.js)
 //       quake?(),                         cuánto hace temblar al fondo, en unidades (T12.9)
 //       prewarm?(),                       nodos que saldrán a mitad de canción (systems/prewarm.js)
 //       setDetail?(ratio),                presupuesto de render: lluvia y nieve
@@ -61,6 +62,8 @@ export const LAZY_LAYER_TYPES = Object.freeze({
     valley: () => import('./Valley.js').then((m) => m.createValleyLayer),
     dinosaurs: () => import('./Dinosaurs.js').then((m) => m.createDinosaurLayer),
     rock: () => import('./Rock.js').then((m) => m.createRockLayer),
+    crew: () => import('./Crew.js').then((m) => m.createCrewLayer),
+    hush: () => import('./Hush.js').then((m) => m.createHushLayer),
     cove: () => import('./Cove.js').then((m) => m.createCoveLayer),
     fleet: () => import('./SeaFolk.js').then((m) => m.createFleetLayer),
     seaLife: () => import('./SeaFolk.js').then((m) => m.createSeaLifeLayer),

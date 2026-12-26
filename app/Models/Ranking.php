@@ -57,7 +57,8 @@ final class Ranking
 
     /**
      * Recalcula el agregado desde `progress` y hace upsert. Solo cuentan los niveles
-     * publicados (oficiales o no): uno privado solo lo puede jugar su autor.
+     * publicados (oficiales o no): uno privado solo lo puede jugar su autor. El secreto
+     * tampoco: nadie queda por detrás por no haberlo encontrado (T21.4).
      */
     public static function recompute(int $userId): self
     {
@@ -68,7 +69,7 @@ final class Ranking
                 COALESCE(ROUND(AVG(p.percentage)), 0)   AS avg_percentage,
                 COUNT(*)                                AS levels_played
              FROM progress AS p JOIN levels AS l ON l.id = p.level_id
-             WHERE p.user_id = :user_id AND l.is_public = TRUE',
+             WHERE p.user_id = :user_id AND l.is_public = TRUE AND l.is_secret = FALSE',
         );
         $stmt->execute(['user_id' => $userId]);
         $agg = $stmt->fetch();

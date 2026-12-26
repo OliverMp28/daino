@@ -1,5 +1,5 @@
-// La nota de cada choque (T21.3, doc 14): cuando la canción se apaga del todo, una sola nota,
-// bajita. La siguiente vez, la siguiente.
+// La nota de cada choque (T21.3, doc 14): cuando la canción se apaga, una sola nota. La
+// siguiente vez, la siguiente.
 //
 // Para que no suene rara, va en la tonalidad de la canción que se acaba de callar, en el
 // punto en que se calló: la misma melodía, empiece donde empiece.
@@ -11,8 +11,12 @@ import { createSongTone, midiToHz } from './tone.js';
 /** Do5: la tónica cuando no se sabe en qué tono estaba la canción. */
 const HOME = 72;
 
-/** Desde que la partida se da por acabada hasta la nota (s): lo que le queda a la canción para callarse. */
-export const FALL_DELAY_S = 0.42;
+/**
+ * Desde que la partida se da por acabada hasta la nota (s). A la canción ya solo le queda un
+ * rumor grave (menos de 250 Hz, a la cuarta parte: AudioEngine, CHOKE); esperar a que se calle
+ * del todo la dejaba sin oír a quien reintenta enseguida, que es casi siempre.
+ */
+export const FALL_DELAY_S = 0.2;
 
 /**
  * El tema, frase a frase, en semitonos sobre la tónica. Donde hay dos, el segundo es el de una

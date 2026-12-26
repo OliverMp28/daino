@@ -166,7 +166,7 @@ export function gameplayTempo(bpm) {
 
 /**
  * @param {import('./analyze.js').Analysis} analysis  Formato 1 o 2.
- * @param {{ seed?: number, sha256?: string | null, difficulty?: 'auto' | number, quiet?: Array<{ t0: number, t1: number }>, modes?: boolean }} [opts]
+ * @param {{ seed?: number, sha256?: string | null, difficulty?: 'auto' | number, quiet?: Array<{ t0: number, t1: number }>, modes?: boolean | string[] }} [opts]
  *        `modes: false`: el nivel se corre entero (una historia de autor que no admite
  *        que nadie se suba a nada).
  *        `quiet`: ventanas sin acciones (el respiro de una historia de autor en un
@@ -194,7 +194,7 @@ export function buildChart(analysis, opts = {}) {
     const tMin = CHARTER_RULES.firstActionMinS;
     const tMax = model.durationSec - CHARTER_RULES.tailRestS - maxLead;
 
-    const plan = tMax > tMin && opts.modes !== false ? planModes({ arc, model, profile, tMax }) : [];
+    const plan = tMax > tMin && opts.modes !== false ? planModes({ arc, model, profile, tMax, only: Array.isArray(opts.modes) ? opts.modes : null }) : [];
     const speedPlanOut = withRides(
         planSpeed({ arc, model, profile, tempoSpeed, tStart: tMin }),
         plan.filter((span) => span.mode === 'charge'),

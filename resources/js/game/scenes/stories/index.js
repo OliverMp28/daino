@@ -15,7 +15,9 @@
 //             la historia (GameSession).
 //   captions  Rótulos breves que aparecen con un momento.
 //   modes     `false`: el nivel se corre entero. Un relato que se cuenta andando no
-//             admite que Dino se suba a un mamut a mitad de una despedida (T13).
+//             admite que Dino se suba a un mamut a mitad de una despedida (T13). Una lista:
+//             solo esos.
+//   callers, visits  Quién llama a Daino y las eras por las que se pasa (firstSong.js).
 //   tracks    Coreografía de cada objeto de la historia (el barco, el cabo),
 //             en fotogramas clave por HORA del cielo. El escenario depende de la
 //             hora, nunca del audio (doc 11 §2.4): el panel dev enseña cualquier
@@ -32,11 +34,13 @@
 // usan igual.
 
 import { sunLimbHour } from '../skyModel.js';
+import { FIRST_SONG_STORY } from './firstSong.js';
 import { ONE_DAY_STORY } from './oneDay.js';
 
 /** Historias por id (el `story` de una escena del registro). */
 export const STORY_DEFS = Object.freeze({
     'one-day': ONE_DAY_STORY,
+    'first-song': FIRST_SONG_STORY,
 });
 
 /** Hora de una historia: continua de 12:00 a 35:59 (las 5:00 del día siguiente son 29). */
@@ -93,6 +97,8 @@ export function bindStory(def, scene) {
         captions: def.captions ?? [],
         breaths: def.breaths ?? [],
         modes: def.modes ?? true,
+        callers: def.callers ?? [],
+        visits: def.visits ?? [],
         tracks,
         epilogueHour: hourOf(def.epilogueHour),
     });
@@ -252,7 +258,15 @@ export function placeStory(story, outline) {
         return Object.freeze({ id: m.id, t0: Math.max(0, m.t - b.beforeS), t1: Math.min(D, m.t + b.afterS) });
     });
 
-    return { moments, anchors, captions, holds, breaths };
+    const timeOf = (id) => {
+        const m = moments.find((x) => x.id === id);
+        if (m === undefined) throw new Error(`historia ${story.id}: momento desconocido "${id}"`);
+        return m.t;
+    };
+    const callers = (story.callers ?? []).map((c) => Object.freeze({ t: timeOf(c.at), who: c.who }));
+    const visits = (story.visits ?? []).map((v) => Object.freeze({ openT: timeOf(v.from), closeT: timeOf(v.until), to: v.to, hour: v.hour }));
+
+    return { moments, anchors, captions, holds, breaths, callers, visits };
 }
 
 function deepFreeze(o) {

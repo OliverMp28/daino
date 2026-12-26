@@ -22,6 +22,7 @@ import { callLightsEl, kinEl } from './callStrip.js';
 import { fossilRow, fossilSlots } from './fossilRow.js';
 import { guestNameField } from './guestName.js';
 import { myDinoLook } from './myDino.js';
+import { goToSecret } from './secret.js';
 import { setOutfit } from './settings.js';
 import { runningDinoEl, spriteEl } from './pixel/sprite.js';
 import { pixelText } from './pixel/text.js';
@@ -306,10 +307,15 @@ function callRow({ id, got, of }) {
     const row = el('div', 'daino-run__reward');
     const text = el('div');
     const { name, line } = KIN[id];
-    text.append(pixelText(`${name} te ha oído`), el('span', null, `${line} ${got < of ? `${got} de ${of}.` : 'Ya están los cuatro: míralos en «Tu Dino».'}`));
+    text.append(pixelText(`${name} te ha oído`), el('span', null, `${line} ${got < of ? `${got} de ${of}.` : 'Ya están los cuatro.'}`));
     const who = el('span', 'daino-run__caller');
     who.append(callLightsEl(true), kinEl(id, true));
     row.append(who, text);
+    if (got === of) {
+        const go = button('Ir con ellos', 'daino-btn daino-btn--sm');
+        go.addEventListener('click', goToSecret);
+        row.appendChild(go);
+    }
     return row;
 }
 

@@ -42,6 +42,10 @@ final class ProgressApiController
         $percentage = Validator::int($req->input('percentage'), ['min' => 0,   'max' => 100,        'field' => 'percentage']);
         $points    = Validator::int($req->input('points'),     ['min' => 0,   'max' => 100_000_000, 'field' => 'points']);
         $fossils   = Validator::int($req->input('fossils', 0), ['min' => 0,   'max' => Fossil::ALL, 'field' => 'fossils']);
+        // Con qué aspecto iba (T21.4). Un cliente anterior no lo manda.
+        $look      = ['required' => false, 'max' => 16, 'pattern' => '/^[a-z][a-z-]*$/D'];
+        $skin      = Validator::string($req->input('skin'), ['field' => 'skin'] + $look) ?: null;
+        $outfit    = Validator::string($req->input('outfit'), ['field' => 'outfit'] + $look) ?: null;
         Validator::int($req->input('scoring'), ['min' => Scoring::VERSION, 'max' => Scoring::VERSION, 'field' => 'scoring']);
 
         // Solo de un nivel que quien juega puede ver: uno retirado o el privado de
@@ -65,6 +69,9 @@ final class ProgressApiController
         }
 
         $progress = Progress::upsert($user->id, $levelId, $percentage, $points);
+        if ($percentage === 100 && $skin !== null) {
+            Progress::finished($user->id, $levelId, $skin, $outfit);
+        }
         $ranking  = Ranking::recompute($user->id);
         Fossil::add($user->id, $levelId, $fossils);
 

@@ -34,12 +34,14 @@ final class Level
      */
     private const LIST_COLUMNS = 'id, user_id, title, artist, duration_sec, duration_ms, bpm, bpm_exact, game_speed,
         difficulty, difficulty_requested, scene, scene_auto, fx_auto, tone, file_path, audio_sha256, generator_seed, is_public, pending_public, review_pending, published_at, reviewed_at, chart_status, chart_version,
-        chart_hash, difficulty_ceiling, (chart_variants_json IS NOT NULL) AS has_variants, is_official, official_slug, created_at, updated_at';
+        chart_hash, difficulty_ceiling, (chart_variants_json IS NOT NULL) AS has_variants, is_official, is_secret, official_slug, created_at, updated_at';
 
     /** Pestañas públicas del catálogo. */
     public const SCOPE_OFFICIAL  = 'official';
     public const SCOPE_COMMUNITY = 'community';
     public const SCOPE_PUBLIC    = 'public';
+    /** T21.4: los que no salen en las demás. */
+    public const SCOPE_SECRET    = 'secret';
 
     /**
      * WHERE y ORDER BY de cada pestaña pública. Los oficiales van de menos a
@@ -53,10 +55,11 @@ final class Level
      * venir para, al final, jugar lo que hubiera.
      */
     private const SCOPE_SQL = [
-        self::SCOPE_OFFICIAL  => ['is_official = TRUE AND is_public = TRUE', 'difficulty ASC, title ASC, id ASC'],
+        self::SCOPE_OFFICIAL  => ['is_official = TRUE AND is_public = TRUE AND is_secret = FALSE', 'difficulty ASC, title ASC, id ASC'],
+        self::SCOPE_SECRET    => ['is_secret = TRUE AND is_public = TRUE', 'id ASC'],
         self::SCOPE_COMMUNITY => ['is_official = FALSE AND is_public = TRUE', 'created_at DESC, id DESC'],
         self::SCOPE_PUBLIC    => [
-            'is_public = TRUE',
+            'is_public = TRUE AND is_secret = FALSE',
             'is_official DESC, IF(is_official, difficulty, 0) ASC, IF(is_official, title, \'\') ASC, created_at DESC, id DESC',
         ],
     ];
@@ -121,6 +124,8 @@ final class Level
         /** Tiene los charts de cada dificultad que admite, a la espera de que su autor elija una. */
         public bool $hasVariants,
         public bool $isOfficial,
+        /** T21.4: fuera del catálogo hasta que quien juega lo encuentra. */
+        public bool $isSecret,
         public readonly ?string $officialSlug,
         public readonly string $createdAt,
         public string $updatedAt,
@@ -502,11 +507,11 @@ final class Level
             'INSERT INTO levels (user_id, title, artist, duration_sec, duration_ms, bpm, bpm_exact, game_speed,
                                  difficulty, scene, scene_auto, fx_auto, file_path, audio_sha256, generator_seed, is_public,
                                  chart_json, analysis_json, chart_status, chart_version, chart_hash,
-                                 difficulty_ceiling, is_official, official_slug)
+                                 difficulty_ceiling, is_official, is_secret, official_slug)
              VALUES (:user_id, :title, :artist, :duration_sec, :duration_ms, :bpm, :bpm_exact, :game_speed,
                      :difficulty, :scene, :scene_auto, :fx_auto, :file_path, :audio_sha256, :generator_seed, :is_public,
                      :chart_json, :analysis_json, :chart_status, :chart_version, :chart_hash,
-                     :difficulty_ceiling, :is_official, :official_slug)',
+                     :difficulty_ceiling, :is_official, :is_secret, :official_slug)',
         );
         $stmt->execute([
             'user_id'        => $data['user_id'],
@@ -532,6 +537,7 @@ final class Level
             'chart_hash'     => $chartJson !== null ? hash('sha256', $chartJson) : null,
             'difficulty_ceiling' => $data['difficulty_ceiling'] ?? null,
             'is_official'    => ($data['is_official'] ?? false) ? 1 : 0,
+            'is_secret'      => ($data['is_secret'] ?? false) ? 1 : 0,
             'official_slug'  => $data['official_slug'] ?? null,
         ]);
         $id = (int) $pdo->lastInsertId();
@@ -598,7 +604,7 @@ final class Level
     {
         $map = [
             'title' => 'title', 'artist' => 'artist', 'difficulty' => 'difficulty', 'file_path' => 'filePath',
-            'scene' => 'scene', 'scene_auto' => 'sceneAuto', 'fx_auto' => 'fxAuto',
+            'scene' => 'scene', 'scene_auto' => 'sceneAuto', 'fx_auto' => 'fxAuto', 'is_secret' => 'isSecret',
         ];
         $sets = [];
         $params = ['id' => $this->id];
@@ -607,7 +613,7 @@ final class Level
                 continue;
             }
             $sets[] = "{$column} = :{$column}";
-            $params[$column] = $data[$column];
+            $params[$column] = is_bool($data[$column]) ? (int) $data[$column] : $data[$column];
         }
         if ($sets === []) {
             return false;
@@ -737,6 +743,7 @@ final class Level
             difficultyCeiling: $row['difficulty_ceiling'] === null ? null : (int) $row['difficulty_ceiling'],
             hasVariants:       (bool) ($row['has_variants'] ?? false),
             isOfficial:        (bool) $row['is_official'],
+            isSecret:          (bool) $row['is_secret'],
             officialSlug:      $row['official_slug'] === null ? null : (string) $row['official_slug'],
             createdAt:         (string) $row['created_at'],
             updatedAt:         (string) $row['updated_at'],

@@ -251,7 +251,7 @@ function planStory(D, input, story) {
         placed.anchors,
         { eveningStart: at('touch'), nightfall: at('farewell'), dawnStart: at('dawn') },
         null,
-        { story: { id: story.id, moments: placed.moments, captions: placed.captions, holds: placed.holds }, epilogueTo: story.epilogueHour },
+        { story: { id: story.id, moments: placed.moments, captions: placed.captions, holds: placed.holds, callers: placed.callers, visits: placed.visits }, epilogueTo: story.epilogueHour },
     );
 }
 

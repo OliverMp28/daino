@@ -12,7 +12,7 @@
     display: grid;
     align-items: center;
     justify-items: center;
-    padding: max(4rem, calc(var(--safe-top) + 3.5rem)) max(2rem, var(--safe-right)) max(2rem, var(--safe-bottom)) max(2rem, var(--safe-left));
+    padding: max(4rem, calc(var(--safe-top) + 3.5rem)) max(2rem, var(--safe-right)) max(4rem, var(--safe-bottom)) max(2rem, var(--safe-left));
     visibility: visible;
     transition: opacity 200ms ease-out, visibility 0s linear 0s;
 }
@@ -222,6 +222,14 @@ body:not([data-app-state="MENU"]) #auth-anchor {
     bottom: max(1rem, var(--safe-bottom));
     gap: 0.5rem;
     color: var(--d-belly);
+}
+
+/* En un móvil de pie, abajo corren el Dino y quienes van con él: el botón, arriba, bajo el de la cuenta. */
+@media (max-width: 30rem) and (orientation: portrait) {
+    .daino-menu__music {
+        bottom: auto;
+        top: calc(max(1rem, var(--safe-top)) + 2.75rem);
+    }
 }
 
 .daino-menu__music-note { color: var(--d-mute); }

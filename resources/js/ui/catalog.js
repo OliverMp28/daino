@@ -51,7 +51,11 @@ import { canOpenFilePicker, pickFileViaInput, publishMaxMinutes, uploadMaxMb, va
 import { SONG_LENGTH } from '../game/levels/songLength.js';
 import { myBests } from './myBests.js';
 import { fossilRow, fossilSlots } from './fossilRow.js';
-import { myFossils } from './myDino.js';
+import { myFinds, myFossils } from './myDino.js';
+import { kinEl } from './callStrip.js';
+import { callersMet, secretLevel, secretOpen } from './secret.js';
+import { callFind } from '../game/finds.js';
+import { ERAS } from '../game/scenes/eras.js';
 import { ownSongs } from '../storage/ownSongs.js';
 import { cardView, catalogSections, emptyView, sceneChoiceView, tabsFor, PLAY_MODE, formatPoints } from './catalogModel.js';
 import { button, closeButton, confirmButton, difficulty, difficultyMeter, el, labelOf, px, pxWords, setLabel, setTag, tag } from './kit.js';
@@ -213,7 +217,7 @@ async function openDetailById(id, opts = {}) {
     await ownSongs.ready();
     if (seq !== ui.renderSeq || ui.dialog?.open !== true) return;   // ya se está en otra cosa
     // ¿Está ya entre lo que se ha cargado? (volver con "adelante" a una ficha).
-    for (const tab of opts.fresh ? [] : ['public', 'mine']) {
+    for (const tab of opts.fresh ? [] : ['public', 'mine', 'secret']) {
         const known = peekLevels(tab)?.items.find((l) => l.id === id);
         if (known) {
             show(known);
@@ -506,7 +510,7 @@ async function renderGrid() {
     if (stale !== null) paintGrid(main, tab, stale);
     else paintSkeleton(main);
 
-    const res = await getLevels(tab);
+    const [res] = await Promise.all([getLevels(tab), tab === 'public' && secretOpen() ? secretLevel() : null]);
     if (seq !== ui.renderSeq) return;
     if (res.ok) {
         paintGrid(main, tab, res.data);
@@ -578,7 +582,12 @@ function paintGrid(main, tab, page) {
         // El viaje (T12): los oficiales por era y, después, los de los jugadores.
         const { intro, sections } = catalogSections(page.items, (level) => viewOf(level).best?.completed === true);
         if (intro !== null) main.appendChild(el('p', 'daino-catalog__intro', intro));
-        for (const s of sections) main.appendChild(renderSection(s, gridOf(s.items)));
+        const own = secretSection(gridOf);
+        for (const s of sections) {
+            if (s.id === 'players' && own !== null) main.appendChild(own);
+            main.appendChild(renderSection(s, gridOf(s.items)));
+        }
+        if (own !== null && own.parentNode === null) main.appendChild(own);
     } else {
         main.appendChild(gridOf(page.items));
     }
@@ -619,6 +628,24 @@ function paintGrid(main, tab, page) {
             card.focus({ preventScroll: true });
         }
     }
+}
+
+/**
+ * Lo que hay al final del viaje (T21.4). A quien no ha contestado a nadie no se le dice nada; a
+ * quien va por la mitad, cuántos le faltan; y a quien ya los tiene a todos, su nivel.
+ */
+function secretSection(gridOf) {
+    const [met, of] = [callersMet(), ERAS.length];
+    if (met === 0) return null;
+    if (met === of) {
+        const level = peekLevels('secret')?.items[0];
+        return level === undefined ? null : renderSection({ id: 'secret', label: 'Cuatro luces', line: 'Te esperan donde empezó todo.', done: null, items: [level] }, gridOf([level]));
+    }
+    const row = el('div', 'daino-secret daino-cut');
+    const who = el('span', 'daino-secret__who');
+    for (const { id } of ERAS) who.appendChild(kinEl(id, myFinds.has(callFind(id)), 'daino-secret__kin'));
+    row.append(who, px(`${met} de ${of}`, 'daino-secret__count'), el('p', null, 'Alguien más te está llamando desde otra era. Cuando los encuentres a todos, aquí habrá algo.'));
+    return renderSection({ id: 'secret', label: 'Cuatro luces', line: '', done: null }, row);
 }
 
 /** Una era del viaje: su nombre, su frase, cuántos de sus niveles has superado y las tarjetas. */
@@ -829,8 +856,9 @@ function openDetail(level, fromButton, opts = {}) {
         status.textContent = 'Su canción no está en este navegador: creaste el nivel en otro, o se borraron sus datos. Elige el mismo MP3 (otro no vale) y queda guardada.';
     }
 
-    // Un nivel publicado tiene una dirección que cualquiera puede abrir (T06).
-    if (level.is_public === true) {
+    // Un nivel publicado tiene una dirección que cualquiera puede abrir (T06). El que hay que
+    // encontrar no se manda: un enlace se saltaría lo de encontrarlo.
+    if (level.is_public === true && level.is_secret !== true) {
         const share = button('Compartir', 'daino-btn daino-detail__share');
         share.addEventListener('click', () => { void shareLevel(level, status); });
         const dare = button('Retar', 'daino-btn daino-detail__dare');

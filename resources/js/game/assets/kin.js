@@ -47,11 +47,14 @@ export const KIN = Object.freeze({
 /** Cuando ya se ha contestado a los cuatro. */
 export const ALL_KIN_LINE = 'Creías que los buscabas tú. Llevan todo este tiempo buscándote a ti.';
 
-/** Uno de ellos en una postura del Dino. @param {string} id @param {string} pose  @returns {ReadonlyArray<string>} */
-export function kinRows(id, pose) {
+/**
+ * Uno de ellos en una postura del Dino. `plain`: sin lo que lleva puesto.
+ * @param {string} id @param {string} pose @param {boolean} [plain]  @returns {ReadonlyArray<string>}
+ */
+export function kinRows(id, pose, plain = false) {
     const { inks, outfit, sprig } = KIN[id];
     const bare = SPRITES[pose].map((r) => [...r].map((c) => inks[c] ?? c).join(''));
-    if (sprig === undefined) return dressedRows(pose, bare, outfit);
+    if (sprig === undefined) return plain ? bare : dressedRows(pose, bare, outfit);
     const out = [...Array.from({ length: -sprig.y }, () => '.'.repeat(bare[0].length)), ...bare].map((r) => [...r]);
     sprig.rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') out[y][sprig.x + x] = c; }));
     return out.map((r) => r.join(''));

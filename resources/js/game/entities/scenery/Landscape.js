@@ -55,6 +55,8 @@ export function landscapeLayer(land, fixtures = {}) {
     function createLandscapeLayer(def, view) {
         const laneId = def.params.lane;
         const lane = land.lanes[laneId];
+        // Una historia puede pedir la vista libre a otras horas (`open`).
+        const yields = lane.yields === undefined || def.params.open === undefined ? lane.yields : { ...lane.yields, hours: def.params.open };
         const container = new Container({ label: def.id });
         const atlas = atlasOf(laneId);
         const painter = createPalettePainter(atlas, LAND_CELL);
@@ -62,7 +64,7 @@ export function landscapeLayer(land, fixtures = {}) {
         /** @type {Array<{ name: string, node: import('pixi.js').Mesh, x: number, w: number, copies: number, extra: object | null, tall: boolean, away: boolean, cameo: boolean }>} */
         let placed = [];
         /** Cuándo ceder el paso a lo que se cuenta detrás. `away`: esta vuelta, esa pieza no sale. */
-        const clearing = lane.yields === undefined ? null : createClearing(lane.yields.hours);
+        const clearing = yields === undefined ? null : createClearing(yields.hours);
         /** Una pieza con cita: pasa antes de que empiece otra cosa (cameo.js). */
         const cameo = lane.cameo === undefined ? null : createCameo(lane.cameo, land.piece(lane.cameo.piece).width * LAND_CELL);
         let until = null;
@@ -94,8 +96,10 @@ export function landscapeLayer(land, fixtures = {}) {
                         extras.addChild(extra.node);
                         if (last !== null) extra.light(last);
                     }
-                    const tall = lane.yields !== undefined && lane.lift + piece.height * LAND_CELL > lane.yields.above;
-                    placed.push({ name, node, x: x + k * lane.period, w, copies, extra, tall, away: false, cameo: once });
+                    const tall = yields !== undefined && lane.lift + piece.height * LAND_CELL > yields.above;
+                    // Con el mundo quieto (movimiento reducido) lo de delante no se va nunca: donde se cuenta algo, no está.
+                    const away = tall && view.still === true && def.params.open !== undefined;
+                    placed.push({ name, node, x: x + k * lane.period, w, copies, extra, tall, away, cameo: once });
                 }
             }
             container.addChild(extras);
@@ -207,6 +211,11 @@ export function landscapeLayer(land, fixtures = {}) {
             setForecast(fn) {
                 until = fn;
                 clearing?.setForecast(fn);
+            },
+            /** Fuera lo que taparía la vista, también lo que ya está en ella: se va a llegar de golpe a mirar a alguien. */
+            clearView() {
+                for (const p of placed) p.away ||= p.tall;
+                place();
             },
             /** La silueta de un plano de una sola pieza corrida: para las barras del espectro y quien anda por ella. */
             heightAt(x) {

@@ -91,6 +91,8 @@ import { createVerdict } from './entities/Verdict.js';
 import { createTimingLog } from './systems/timingLog.js';
 import { planSky } from './scenes/skyClock.js';
 import { planRifts, riftAt, riftSong } from './scenes/rifts.js';
+import { createStoryLights } from './entities/StoryLights.js';
+import { createStoryCalls, planStoryCalls } from './systems/storyCalls.js';
 import { resolveScene, sceneCycle } from './scenes/registry.js';
 import { speedProfileOf } from './systems/speedProfile.js';
 import { obstacleEvents } from './levels/chartFormat.js';
@@ -280,7 +282,8 @@ export class GameSession {
         /** Las grietas (T17): cuándo se rasga el cielo y se pasa a otra era. Vacío, si no hay. */
         this._homeScene = this.engine.getScene?.() ?? resolveScene();
         this._rifts = planRifts(riftSong(this.chart, this._playEndSec), this._homeScene, this._sky);
-        this._riftAway = false;
+        /** La visita en la que se está (null: en casa). */
+        this._riftAway = null;
         this._riftBannerT = 0;
         this._callView = null;
         this._riftWave = null;
@@ -356,6 +359,11 @@ export class GameSession {
         this._targets = scoreTargets(this.chart, this._speed);
         /** La llamada de lejos (T18): cuándo, y si se le contesta. */
         this._calls = createFarCall(planCalls({ ...riftSong(this.chart, this._playEndSec), beats: this.chart.music.beats }, this._homeScene, { sky: this._sky, rifts: this._rifts, targets: this._targets.map((x) => x.t) }));
+        /** Quienes llaman en una historia de autor (T21.4), y las luces que se lleva de ellos. */
+        const { callers = [], moments = [] } = this._sky.story ?? {};
+        this._storyCalls = callers.length === 0 ? null : createStoryCalls(planStoryCalls(callers, this.chart.music.beats, this.chart.music.beatPeriodS), this.startAt);
+        this._lights = null;
+        this._sunriseT = moments.find((m) => m.id === 'sunrise')?.t ?? Infinity;
         this._scoring = createScore(this._targets, { triggers: triggerTimes(this.chart) });
         /** Golpes clavados seguidos (T15.3): el mundo despierta con ellos. */
         this._streak = createStreak(this._targets.length);
@@ -393,12 +401,13 @@ export class GameSession {
         const look = this.engine.getLook?.() ?? BASE_LOOK;
         this._look = look;
         // La otra era, si esta canción tiene grietas y el equipo puede (engine.prepareRift).
-        const { rift } = this._homeScene;
-        if (this._rifts.length > 0 && this.engine.prepareRift?.(rift.to, rift.hour) !== true) this._rifts = [];
-        const farLook = this._rifts.length > 0 ? lookOf(resolveScene(rift.to)) : look;
+        if (this._rifts.length > 0 && this.engine.prepareRift?.(this._rifts) !== true) this._rifts = [];
+        const farLooks = new Map(this._rifts.map((r) => [r.to, lookOf(resolveScene(r.to))]));
+        /** En qué era se está en `t`: su escena, o '' en casa. */
+        const eraAt = (t) => { const { rift, away } = riftAt(this._rifts, t); return away ? rift.to : ''; };
         // Un obstáculo es de la era en la que se le va a encontrar: por eso los de la otra
         // asoman un poco antes de que el cielo se abra.
-        const lookAt = (t) => (riftAt(this._rifts, t).away ? farLook : look);
+        const lookAt = (t) => farLooks.get(eraAt(t)) ?? look;
         this.dino = new Dino({ skinId: this.skinId, outfitId: this.outfitId, reducedMotion: this.engine.reducedMotion, look });
         this.dino.y = groundY - DINO_SIZE.h;
         layers.gameLayer.addChild(this.dino);
@@ -417,8 +426,8 @@ export class GameSession {
             // Las rocas de un duelo las pinta el duelo: van por tiempo y no con el suelo.
             createObstacle: (kind, wear) => (OBSTACLE_KIND[kind].timed === true
                 ? new UnseenObstacle()
-                : new Obstacle(kind, wear === '' ? look : farLook, { still: this.engine.reducedMotion === true })),
-            wearOf: (t) => (riftAt(this._rifts, t).away ? 'far' : ''),
+                : new Obstacle(kind, farLooks.get(wear) ?? look, { still: this.engine.reducedMotion === true })),
+            wearOf: eraAt,
         });
 
         this._runStep = createRunStep({
@@ -485,6 +494,12 @@ export class GameSession {
         layers.gameLayer.addChildAt(this._marks.container, 2);
         this._callView = createFarCallView({ still: this.engine.reducedMotion === true });
         layers.gameLayer.addChildAt(this._callView.container, 0);
+        this.engine.setMet?.(this._storyCalls?.met ?? []);
+        if (this._storyCalls !== null && this.startAt < this._sunriseT) {
+            this._lights = createStoryLights({ still: this.engine.reducedMotion === true, sunAt: () => this.engine.getSunSpot() });
+            layers.gameLayer.addChildAt(this._lights.container, layers.gameLayer.getChildIndex(this.dino));
+            for (const who of this._storyCalls.met) this._lights.gain(who, null);
+        }
         // La ola de las grietas (T17.6), solo si las hay.
         if (this._rifts.length > 0) {
             this._riftWave = createRiftWave();
@@ -592,8 +607,9 @@ export class GameSession {
             lines: 0, hush: 0, clearAbove: 0,
         });
         // Practicar desde una visita: ya se está en la otra era.
-        this._riftAway = riftAt(this._rifts, this.startAt).away;
-        if (this._riftAway) this.engine.crossRift(true, { now: true });
+        const start = riftAt(this._rifts, this.startAt);
+        this._riftAway = start.away ? start.rift : null;
+        if (start.away) this.engine.crossRift(start.rift.to, { now: true });
         this._setSky();
 
         // Input. Las pulsaciones NO se aplican al leerse: se fechan en tiempo de
@@ -627,7 +643,7 @@ export class GameSession {
         // cae a mitad de canción.
         const app = this.engine.app;
         if (app?.renderer && !this.engine.reducedMotion) {
-            prewarm(app.renderer, app.stage, [this._callView.container, ...(this._riftWave === null ? [] : [this._riftWave.container]), this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._ghost?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...(this.engine.sceneryPrewarm?.() ?? []), ...this.spawner.prewarm()]);
+            prewarm(app.renderer, app.stage, [this._callView.container, ...(this._lights === null ? [] : [this._lights.container]), ...(this._riftWave === null ? [] : [this._riftWave.container]), this._marks.container, this._verdict.container, this._tunnel.container, this._gates.container, this._mount?.container, this._ghost?.container, this._duel?.back, this._duel?.front, this.dino, ...(this._fossils?.nodes ?? []), ...(this.engine.sceneryPrewarm?.() ?? []), ...this.spawner.prewarm()]);
         }
 
         // Ticker.
@@ -682,6 +698,7 @@ export class GameSession {
             // El estallido de partículas sigue animando durante el freeze.
             this._bursts.tick(dt);
             this._verdict.tick(dt, this.dino, { groundY: this._groundY, still: true });
+            this._lights?.tick(dt, this.dino, { phase: 1, dead: true });
             this.dino.tickVisual(dt, this._speedPxS);
 
             // Flash blanco con fade.
@@ -812,6 +829,7 @@ export class GameSession {
         for (let loose = this._scoring.advance(songTime); loose > 0; loose--) this._onLoose();
         this._tickChallenge(songTime);
         this._tickFarCall(songTime, dt, view);
+        this._tickStory(songTime, dt, view);
         this._silent?.tick(dt);
         this.hud.setStreak?.(this._streak.count, this._streak.level);
         this.hud.update(this.score, Math.min(shownTime, this._playEndSec), this._playEndSec);
@@ -1314,6 +1332,25 @@ export class GameSession {
         this._callView.tick(dt, { width: view.width, height: view.height, groundY: view.groundY, phase: this._beatClock.phaseAt(t) });
     }
 
+    /** La historia de autor (T21.4): quien llama entra, enciende sus luces y se las da a Daino. */
+    _tickStory(t, dt, view) {
+        this._storyCalls?.advance(t, (act, who) => {
+            const spot = this.engine.getCallSpot?.() ?? null;
+            if (act === 'enters') this.engine.callWorld?.(who);
+            else if (act === 'starts') this._callView.begin(spot, view);
+            if (act === 'starts' || act === 'note') this._callView.note(spot);
+            if (act !== 'answered') return;
+            this._callView.answered(4);
+            this._callView.take(this.dino);
+            this.engine.endCall?.(true);
+            this.engine.answerWorld?.(4);
+            this._lights?.gain(who, spot ?? { x: this.dino.x, y: this.dino.y });
+        });
+        if (this._lights === null) return;
+        if (t >= this._sunriseT) this._lights.rise();
+        this._lights.tick(dt, this.dino, { phase: this._beatClock.phaseAt(t) });
+    }
+
     /** Cuatro seguidos: te ha oído, y corre un rato contigo (scenery/Kin.js). */
     _onAnswered(t) {
         this._callView.answered(this._calls.now.answered);
@@ -1684,6 +1721,9 @@ export class GameSession {
                     percentage,
                     points: this.score,
                     scoring: SCORE_VERSION,
+                    // Con qué aspecto se llegó (T21.4).
+                    skin: this.skinId,
+                    outfit: this.outfitId,
                     // Los que se tienen de este nivel: el servidor los suma a los suyos.
                     ...(this._fossilsHad !== null ? { fossils: this._fossilsHad | this._fossilsFound } : {}),
                 },
@@ -1761,7 +1801,7 @@ export class GameSession {
 
     /** La hora del cielo: la del nivel o, en la otra era, la suya, que está quieta. */
     _setSky() {
-        if (this._riftAway) this.engine.setSkyHour?.(this._homeScene.rift.hour);
+        if (this._riftAway !== null) this.engine.setSkyHour?.(this._riftAway.hour);
         else this.engine.setSkyHour?.(this._skyHourNow, this._skyUntil);
     }
 
@@ -1779,9 +1819,10 @@ export class GameSession {
         }
         // El cambio tarda dos fotogramas en estar listo: se pide un pelo antes para que caiga en el golpe.
         const { rift, away, k } = riftAt(this._rifts, t + RIFT_LEAD_S);
-        if (away !== this._riftAway) {
-            this._riftAway = away;
-            this.engine.crossRift(away);
+        const now = away ? rift : null;
+        if (now !== this._riftAway) {
+            this._riftAway = now;
+            this.engine.crossRift(now?.to ?? null);
             // Que se note donde se está mirando, y se oiga en la propia canción.
             this._riftWave?.start(this.dino.y + DINO_SIZE.h * 0.5, away ? 1 : 0.6);
             this._bursts.burst({ x: DINO_CENTER_X, y: this._groundY - 6, count: away ? 20 : 10, color: 0xffd24a, speedMin: 140, speedMax: 420, gravity: 420, lifeS: 0.6, upBias: 0.7 });
@@ -1789,7 +1830,7 @@ export class GameSession {
             if (away) {
                 this._smashT = 0;
                 this._smashKick = SMASH_FX.kickPx * 1.5;
-                this.hud.setBanner?.(eraOf(resolveScene(this._homeScene.rift.to))?.label ?? '');
+                this.hud.setBanner?.(eraOf(resolveScene(rift.to))?.label ?? '');
                 this._attemptBanner = false;
                 this._riftBannerT = RIFT_BANNER_S;
             }
@@ -1858,6 +1899,8 @@ export class GameSession {
         if (this._tunnel) this._tunnel.dispose();
         this._callView?.dispose();
         this._callView = null;
+        this._lights?.dispose();
+        this._lights = null;
         this._riftWave?.dispose();
         this._riftWave = null;
         if (this._fossils) this._fossils.dispose();

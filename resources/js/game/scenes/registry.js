@@ -207,6 +207,18 @@ const ONE_DAY_SKY = {
 };
 const ONE_DAY = bindStory(STORY_DEFS['one-day'], ONE_DAY_SKY);
 
+// La primera canción (T21.4): el valle de la Prehistoria, con su propio cielo. La luna sale
+// donde no la cruza el haz del golpe.
+const FIRST_SONG_SKY = {
+    id: 'first-song',
+    palette: 'homecoming',
+    horizonRise: COAST_HORIZON,
+    ...SKY,
+    moon: { ...MOON, rise: 15, set: 36, riseX: 0.43, setX: 0.54 },
+    starRotPerHour: 0.012,
+};
+const FIRST_SONG = bindStory(STORY_DEFS['first-song'], FIRST_SONG_SKY);
+
 // Adónde llevan las grietas (T17): a SU era, desde cualquier otra, con el sol bajo y todos
 // comiendo a la orilla. Y desde la suya, a la noche del hielo que vino después.
 const TO_HIS_ERA = (quiet) => ({ to: 'valley', hour: 17.9, quiet });
@@ -215,6 +227,32 @@ const WHILE_NO_SHIP = [[0, 18.3], [19.45, 22], [29, 40]];
 /** A cualquier hora, salvo mientras el galeón se hunde. */
 const ANY_TIDE = [[0, 18.2], [19.6, 28.4], [29.8, 40]];
 const TO_THE_ICE = (quiet) => ({ to: 'snow', hour: 21.5, quiet });
+
+/**
+ * El valle de Daino, de atrás adelante. `cast`: quién vive en él (valleyPlan.js); `people`, quien
+ * anda por la orilla; `above`, lo que vaya por encima de todo menos del suelo; `open`, a qué
+ * horas no puede tapar nada la orilla (sin ello, las del valle).
+ */
+function valleyLayers({ cast = 'valley', people, above = [], open }) {
+    return [
+        { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'valleyRange', tones: 'valley' } },
+        { type: 'rock', id: 'greatRock', label: 'La Gran Roca' },
+        { type: 'valley', id: 'valleyRange', label: 'Montes y volcán', parts: [{ id: 'volcanoFire', label: 'Fuego y humo' }], params: { lane: 'range' } },
+        { type: 'valley', id: 'valleyJungle', label: 'Selva del fondo', params: { lane: 'jungle' } },
+        { type: 'valley', id: 'valleyShore', label: 'Orilla', params: { lane: 'shore' } },
+        { type: 'dinosaurs', id: 'dinosaurs', label: 'Dinosaurios', params: { cast } },
+        people,
+        SEA,
+        { type: 'rock', id: 'rockGlint', label: 'La Roca en el agua', params: { water: true } },
+        { type: 'valley', id: 'valleyLagoon', label: 'Islotes', params: { lane: 'lagoon', open } },
+        { type: 'valley', id: 'valleyBank', label: 'Ribera cercana', params: { lane: 'bank', open } },
+        CLOUDS,
+        { type: 'snow', id: 'ash', label: 'Ceniza', params: { arc: 'ash', color: 0xb0a0a2, count: 110, fallPxS: [16, 40], swayPxS: 20, parallax: [0.1, 0.4], nearShare: 0.3 } },
+        { type: 'snow', id: 'embers', label: 'Brasas', params: { arc: 'embers', color: 0xff8a3c, count: 70, fallPxS: [22, 54], swayPxS: 26, parallax: [0.12, 0.45], nearShare: 0.3 } },
+        ...above,
+        { type: 'ground', id: 'ground', label: 'Hierba', params: { sprite: 'groundGrass' } },
+    ];
+}
 
 /** @type {Record<string, SceneDef>} */
 export const SCENES = deepFreeze({
@@ -391,23 +429,7 @@ export const SCENES = deepFreeze({
         // Y sale entre el volcán y donde cae la Roca: el haz del golpe no la cruza (T12.9).
         moon: { ...MOON, rise: 15, set: 36, riseX: 0.43, setX: 0.54 },
         starRotPerHour: 0.006,
-        layers: [
-            { type: 'spectrum', id: 'spectrumBars', label: 'Barras del espectro', params: { host: 'valleyRange', tones: 'valley' } },
-            { type: 'rock', id: 'greatRock', label: 'La Gran Roca' },
-            { type: 'valley', id: 'valleyRange', label: 'Montes y volcán', parts: [{ id: 'volcanoFire', label: 'Fuego y humo' }], params: { lane: 'range' } },
-            { type: 'valley', id: 'valleyJungle', label: 'Selva del fondo', params: { lane: 'jungle' } },
-            { type: 'valley', id: 'valleyShore', label: 'Orilla', params: { lane: 'shore' } },
-            { type: 'dinosaurs', id: 'dinosaurs', label: 'Dinosaurios' },
-            kin('prehistory', { footing: 'valleyShore', parallax: 0.03 }),
-            SEA,
-            { type: 'rock', id: 'rockGlint', label: 'La Roca en el agua', params: { water: true } },
-            { type: 'valley', id: 'valleyLagoon', label: 'Islotes', params: { lane: 'lagoon' } },
-            { type: 'valley', id: 'valleyBank', label: 'Ribera cercana', params: { lane: 'bank' } },
-            CLOUDS,
-            { type: 'snow', id: 'ash', label: 'Ceniza', params: { arc: 'ash', color: 0xb0a0a2, count: 110, fallPxS: [16, 40], swayPxS: 20, parallax: [0.1, 0.4], nearShare: 0.3 } },
-            { type: 'snow', id: 'embers', label: 'Brasas', params: { arc: 'embers', color: 0xff8a3c, count: 70, fallPxS: [22, 54], swayPxS: 26, parallax: [0.12, 0.45], nearShare: 0.3 } },
-            { type: 'ground', id: 'ground', label: 'Hierba', params: { sprite: 'groundGrass' } },
-        ],
+        layers: valleyLayers({ people: kin('prehistory', { footing: 'valleyShore', parallax: 0.03 }) }),
     },
     // Ciudad (T02.4; con día desde el T12.8). Hasta entonces era una noche entera de neón:
     // el user la vio "muy Blade Runner". Ahora cuenta la canción como las demás: calles al
@@ -519,6 +541,34 @@ export const SCENES = deepFreeze({
             CLOUDS,
             SAND,
         ],
+    },
+    // La primera canción (T21.4), historia de autor de la música propia: el valle, y tres eras
+    // más de paso. Solo llega por el manifiesto del catálogo oficial.
+    'first-song': {
+        ...FIRST_SONG_SKY,
+        label: 'La primera canción',
+        era: 'prehistory',
+        kind: 'story',
+        selectable: false,
+        blurb: 'La canción de Daino, de principio a fin.',
+        cycle: 'story',
+        story: FIRST_SONG,
+        wardrobe: 'prehistory',
+        menuHour: 24.6,
+        sea: { deep: '#12606c', night: '#0c2c3e', bright: [0.92, 0.86] },
+        overcast: { tint: '#4a2034', mix: 0.25, dark: 0.06 },
+        arc: {
+            overcast: [[19.55, 0], [21, 0.5], [24.4, 0.4], [28.6, 0.15], [30, 0]],
+            embers: [[13, 0], [19.5, 0], [19.8, 1], [22, 0.4], [25, 0]],
+            ash: [[19.9, 0], [21, 0.8], [22.6, 0.8], [25.2, 0.1], [27, 0]],
+            hush: [[19.6, 0], [20.6, 0.74], [22.55, 0.74], [22.75, 0.42], [23.3, 0.42], [23.45, 0.28], [23.9, 0.28], [24.05, 0.15], [24.5, 0.15], [25, 0]],
+        },
+        layers: valleyLayers({
+            cast: 'firstSong',
+            people: { type: 'crew', id: 'crew', label: 'Quienes corren con él', params: { footing: 'valleyShore', parallax: 0.03, beats: FIRST_SONG.moments.map(({ id, hour }) => ({ id, hour })) } },
+            above: [{ type: 'hush', id: 'hush', label: 'El silencio' }],
+            open: [[18, 19.9], [22.4, 33]],
+        }),
     },
 });
 

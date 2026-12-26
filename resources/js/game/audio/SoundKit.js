@@ -145,12 +145,12 @@ const VOICES = {
     fall: (k, at, { freq, rest = null, delayS = 0 }) => {
         const from = at + delayS;
         const tail = k.tail(from + 2.6);
-        tone(tail, from, { freq, type: 'sine', peak: 0.1, attack: 0.05, decay: 0.95 });
-        tone(tail, from, { freq: freq * 2, type: 'sine', peak: 0.011, attack: 0.07, decay: 0.5 });
-        puff(tail, from, { from: freq, q: 14, peak: 0.05, attack: 0.03, decay: 0.3 });
-        for (const [delay, k2] of [[0.31, 0.26], [0.62, 0.1]]) tone(tail, from + delay, { freq, type: 'sine', peak: 0.1 * k2, attack: 0.06, decay: 0.8 });
+        tone(tail, from, { freq, type: 'sine', peak: 0.18, attack: 0.04, decay: 1.05 });
+        tone(tail, from, { freq: freq * 2, type: 'sine', peak: 0.02, attack: 0.06, decay: 0.5 });
+        puff(tail, from, { from: freq, q: 14, peak: 0.085, attack: 0.03, decay: 0.3 });
+        for (const [delay, k2] of [[0.31, 0.26], [0.62, 0.1]]) tone(tail, from + delay, { freq, type: 'sine', peak: 0.18 * k2, attack: 0.06, decay: 0.8 });
         if (rest === null) return;
-        for (const [ratio, peak] of [[1, 0.06], [1.5, 0.035]]) tone(tail, from + 0.04, { freq: rest * ratio, type: 'triangle', peak, attack: 0.12, decay: 1.7 });
+        for (const [ratio, peak] of [[1, 0.1], [1.5, 0.055]]) tone(tail, from + 0.04, { freq: rest * ratio, type: 'triangle', peak, attack: 0.12, decay: 1.7 });
     },
 
     /** El color vuelve al mundo: un acorde que se abre de golpe. */

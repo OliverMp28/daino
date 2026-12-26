@@ -8,6 +8,7 @@ import { getAudioEngine, loadMusic, unlockAudio } from '../game/audio/sharedEngi
 import { callFind } from '../game/finds.js';
 import { ERAS } from '../game/scenes/eras.js';
 import { createKinVoices } from './kinVoices.js';
+import { goToSecret } from './secret.js';
 import { button, el, pxWords, setLabel } from './kit.js';
 import { artImage, paintArt } from './pixel/sprite.js';
 import { pixelText } from './pixel/text.js';
@@ -140,6 +141,11 @@ export function createCallStrip(finds) {
         }
         hint.textContent = callsHint(got);
         node.replaceChildren(head, row, hint);
+        if (got === ERAS.length) {
+            const go = button('Ir con ellos', 'daino-btn daino-btn--primary');
+            go.addEventListener('click', goToSecret);
+            node.appendChild(go);
+        }
     }
 
     refresh();

@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 
 import { eraOf } from '../../resources/js/game/scenes/eras.js';
 import { SCENES, sceneCycle } from '../../resources/js/game/scenes/registry.js';
-import { RIFT_RULES, planRifts, riftAt, riftSceneOf, riftSong } from '../../resources/js/game/scenes/rifts.js';
+import { RIFT_RULES, planRifts, riftAt, riftScenesOf, riftSong } from '../../resources/js/game/scenes/rifts.js';
 import { COVERED_BY, planSky } from '../../resources/js/game/scenes/skyClock.js';
 import { playEndSec } from '../../resources/js/game/systems/runEnd.js';
 import { createSpawner } from '../../resources/js/game/systems/spawner.js';
@@ -148,9 +148,9 @@ test('adónde llevan: a la Prehistoria desde cualquier era, y desde ella al hiel
 });
 
 test('la escena de más que hay que cargar: solo si esta canción tiene grietas', () => {
-    const across = Object.fromEntries(songs.map(({ name, chart, durationSec }) => [name, riftSceneOf(chart, durationSec, SCENES[OFFICIALS[name]])]));
-    assert.deepEqual(across, { 'sugar-red': 'valley', 'last-christmas': null, hope: 'valley', 'running-with-the-wolves': 'snow', time: null, 'mi-fiesta': 'valley', 'dawn-of-faith': 'snow', 'whats-up-danger': 'valley', 'one-day': null });
-    assert.equal(riftSceneOf(songs[0].chart, songs[0].durationSec, SCENES.mountains), null);
+    const across = Object.fromEntries(songs.map(({ name, chart, durationSec }) => [name, riftScenesOf(chart, durationSec, SCENES[OFFICIALS[name]])]));
+    assert.deepEqual(across, { 'sugar-red': ['valley'], 'last-christmas': [], hope: ['valley'], 'running-with-the-wolves': ['snow'], time: [], 'mi-fiesta': ['valley'], 'dawn-of-faith': ['snow'], 'whats-up-danger': ['valley'], 'one-day': [] });
+    assert.deepEqual(riftScenesOf(songs[0].chart, songs[0].durationSec, SCENES.mountains), []);
 });
 
 test('dónde se está en cada momento: en casa, con la raja creciendo, fuera, y en casa otra vez', () => {

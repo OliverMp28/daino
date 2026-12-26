@@ -165,7 +165,7 @@ Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic
 
 ### T21 — La primera canción
 
-Un tema original, y el final de la historia. **En curso: la segunda versión del tema y la música del menú están hechas; las juzga el user antes de hacer el nivel.**
+Un tema original, y el final de la historia. **Hecho; el último nivel lo tiene que jugar el user.**
 
 - [x] **T21.1 El tema y la pieza larga** (`scripts/music/`; la segunda versión, en T21.2). El user pidió que la música tuviera dirección y base: una melodía que se oye de varias formas (casa, dolor, esperanza que duele, fuerza, épica), con identidad de videojuego y sin que la tapen las canciones de los niveles.
   - **Las cuatro notas del principio (sol-do-re-sol) no cambian nunca; cambia lo que suena debajo.** No llevan la tercera, que es la nota que dice si algo es triste o alegre.
@@ -179,13 +179,19 @@ Un tema original, y el final de la historia. **En curso: la segunda versión del
   - **La voz del Dino ya no es una onda de pulso** (`orchestra.py`, `VOICES`): sus notas gustaban, su sonido chirriaba. Tenía demasiado entre 2 y 6 kHz, que es donde más se nota (a solas, el 23 % del sonido; ahora, menos del 1 %). La nueva sigue siendo de consola, con los armónicos que se apagan pronto, algo de aire y dos voces apenas separadas. Hay otras dos para comparar: silbido y cajita de música.
   - **Más épica, y solo donde toca.** El llanto casi llega y a 1:13 se corta. La primera vuelta con todos va más contenida. Antes de la llegada hay medio compás en el que el Dino llama solo, y la última frase se canta el doble de despacio, con la llamada subiendo por debajo: la nota que faltaba no llega hasta 2:49. Un órgano suena ahí y en ningún otro sitio. Dura 3:28.
 - [x] **T21.3 El tema por el juego.**
-  - [x] **La música del menú** (`ui/menuMusic.js`, `resources/audio/`). Al user le gustó la idea con condiciones: que no canse, que no suene por sorpresa y que quien juega tenga el control. No suena hasta que se pide con su botón, que está en el menú y se recuerda; va unos dieciocho decibelios por debajo de una canción (el user la pidió un poco más baja); dura un minuto y deja casi tres de silencio; al abrir un panel se calla y al cerrarlo sigue; al irse a jugar se acaba. De noche es otra pieza. La única vez que suena sin pedirla es al acabar entero el principio del juego, y no se apunta como elegida.
+  - [x] **La música del menú** (`ui/menuMusic.js`, `resources/audio/`). Al user le gustó la idea con condiciones: que no canse, que no suene por sorpresa y que quien juega tenga el control. No suena hasta que se pide con su botón, que está en el menú y se recuerda; va unos veintidós decibelios por debajo de una canción (el user la pidió más baja dos veces); dura un minuto y deja casi tres de silencio; al abrir un panel se calla y al cerrarlo sigue; al irse a jugar se acaba. De noche es otra pieza. La única vez que suena sin pedirla es al acabar entero el principio del juego, y no se apunta como elegida.
   - [x] **Dos voces para el Dino**, según lo que se oiga. La redonda, en la pieza larga; el silbido, donde se oye muchas veces y sin querer (el menú y los choques): la redonda, repetida, satura.
   - [x] **La llegada (2:44-3:00), un poco más grande**, sin tocar lo demás: los trombones doblan la melodía, más timbal y tambores, y un gong en la penúltima nota.
-  - [x] **Una nota por choque** (`audio/fallTune.js`): la siguiente de la melodía, silbada y bajita, cuando la canción se ha callado del todo. Para que no suene rara va en la tonalidad en la que estaba la canción al chocar. Si se reintenta, se corta: nunca queda encima de la canción. Con el reintento automático no suena. Por qué nota va cada quien se guarda en su navegador. Son treinta y cinco.
+  - [x] **Una nota por choque** (`audio/fallTune.js`): la siguiente de la melodía, silbada, cuando de la canción ya solo queda un rumor grave. Para que no suene rara va en la tonalidad en la que estaba la canción al chocar. Si se reintenta, se corta: nunca queda encima de la canción. Con el reintento automático no suena. Por qué nota va cada quien se guarda en su navegador. Son treinta y cinco. La primera versión iba tan baja, y tan tarde para quien reintenta enseguida, que el user no la oyó.
   - [x] **La frase de cada quien en «Tu Dino»** (`ui/kinVoices.js`): al tocar a uno suena la suya, y «Escuchar» las junta, porque encajan. Se descargan al pedirlas; sin red suena la llamada de antes.
   - Con la canción de un nivel sonando, nada: sigue en pie la regla del T22.
-- [ ] **T21.4 El último nivel.**
+- [x] **T21.4 El último nivel.** Es un nivel que hay que encontrar, con la música propia. Aquí va cómo está hecho; lo que se cuenta en él, no: se descubre jugándolo.
+  - **Cómo se llega.** Contestando a los cuatro que llaman (T18). Quien no ha contestado a ninguno no ve nada; con alguno, el catálogo dice cuántos le faltan; con los cuatro, sale su tarjeta, y «Ir con ellos» en «Tu Dino» y en los resultados (`ui/secret.js`). No está en ninguna lista pública, no cuenta para el ranking global y no se puede compartir ni retar con él: un enlace le quitaría la gracia a quien lo recibe.
+  - **Es una historia de autor** (`scenes/stories/firstSong.js`), como One Day: sus momentos van anclados a la estructura de la canción y el nivel lo hace el charter de siempre, sin retocar nada a mano. De paso, una historia puede ahora pasar por otras eras una detrás de otra (`visits`, sobre las grietas del T17), decir quién llama y cuándo (`callers`, `systems/storyCalls.js`), elegir qué modos admite y pedir que el paisaje cercano no tape nada a ciertas horas (`open`).
+  - **Quien corre al fondo sigue las reglas del T12.9:** va a su paso, entra y sale por los bordes y nadie aparece de la nada (`crewPlan.js`; lo comprueba un test fotograma a fotograma).
+  - **De quien lo termina con su cuenta se guarda el color y la ropa que llevaba** (migración 025). El servidor dice cuántos son y cómo iban los últimos, nunca quiénes; si no hay nadie, no se inventa a nadie.
+  - **Donde el equipo va justo** o se pide menos movimiento, no se viaja: la historia se cuenta entera sin salir de casa.
+  - La canción va en el repositorio (`database/seeds/official/audio/`): es nuestra, y así el sembrador no necesita que nadie suba el MP3.
 
 ### T22 — Que se entienda
 

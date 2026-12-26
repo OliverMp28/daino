@@ -836,6 +836,7 @@ const U_LATE_MORNING = { ...U_AFTERNOON, elev: 24, top: '#3e88d4', horizon: '#4e
  *   golden     La de One Day (T02.6): teal y oro, sol sin rendijas.
  *   glacial    La de la Era glacial (T12.2): día celeste, ocaso rosa, noche de luna.
  *   amber      La de la Prehistoria (T12.5): día dorado, ocaso naranja, noche con brasas, alba de ceniza.
+ *   homecoming La misma, con el alba de melocotón: la de La primera canción (T21.4).
  *   urban      La de la Ciudad (T12.8): día de verano, ocaso de melocotón, noche azul marino.
  */
 export const SKY_PALETTES = Object.freeze({
@@ -854,6 +855,10 @@ export const SKY_PALETTES = Object.freeze({
     amber: compilePalette({
         evening: [J_NIGHT, J_DUSK, J_BLUE_HOUR, J_SUN_DOWN, J_SUNSET, J_GOLDEN, J_LATE_AFTERNOON, J_AFTERNOON, J_NOON],
         morning: [J_NIGHT, ASH_FIRST_LIGHT, ASH_BLUE_DAWN, ASH_PINK_DAWN, ASH_SUNRISE, ASH_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
+    }),
+    homecoming: compilePalette({
+        evening: [J_NIGHT, J_DUSK, J_BLUE_HOUR, J_SUN_DOWN, J_SUNSET, J_GOLDEN, J_LATE_AFTERNOON, J_AFTERNOON, J_NOON],
+        morning: [J_NIGHT, J_FIRST_LIGHT, J_BLUE_DAWN, J_PINK_DAWN, J_SUNRISE, J_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
     }),
     urban: compilePalette({
         evening: [U_NIGHT, U_DUSK, U_BLUE_HOUR, U_SUN_DOWN, U_SUNSET, U_GOLDEN, U_LATE_AFTERNOON, U_AFTERNOON, U_NOON],

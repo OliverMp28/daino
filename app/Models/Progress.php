@@ -93,6 +93,35 @@ final class Progress
     }
 
     /**
+     * Ha superado el nivel: con qué aspecto (T21.4).
+     */
+    public static function finished(int $userId, int $levelId, string $skin, ?string $outfit): void
+    {
+        Database::getInstance()->prepare(
+            'UPDATE progress SET skin = :skin, outfit = :outfit, finished_at = CURRENT_TIMESTAMP, best_run_at = best_run_at
+             WHERE user_id = :user_id AND level_id = :level_id',
+        )->execute(['skin' => $skin, 'outfit' => $outfit, 'user_id' => $userId, 'level_id' => $levelId]);
+    }
+
+    /**
+     * Quienes han superado un nivel, sin contar a quien mira: cuántos son y cómo iban los
+     * últimos. Sin nada que diga quién es cada uno.
+     *
+     * @return array{total: int, looks: list<array{skin: string, outfit: ?string}>}
+     */
+    public static function arrivals(int $levelId, ?int $viewerId, int $limit): array
+    {
+        $pdo = Database::getInstance();
+        $who = 'level_id = :level_id AND finished_at IS NOT NULL AND skin IS NOT NULL AND user_id <> :viewer';
+        $params = ['level_id' => $levelId, 'viewer' => $viewerId ?? 0];
+        $count = $pdo->prepare("SELECT COUNT(*) FROM progress WHERE {$who}");
+        $count->execute($params);
+        $looks = $pdo->prepare("SELECT skin, outfit FROM progress WHERE {$who} ORDER BY finished_at DESC, id DESC LIMIT " . max(1, $limit));
+        $looks->execute($params);
+        return ['total' => (int) $count->fetchColumn(), 'looks' => $looks->fetchAll(\PDO::FETCH_ASSOC)];
+    }
+
+    /**
      * Jugadores distintos con marca guardada en cada nivel, en una consulta.
      * (Una fila de `progress` por usuario y nivel ⇒ COUNT = jugadores.)
      *

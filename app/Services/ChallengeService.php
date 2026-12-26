@@ -54,7 +54,8 @@ final class ChallengeService
     {
         self::assertKnown($who);
         $level = Level::findById($levelId);
-        if ($level === null || !$level->isPublic) {
+        // Tampoco en el que hay que encontrar (T21.4): el enlace se lo daría hecho a los demás.
+        if ($level === null || !$level->isPublic || $level->isSecret) {
             throw new ChallengeDenied('not_found', 'Solo se puede retar en un nivel publicado.', 404);
         }
         if ($level->chartHash !== $chartHash) {

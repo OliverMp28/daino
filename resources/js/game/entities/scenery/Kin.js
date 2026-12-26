@@ -11,10 +11,10 @@ import { rgbToNumber } from '../../scenes/color.js';
 import { createKinWalk } from './kinPlan.js';
 import { LAND_CELL } from './landKit.js';
 
-const POSES = Object.freeze({ a: 'dinoRunA', b: 'dinoRunB', stand: 'dinoRoarA', air: 'dinoJump' });
+export const POSES = Object.freeze({ a: 'dinoRunA', b: 'dinoRunB', stand: 'dinoRoarA', air: 'dinoJump' });
 
 /** La luz de cada uno, en dos dibujos que se alternan; su pie va donde la sujeta. */
-const LIGHTS = Object.freeze({
+export const LIGHTS = Object.freeze({
     torch: [['..r..', '..rR.', '.rRr.', '.RFR.', 'rRFRr', '.rFr.', '..%..', '..%..', '..%..'], ['.r...', '.Rr..', '.rRr.', '.RFR.', 'rRFRr', '.rFr.', '..%..', '..%..', '..%..']],
     lantern: [['..$..', '.$$$.', '$FQF$', '$FQF$', '$FFF$', '.$$$.'], ['..$..', '.$$$.', '$FFF$', '$FQF$', '$FQF$', '.$$$.']],
     sparkler: [['Q..F..Q', '..F.F..', '.F.Q.F.', 'F.QQQ.F', '.F.Q.F.', '..F.F..', 'F..B..F', '...B...'], ['...Q...', '.F...F.', '..FQF..', 'Q.QQQ.Q', '..FQF..', '.F...F.', '...B...', '...B...']],
@@ -29,23 +29,23 @@ const BOAT = Object.freeze([
     '.&%%%%%%%%%%%%%%%%%%%%%%%%%%%&...',
     '..&&&&&&&&&&&&&&&&&&&&&&&&&&.....',
 ]);
-const HALO = Object.freeze(Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (__, x) => {
+export const HALO = Object.freeze(Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (__, x) => {
     const d = Math.hypot(x - 12, y - 12) / 12.5;
     return d < 0.42 ? 'O' : d < 0.72 ? 'o' : d < 1 ? 'q' : '.';
 }).join('')));
 
 /** Dónde lleva la luz: desde el centro y desde los pies, en celdas. */
-const HOLD = Object.freeze({ x: 11, up: 9, boatX: 17, boatUp: 3 });
-const FLICKER_S = 0.14;
+export const HOLD = Object.freeze({ x: 11, up: 9, boatX: 17, boatUp: 3 });
+export const FLICKER_S = 0.14;
 /** Lo que se hunde la barca en el agua, lo que se mece y a qué ritmo. */
 const BOB = Object.freeze({ up: 3, hz: 0.45 });
-const GLOW = 0xffc46a;
+export const GLOW = 0xffc46a;
 /** Lo que brilla: de día, lo que gana de noche y el fogonazo al oír a Daino. */
 const SHINE = Object.freeze({ day: 0.3, night: 0.2, flare: 0.5, flareS: 0.7 });
 /** Las chispas que va dejando al correr con él: cuántas, lo que viven y de dónde caen. */
 const SPARKS = Object.freeze({ count: 9, everyS: 0.09, lifeS: 0.8, fall: 26 });
 /** De noche le da su propia luz: se oscurece menos que el paisaje. */
-const NIGHT_TINT = Object.freeze([0.74, 0.76, 0.92]);
+export const NIGHT_TINT = Object.freeze([0.74, 0.76, 0.92]);
 
 /**
  * @param {{ id: string, params: { who: string, footing?: string, over?: string, lift?: number, parallax: number } }} def

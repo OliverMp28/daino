@@ -11,6 +11,9 @@
 //   - Nunca dentro de un pasillo o de un duelo, que tapan el cielo: no se vería.
 //   - Se abre y se cierra con la música, y el nivel se acaba en casa.
 //
+// Una historia de autor puede decir las suyas (`visits`, stories/firstSong.js), y pasar de una
+// era a la siguiente sin volver a casa.
+//
 // Puro.
 
 import { playEndSec } from '../systems/runEnd.js';
@@ -47,16 +50,22 @@ export const RIFT_RULES = Object.freeze({
  * @typedef {object} Rift
  * @property {number} crackT  Cuándo asoma la raja.
  * @property {number} openT   Cuándo se abre: se pasa a la otra era.
- * @property {number} closeT  Cuándo se vuelve.
+ * @property {number} closeT  Cuándo se vuelve, o se pasa a la siguiente.
+ * @property {string} to      A qué escena.
+ * @property {number} hour    A qué hora se la ve.
  */
 
 /**
  * @param {{ sections?: Array<{ t: number, level?: number, role?: string }>, fx?: Array<{ t: number, fx: string, until?: number }>, modes?: Array<{ t: number, mode: string }>, downbeats?: ReadonlyArray<number>, beatPeriodS?: number, durationSec: number }} song
  * @param {{ rift?: { to: string, hour: number, quiet: ReadonlyArray<readonly [number, number]> } }} scene
- * @param {{ hourAt: (t: number) => number }} sky  El plan del cielo de la escena (skyClock.js).
- * @returns {ReadonlyArray<Rift>}  En orden.
+ * @param {{ hourAt: (t: number) => number, story?: { visits?: ReadonlyArray<object> } | null }} sky  El plan del cielo de la escena (skyClock.js).
+ * @returns {ReadonlyArray<Rift>}  En orden. `clear`: se va a ver a alguien, y nada puede taparlo al llegar.
  */
 export function planRifts({ sections = [], fx = [], modes = [], downbeats = [], beatPeriodS = 0.5, durationSec: D }, scene, sky, R = RIFT_RULES) {
+    const crackS = Math.max(R.crackS[0], Math.min(R.crackS[1], R.crackBeats * beatPeriodS));
+    const told = sky.story?.visits ?? [];
+    // De una a otra no hay raja que valga: ya se está fuera.
+    if (told.length > 0) return Object.freeze(told.map((v, i) => Object.freeze({ ...v, clear: true, crackT: told[i - 1]?.closeT === v.openT ? v.openT : v.openT - crackS })));
     const { rift } = scene;
     if (rift === undefined || !(D > 0)) return Object.freeze([]);
     const last = D - Math.max(R.endS[0], Math.min(R.endS[1], R.endFraction * D));
@@ -97,8 +106,8 @@ export function planRifts({ sections = [], fx = [], modes = [], downbeats = [], 
         const closeT = closingOf(s.t);
         if (closeT === null) return;
         const build = fx.find((f) => f.fx === 'build' && f.until !== undefined && Math.abs(f.until - s.t) < 0.3);
-        const lead = Math.max(R.crackS[0], Math.min(R.crackS[1], build ? s.t - build.t : R.crackBeats * beatPeriodS));
-        candidates.push({ score, rift: Object.freeze({ crackT: s.t - lead, openT: s.t, closeT }) });
+        const lead = Math.max(R.crackS[0], Math.min(R.crackS[1], build ? s.t - build.t : crackS));
+        candidates.push({ score, rift: Object.freeze({ crackT: s.t - lead, openT: s.t, closeT, to: rift.to, hour: rift.hour }) });
     });
 
     // Las más fuertes primero; a igualdad, la que antes llega.
@@ -120,11 +129,11 @@ export function riftSong(chart, durationSec) {
     return { sections: of('section'), fx: of('fx'), modes: of('mode'), downbeats: chart.music.downbeats ?? [], beatPeriodS: chart.music.beatPeriodS || 0.5, durationSec };
 }
 
-/** La escena que hay que tener cargada para jugar un chart en `scene`, además de la suya; null, ninguna. */
-export function riftSceneOf(chart, durationSec, scene) {
-    if (scene.rift === undefined) return null;
+/** Las escenas que hay que tener cargadas para jugar un chart en `scene`, además de la suya. @returns {string[]} */
+export function riftScenesOf(chart, durationSec, scene) {
+    if (scene.rift === undefined && !(scene.story?.visits.length > 0)) return [];
     const song = riftSong(chart, playEndSec(chart, durationSec));
-    return planRifts(song, scene, planSky(song, sceneCycle(scene))).length > 0 ? scene.rift.to : null;
+    return [...new Set(planRifts(song, scene, planSky(song, sceneCycle(scene))).map((r) => r.to))];
 }
 
 /** Dónde se está en `t`: en casa, con la raja asomando (`k`, 0..1) o fuera. */

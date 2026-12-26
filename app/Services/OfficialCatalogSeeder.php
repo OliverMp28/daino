@@ -32,6 +32,9 @@ use JsonException;
  * Una entrada con `"local": true` es una canción de prueba: descartada para el público,
  * solo se siembra en la copia de desarrollo (`['local' => true]`).
  *
+ * Una con `"bundled": true` trae su MP3 en el repo (`database/seeds/official/audio/`): es música
+ * propia. Una con `"secret": true` no sale en el catálogo (T21.4).
+ *
  * Un archivo que falta o no coincide con su horneado NO aborta el resto: se
  * informa y se sigue. Un despliegue sin algunos MP3 debe seguir sembrando los
  * que sí tiene.
@@ -108,6 +111,10 @@ final class OfficialCatalogSeeder
     private function seedOne(mixed $entry, ?string $from, bool $rechart): array
     {
         [$slug, $file, $title, $artist, $scene] = $this->parseEntry($entry);
+        if (($entry['bundled'] ?? false) === true) {
+            $from = $this->seedDir . '/audio';
+        }
+        $secret = ($entry['secret'] ?? false) === true;
 
         $bakedPath = "{$this->seedDir}/baked/{$slug}.json";
         if (!is_file($bakedPath)) {
@@ -173,6 +180,7 @@ final class OfficialCatalogSeeder
             'scene'      => $scene,
             'scene_auto' => $sceneAuto,
             'fx_auto'    => $fxAuto,
+            'is_secret'  => $secret,
         ];
 
         $level = Level::findOfficialBySlug($slug);

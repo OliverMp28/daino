@@ -58,6 +58,7 @@ $router->group(['prefix' => '/api'], static function (Router $r): void {
         $r->get('/levels/{id}',       'Api\\LevelApiController@show');
         $r->get('/levels/{id}/chart', 'Api\\LevelApiController@chart');
         $r->get('/levels/{id}/ranking', 'Api\\LevelApiController@ranking');
+        $r->get('/levels/{id}/arrivals', 'Api\\LevelApiController@arrivals');
         $r->get('/levels/{id}/file',  'Api\\LevelApiController@streamFile');
 
         // Retar a un amigo (T20): con cuenta y sin ella, también al escribir. Quien no la

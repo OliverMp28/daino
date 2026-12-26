@@ -15,7 +15,7 @@ import { FALLEN_AT, fallenAt, fallenRows, insideOf, setFallen } from '../../reso
 import { ICE_HERD, ICE_LAND } from '../../resources/js/game/entities/scenery/glacierPlan.js';
 import { mammothRows } from '../../resources/js/game/entities/scenery/mammothArt.js';
 import { KIN_MOVE, createKinWalk } from '../../resources/js/game/entities/scenery/kinPlan.js';
-import { FIND_IDS, callFind } from '../../resources/js/game/finds.js';
+import { FIND_IDS, TOGETHER_FIND, callFind } from '../../resources/js/game/finds.js';
 import { ERAS, eraOf } from '../../resources/js/game/scenes/eras.js';
 import { SCENES, sceneCycle } from '../../resources/js/game/scenes/registry.js';
 import { planRifts, riftSong } from '../../resources/js/game/scenes/rifts.js';
@@ -199,7 +199,7 @@ test('lo encontrado es de quien lo encontró, no se pierde y lo del servidor se 
     // El servidor conoce los mismos.
     const php = readFileSync(new URL('../../app/Models/Find.php', import.meta.url), 'utf8');
     for (const id of FIND_IDS) assert.ok(php.includes(`'${id}'`), id);
-    assert.equal(FIND_IDS.length, ERAS.length);
+    assert.deepEqual(FIND_IDS, [...ERAS.map((e) => callFind(e.id)), TOGETHER_FIND]);
 });
 
 test('las partidas se cuentan por persona, con sus tres últimas ropas', () => {

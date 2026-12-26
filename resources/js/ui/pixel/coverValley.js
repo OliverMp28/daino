@@ -1,7 +1,10 @@
 // La Prehistoria en la portada de un nivel (T12.5): el volcán, la selva, los dinosaurios,
 // las palmeras de la ribera y, al atardecer, la Gran Roca acercándose (coverLand.js).
 
+import { KIN } from '../../game/assets/kin.js';
+import { PALETTE } from '../../game/assets/palette.js';
 import { hash } from '../../game/entities/scenery/artKit.js';
+import { hexToRgb } from '../../game/scenes/color.js';
 import { VALLEY_LIGHT, dinosaurColors } from '../../game/entities/scenery/valleyLight.js';
 import { landCover, stampOn } from './coverLand.js';
 
@@ -27,14 +30,33 @@ export const paintValleyCover = landCover({
     },
 });
 
-/** Los que comen a la orilla. */
+/** Los que comen a la orilla. En La primera canción, la orilla es de otros. */
 export function paintDinosaurCover(ctx, layer, put) {
+    if (layer.params?.cast === 'firstSong') return;
     const { hide, horn } = dinosaurColors(ctx.state);
     const base = ctx.groundRow - 21;
     const dot = (x, up, c) => put(ctx, ctx.viewX + x, base - 1 - up, c === 't' ? horn : hide);
     stampOn(dot, LONG_NECK, 46, 0);
     stampOn(dot, YOUNG, 39, 0);
     stampOn(dot, HORNED, 82, 0);
+}
+
+const RUNNER = ['....fff', '....fff', 'f..fff.', 'fffff..', '.ffff..', '..f.f..'];
+
+/** Cuatro que corren, cada uno con su luz. */
+export function paintCrewCover(ctx, layer, put) {
+    const base = ctx.groundRow - 21;
+    const light = [1, 0.77, 0.42];
+    Object.values(KIN).forEach(({ inks }, i) => {
+        const x0 = ctx.viewX + 53 + i * 12;
+        const body = hexToRgb(PALETTE[inks.W]).map((v) => v * (1 - 0.18 * ctx.state.night));
+        for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) {
+            const d = Math.hypot(x, y);
+            if (d < 3.4) put(ctx, x0 + 8 + x, base - 4 + y, light, d < 1.5 ? 0.5 : 0.22);
+        }
+        stampOn((x, up) => put(ctx, x, base - 1 - up, body), RUNNER, x0, 0);
+        put(ctx, x0 + 8, base - 4, [1, 0.93, 0.72]);
+    });
 }
 
 /** La Gran Roca: desde media tarde, más grande cuanto más cerca de la noche. */
