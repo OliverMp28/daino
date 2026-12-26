@@ -14,7 +14,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,6 +24,7 @@ import {
 } from '../../resources/js/game/systems/physics.js';
 import { MOVEMENT_MODES } from '../../resources/js/game/systems/modes/index.js';
 import { simulateRun, toSimObstacles, toSimTriggers, validateChart, validatePlayability } from '../../resources/js/game/systems/playability.js';
+import { speedProfileOf } from '../../resources/js/game/systems/speedProfile.js';
 import { createSpawner } from '../../resources/js/game/systems/spawner.js';
 import { PAIR_GAP } from '../../resources/js/game/levels/patterns.js';
 import { RING_HAZARDS, RING_KIND, ringHazard } from '../../resources/js/game/levels/rings.js';
@@ -200,6 +201,44 @@ test('PAIR_GAP del anillo: la ventana tras un salto es jugable y necesaria, y el
         }
     }
     assert.ok(RING_HAZARDS[0] === 'CACTUS_SMALL' && RING_HAZARDS.every((k) => OBSTACLE_KIND[k].action === 'jump'), RING_HAZARDS.join(' '));
+});
+
+test('nadie tiene que saber que ↓ en el aire hace caer antes: siempre cabe esperar a pisar', async () => {
+    /** Lo que tarda en volver a pisar, soltando a los `tapS`; con un orbe, `ringS` después. */
+    const airOf = (tapS, ringS = null) => {
+        const body = bodyState(GROUND);
+        applyInput(body, 'jump');
+        for (let t = PHYSICS_STEP_S, up = false, rung = ringS === null; ; t += PHYSICS_STEP_S) {
+            if (!up && t >= tapS) up = applyInput(body, 'jumpEnd') !== undefined;
+            if (!rung && t >= ringS) rung = applyTrigger(body, RING) !== undefined;
+            integrateBody(body, PHYSICS_STEP_S, GROUND);
+            if (body.grounded) return t;
+        }
+    };
+    let pairs = 0;
+    for (const file of await readdir(path.join(ROOT, 'database/seeds/official/baked'))) {
+        const { chart } = await baked(file.replace('.json', ''));
+        const profile = speedProfileOf(chart);
+        const all = toSimObstacles(chart.events);
+        // De Normal para abajo, también dejándolo pulsado.
+        const taps = chart.difficulty.level <= 3 ? [0.08, 0.16, 0.3] : [0.08];
+        for (let i = 1; i < all.length; i++) {
+            const [a, b] = [all[i - 1], all[i]];
+            if (b.def.action !== 'duck' || a.def.action !== 'jump') continue;
+            const ring = chart.events.some((e) => e.kind === RING_KIND && e.t === a.t) ? a.t - (all[i - 2]?.t ?? a.t) : null;
+            const from = ring === null ? a.t : a.t - ring;
+            const near = chart.events.filter((e) => e.type === 'obstacle' && e.t >= from - 1e-6 && e.t <= b.t);
+            const obstacles = toSimObstacles(near);
+            pairs++;
+            for (const tap of taps) {
+                const lateS = Math.max(0, from + airOf(tap, ring) + 0.01 - b.t);
+                const last = obstacles.length - 1;
+                const run = simulateRun(obstacles, profile, { triggers: toSimTriggers(near), pressOffset: (k) => (k === last ? lateS : 0), tapS: (k) => (k === last ? 0.4 : tap) });
+                assert.ok(run.ok, `${file}: a los ${b.t.toFixed(2)} hay que agacharse ${(b.t - a.t).toFixed(2)} s después de saltar (${tap} s pulsado)`);
+            }
+        }
+    }
+    assert.ok(pairs > 150, `${pairs}`);
 });
 
 // --------------------------- Charter ---------------------------

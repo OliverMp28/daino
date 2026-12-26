@@ -13,6 +13,7 @@
 //   setRival / setRivalGap / setRivalNote   Un reto (T20): contra quién y cuánto se le saca.
 //   setBanner(text)                   Rótulo bajo la barra ("¡Superado!", "Intento 3").
 //   setCaption(text)                  Rótulo de una historia de autor (T02.6), '' para ocultar.
+//   setQuiet(step)                    De 1 a 3 se apaga; con 3 solo queda la pausa (T21.5). 0, entero.
 //   setRoadmap / setGear / bumpGear   Mapa de la canción y marchas de velocidad.
 //   setControls(visible)              Cómo se juega, en las primeras partidas.
 //   dispose()                         Quita el HUD del DOM.
@@ -288,7 +289,10 @@ function resetState() {
         captionEl.textContent = '';
         captionEl.dataset.shown = 'false';
     }
-    if (rootEl) delete rootEl.dataset.phase;
+    if (rootEl) {
+        delete rootEl.dataset.phase;
+        delete rootEl.dataset.quiet;
+    }
 }
 
 const api = {
@@ -316,6 +320,12 @@ const api = {
             progressFgEl.style.width = `${(rounded * 100).toFixed(2)}%`;
             lastRatio = rounded;
         }
+    },
+    /** Fuera los puntos, el tiempo y el título: lo que queda es para mirarlo (T21.5). */
+    setQuiet(step) {
+        if (!rootEl) return;
+        if (step > 0) rootEl.dataset.quiet = String(step);
+        else delete rootEl.dataset.quiet;
     },
     /** Modo práctica (T11.1): donde van los puntos dice "Práctica"; ahí no se puntúa. */
     setPractice(on) {

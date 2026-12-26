@@ -34,6 +34,7 @@
 // usan igual.
 
 import { sunLimbHour } from '../skyModel.js';
+import { playEndSec } from '../../systems/runEnd.js';
 import { FIRST_SONG_STORY } from './firstSong.js';
 import { ONE_DAY_STORY } from './oneDay.js';
 
@@ -99,6 +100,7 @@ export function bindStory(def, scene) {
         modes: def.modes ?? true,
         callers: def.callers ?? [],
         visits: def.visits ?? [],
+        finale: def.finale ?? null,
         tracks,
         epilogueHour: hourOf(def.epilogueHour),
     });
@@ -246,7 +248,7 @@ export function placeStory(story, outline) {
         .map((c) => {
             const m = moments.find((x) => x.id === c.at);
             if (m === undefined) throw new Error(`historia ${story.id}: rótulo en un momento desconocido "${c.at}"`);
-            return Object.freeze({ t: Math.min(Math.max(0, m.t + (c.afterS ?? 0)), Math.max(0, D - c.holdS)), holdS: c.holdS, text: c.text });
+            return Object.freeze({ t: Math.min(Math.max(0, m.t + (c.afterS ?? 0)), Math.max(0, D - c.holdS)), holdS: c.holdS, text: c.text, ...(c.only === undefined ? {} : { only: c.only }) });
         })
         .sort((a, b) => a.t - b.t);
 
@@ -267,6 +269,18 @@ export function placeStory(story, outline) {
     const visits = (story.visits ?? []).map((v) => Object.freeze({ openT: timeOf(v.from), closeT: timeOf(v.until), to: v.to, hour: v.hour }));
 
     return { moments, anchors, captions, holds, breaths, callers, visits };
+}
+
+/**
+ * Cuándo acaba un nivel: con su último obstáculo (systems/runEnd.js) o, si su historia tiene
+ * un final que ver (`finale`), cuando ella dice.
+ *
+ * @param {{ events: Array<object> }} chart  @param {number} durationSec  @param {object} [scene]
+ */
+export function levelEndSec(chart, durationSec, scene) {
+    const finale = scene?.story?.finale ?? null;
+    const climax = finale === null ? undefined : chart.events.find((e) => e.type === 'section' && e.climax === true);
+    return climax === undefined ? playEndSec(chart, durationSec) : Math.min(durationSec, finale.endS(climax.t));
 }
 
 function deepFreeze(o) {

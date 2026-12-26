@@ -304,9 +304,17 @@ export function createScenery(viewport, scene, opts = {}) {
             for (const l of layers) if (l.callSpot !== undefined) return l.callSpot();
             return null;
         },
-        /** Se le ha contestado, o se le ha dejado pasar. */
-        endCall(heard) {
-            for (const l of layers) l.endCall?.(heard);
+        /** Se le ha contestado, o se le ha dejado pasar. `stays`: da su luz y se queda (T21.5). */
+        endCall(heard, stays) {
+            for (const l of layers) l.endCall?.(heard, stays);
+        },
+        /** Sin velo que lo ponga gris (movimiento reducido), cada capa se apaga por su cuenta. */
+        setAshen(on) {
+            for (const l of layers) l.setAshen?.(on);
+        },
+        /** Quienes corren al lado de Daino al final (T21.5, scenery/Pack.js), o null. */
+        get pack() {
+            return layers.find((l) => l.pack !== undefined)?.pack ?? null;
         },
         /** Otro intento, u otra era: aquí no ha llamado nadie. */
         clearCall() {

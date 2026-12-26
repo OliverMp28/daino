@@ -16,7 +16,7 @@
 //
 // Puro.
 
-import { playEndSec } from '../systems/runEnd.js';
+import { levelEndSec } from './stories/index.js';
 import { sceneCycle } from './registry.js';
 import { COVERED_BY, planSky } from './skyClock.js';
 
@@ -132,7 +132,7 @@ export function riftSong(chart, durationSec) {
 /** Las escenas que hay que tener cargadas para jugar un chart en `scene`, además de la suya. @returns {string[]} */
 export function riftScenesOf(chart, durationSec, scene) {
     if (scene.rift === undefined && !(scene.story?.visits.length > 0)) return [];
-    const song = riftSong(chart, playEndSec(chart, durationSec));
+    const song = riftSong(chart, levelEndSec(chart, durationSec, scene));
     return [...new Set(planRifts(song, scene, planSky(song, sceneCycle(scene))).map((r) => r.to))];
 }
 

@@ -7,6 +7,7 @@
 import { Container, Sprite } from 'pixi.js';
 import { KIN, kinRows, outlinedRows } from '../../assets/kin.js';
 import { artSheet } from '../../assets/pixelart.js';
+import { stoneRows } from '../../assets/stone.js';
 import { rgbToNumber } from '../../scenes/color.js';
 import { createKinWalk } from './kinPlan.js';
 import { LAND_CELL } from './landKit.js';
@@ -44,6 +45,8 @@ export const GLOW = 0xffc46a;
 const SHINE = Object.freeze({ day: 0.3, night: 0.2, flare: 0.5, flareS: 0.7 });
 /** Las chispas que va dejando al correr con él: cuántas, lo que viven y de dónde caen. */
 const SPARKS = Object.freeze({ count: 9, everyS: 0.09, lifeS: 0.8, fall: 26 });
+/** Lo que tarda en apagarse quien se queda (T21.5). */
+export const COLD_S = 1.1;
 /** De noche le da su propia luz: se oscurece menos que el paisaje. */
 export const NIGHT_TINT = Object.freeze([0.74, 0.76, 0.92]);
 
@@ -61,6 +64,7 @@ export function createKinLayer(def, view) {
         ...Object.fromEntries(Object.entries(POSES).map(([k, pose]) => [k, outlinedRows(kinRows(who, pose))])),
         light0: outlinedRows(LIGHTS[kin.light][0]), light1: outlinedRows(LIGHTS[kin.light][1]),
         boat: outlinedRows(BOAT), halo: HALO, spark: ['$Q', '$$'],
+        cold: outlinedRows(stoneRows(kinRows(who, POSES.stand))),
     });
     const make = (tex, ay = 1) => {
         const s = new Sprite(tex);
@@ -76,12 +80,16 @@ export function createKinLayer(def, view) {
     halo.blendMode = 'add';
     const body = make(art.a);
     const boat = kin.boat ? make(art.boat) : null;
+    /** Él mismo, en gris, por encima: solo si se queda sin luz. */
+    const cold = make(art.cold);
     const light = make(art.light0);
     const sparks = Array.from({ length: SPARKS.count }, () => ({ s: make(art.spark, 0.5), t: Infinity, x: 0, y: 0 }));
     let nextSpark = 0;
     let sparkT = 0;
     /** Desde que ha oído a Daino. */
     let heardT = Infinity;
+    /** Desde que ha dado su luz; null, la tiene. */
+    let coldT = null;
 
     const halfW = ((kin.boat ? BOAT[0].length : art.a.orig.width) / 2 + 2) * LAND_CELL;
     const walk = createKinWalk(halfW);
@@ -99,6 +107,7 @@ export function createKinLayer(def, view) {
         for (const s of container.children) s.alpha = 0;
         for (const p of sparks) p.t = Infinity;
         heardT = Infinity;
+        coldT = null;
         floor = null;
     }
 
@@ -131,6 +140,14 @@ export function createKinLayer(def, view) {
         halo.position.set(at.x, at.y);
         body.alpha = light.alpha = 1;
         if (boat !== null) boat.alpha = 1;
+        cold.scale.x = body.scale.x;
+        cold.position.copyFrom(body.position);
+        cold.alpha = coldT === null ? 0 : Math.min(1, coldT / COLD_S);
+        if (coldT !== null) {
+            light.alpha = 0;
+            halo.alpha = Math.max(0, 0.5 * (1 - coldT / 0.4));
+            return;
+        }
         const flare = Math.max(0, 1 - heardT / SHINE.flareS);
         halo.alpha = SHINE.day + SHINE.night * night + SHINE.flare * flare;
         halo.scale.set(LAND_CELL * (1.6 + 1.2 * flare));
@@ -160,6 +177,7 @@ export function createKinLayer(def, view) {
         tick(dt, speed) {
             clock += dt;
             heardT += dt;
+            if (coldT !== null) coldT += dt;
             if (walk.me.state === 'gone') return;
             walk.advance(dt, { W, flow: speed * parallax });
             draw(dt);
@@ -173,7 +191,7 @@ export function createKinLayer(def, view) {
         light(state) {
             night = state.night;
             const tint = rgbToNumber(NIGHT_TINT.map((c) => 1 + (c - 1) * night));
-            body.tint = tint;
+            body.tint = cold.tint = tint;
             if (boat !== null) boat.tint = tint;
         },
         /** Le toca llamar. */
@@ -183,10 +201,11 @@ export function createKinLayer(def, view) {
         },
         /** De dónde salen las luces ahora mismo; null si aún no se le ve. */
         callSpot: () => (walk.me.state === 'gone' || at.x < 0 ? null : at),
-        /** @param {boolean} heard  Se le ha contestado, o ya no va a pasar. */
-        endCall(heard) {
-            walk.answer(heard);
+        /** @param {boolean} heard  Se le ha contestado, o ya no va a pasar. @param {boolean} [stays]  Da su luz y se queda. */
+        endCall(heard, stays = false) {
+            walk.answer(heard, stays);
             if (heard) heardT = 0;
+            if (heard && stays) coldT = 0;
         },
         /** Otro intento, u otra era: aquí no ha llamado nadie. */
         clearCall() {

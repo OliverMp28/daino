@@ -218,6 +218,7 @@ const FIRST_SONG_SKY = {
     starRotPerHour: 0.012,
 };
 const FIRST_SONG = bindStory(STORY_DEFS['first-song'], FIRST_SONG_SKY);
+const FIRST_SUNRISE = FIRST_SONG.moments.find((m) => m.id === 'sunrise').hour;
 
 // Adónde llevan las grietas (T17): a SU era, desde cualquier otra, con el sol bajo y todos
 // comiendo a la orilla. Y desde la suya, a la noche del hielo que vino después.
@@ -561,14 +562,15 @@ export const SCENES = deepFreeze({
             overcast: [[19.55, 0], [21, 0.5], [24.4, 0.4], [28.6, 0.15], [30, 0]],
             embers: [[13, 0], [19.5, 0], [19.8, 1], [22, 0.4], [25, 0]],
             ash: [[19.9, 0], [21, 0.8], [22.6, 0.8], [25.2, 0.1], [27, 0]],
-            hush: [[19.6, 0], [20.6, 0.74], [22.55, 0.74], [22.75, 0.42], [23.3, 0.42], [23.45, 0.28], [23.9, 0.28], [24.05, 0.15], [24.5, 0.15], [25, 0]],
+            // Vuelve antes del clímax, y se va de golpe con el sol.
+            hush: [[19.6, 0], [20.6, 0.74], [22.55, 0.74], [22.75, 0.42], [23.3, 0.42], [23.45, 0.28], [23.9, 0.28], [24.05, 0.15], [24.5, 0.15], [25, 0.08], [27, 0.08], [28.2, 0.6], [28.6, 0.64], [FIRST_SUNRISE - 0.02, 0.46], [FIRST_SUNRISE, 0]],
         },
-        layers: valleyLayers({
+        layers: [...valleyLayers({
             cast: 'firstSong',
             people: { type: 'crew', id: 'crew', label: 'Quienes corren con él', params: { footing: 'valleyShore', parallax: 0.03, beats: FIRST_SONG.moments.map(({ id, hour }) => ({ id, hour })) } },
             above: [{ type: 'hush', id: 'hush', label: 'El silencio' }],
             open: [[18, 19.9], [22.4, 33]],
-        }),
+        }), { type: 'pack', id: 'pack', label: 'Quienes corren a su lado', params: { who: FIRST_SONG.callers.map((c) => c.who) } }],
     },
 });
 

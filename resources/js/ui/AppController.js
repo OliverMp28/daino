@@ -143,7 +143,7 @@ const attempts = createAttemptCounter();
  */
 let run = null;
 
-/** Destino pedido desde la pausa cuando la partida ya estaba superada (se cierra como victoria antes). */
+/** Lo que se ha pedido desde la pausa con el nivel ya superado: antes se cierra como victoria. @type {(() => void) | null} */
 let pendingExit = null;
 
 /** El router (T06) y la baja de su aviso del catálogo. */
@@ -168,6 +168,8 @@ let loadingPlay = null;
 let leavingTo = null;
 /** Lo que se espera a saber quién mira antes de abrir un enlace («Míos», un nivel propio sin publicar). */
 const INITIAL_AUTH_WAIT_MS = 4000;
+/** Lo que suena al final de La primera canción (T21.5; scripts/music/cues.py, `answer`). */
+const FINALE_MUSIC = new URL('../../audio/answer.mp3', import.meta.url).href;
 /** Lo que se espera, como mucho, a saber quién ha llegado al final de un nivel (T21.4). */
 const ARRIVALS_WAIT_MS = 1200;
 
@@ -578,6 +580,7 @@ async function handlePlayRequest(request) {
     engineApi.setFallen?.(myFalls.get());
     if (request.level) preloadScenes(request.level);
     const arriving = request.level?.is_secret === true ? loadArrivals(request.level.id) : null;
+    const finaleParts = arriving === null ? null : loadFinale();
 
     // La carrera del rival viaja mientras se prepara el nivel.
     const preparingChallenge = dared === null ? null : prepareChallenge(dared);
@@ -699,6 +702,7 @@ async function handlePlayRequest(request) {
     await Promise.all(riftScenesOf(loaded.chart, loaded.audioBuffer.duration, resolveScene(scene)).map((across) => engineApi.loadScene(across)));
     if (arriving !== null) await Promise.race([arriving.ready, new Promise((resolve) => { window.setTimeout(resolve, ARRIVALS_WAIT_MS); })]);
     const ending = arriving?.ending ?? null;
+    const finale = await finaleParts;
     if (seq !== playRequestSeq) return;
 
     const backToCatalog = () => {
@@ -741,6 +745,8 @@ async function handlePlayRequest(request) {
         published,
         /** Solo en La primera canción (T21.4): cuántas personas habían llegado a su final. */
         ending,
+        /** …y lo que hace falta para contarlo (T21.5); null, no hay o no ha llegado. */
+        finale,
         /** En qué tono está la canción (null: no se sabe). */
         tone: levelMeta?.tone ?? null,
         // Solo si es el nivel del servidor: uno generado aquí no es el que juegan los demás.
@@ -846,6 +852,7 @@ function startAttempt() {
         attempt: run.attempt,
         showControls: practice === null && countRunAndShouldHint(),
         challenge: practice === null ? (run.challenge?.start() ?? null) : null,
+        finale: run.finale === null ? null : { ...run.finale, falls: myFalls.get() },
     });
     markPlayed();
     activeSession.start();
@@ -984,17 +991,17 @@ function handleGameState(ev) {
         versus = run.challenge?.finish(ran) ?? null;
     }
     if (counts || run.practice !== null) countRun(percentage);
+    if (run.ending !== null && kind === 'win' && counts) keepFind(TOGETHER_FIND);
 
     // Salir desde la pausa con el nivel ya superado: se cerró como victoria y
     // ahora se va adonde se pidió.
     if (pendingExit !== null) {
-        const destination = pendingExit;
+        const go = pendingExit;
         pendingExit = null;
-        void leaveTo(destination);
+        go();
         return;
     }
 
-    if (run.ending !== null && kind === 'win' && counts) keepFind(TOGETHER_FIND);
     if (kind === 'collision') {
         myFalls.add(myDinoLook().outfit);
         // Una nota, cuando la canción se calla. Si se reintenta solo, no: la siguiente ya empieza.
@@ -1075,9 +1082,22 @@ function countRun(percentage) {
     }).catch(() => {});
 }
 
+/**
+ * Con el nivel ya superado, dejarlo desde la pausa lo cierra antes como victoria, y después se va
+ * a donde se pidió. @param {() => void} go  @returns {boolean}  false: no había nada que cerrar.
+ */
+function finishFirst(go) {
+    if (pendingExit !== null) return false;
+    pendingExit = go;
+    if (activeSession.finishCleared()) return true;
+    pendingExit = null;
+    return false;
+}
+
 /** Dejar una partida a medias desde la pausa también dice hasta dónde se llegó. */
 function countAbandoned() {
-    if (state !== STATE.PAUSED || activeSession === null || lastAudioEngine === null) return;
+    // La ya superada se ha contado al cerrarla (finishFirst).
+    if (state !== STATE.PAUSED || activeSession === null || activeSession.cleared || lastAudioEngine === null) return;
     const reached = lastAudioEngine.getSongTime() / activeSession.lengthSec;
     countRun(Math.min(99, Math.max(0, Math.floor(reached * 100) || 0)));
 }
@@ -1229,6 +1249,7 @@ function cancelResume() {
 async function retry(practice = null) {
     if (run === null || activeSession === null) return;
     if (state !== STATE.RESULTS && state !== STATE.PAUSED && state !== STATE.PLAYING) return;
+    if (state === STATE.PAUSED && activeSession.cleared && finishFirst(() => void retry(practice))) return;
 
     countAbandoned();
     // GAME_OVER antes de parar: el `_end('stopped')` de la sesión se ignora.
@@ -1274,6 +1295,16 @@ function loadArrivals(id) {
     return { ending, ready };
 }
 
+/** Lo que solo tiene el final de La primera canción (T21.5). Si no llega, se corre hasta el amanecer y ya está. */
+async function loadFinale() {
+    try {
+        const [{ createFinale }, music] = await Promise.all([import('../game/Finale.js'), loadMusic(FINALE_MUSIC).catch(() => null)]);
+        return { create: createFinale, music };
+    } catch {
+        return null;
+    }
+}
+
 /** «Ir con ellos», desde «Tu Dino» o desde los resultados. */
 async function openSecret() {
     const level = await secretLevel();
@@ -1297,11 +1328,7 @@ async function leaveTo(destination, created = null, level = null) {
     // Ola 5: si ya no quedaba ningún obstáculo ("¡Superado!") y solo faltaba
     // que la canción terminase, salir no pierde el nivel: se cierra como
     // victoria (handleGameState guarda la marca y vuelve aquí).
-    if (state === STATE.PAUSED && pendingExit === null && activeSession?.cleared) {
-        pendingExit = destination;
-        if (activeSession.finishCleared()) return;
-        pendingExit = null;
-    }
+    if (state === STATE.PAUSED && activeSession?.cleared && finishFirst(() => void leaveTo(destination, created, level))) return;
 
     const challenge = destination === 'challenge' ? (created ?? run?.challenge?.data ?? null) : null;
     let catalogOpts = null;

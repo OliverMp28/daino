@@ -44,6 +44,9 @@ export const KIN = Object.freeze({
     }),
 });
 
+/** El color de la luz de cada uno. */
+export const KIN_LIGHT = Object.freeze({ ice: 0xffc86a, pirate: 0x86e4ff, city: 0xe4ccff, prehistory: 0xa6ffbe });
+
 /** Cuando ya se ha contestado a los cuatro. */
 export const ALL_KIN_LINE = 'Creías que los buscabas tú. Llevan todo este tiempo buscándote a ti.';
 

@@ -7,6 +7,8 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 
 const ASH = 0x2c2b38;
+/** Con el mundo parado y sin velo (engine.holdWorld). */
+const ASHEN = 0.72;
 
 export function createHushLayer(def, view) {
     const container = new Container({ label: def.id });
@@ -14,6 +16,9 @@ export function createHushLayer(def, view) {
     veil.tint = ASH;
     veil.alpha = 0;
     container.addChild(veil);
+    let hush = 0;
+    let ashen = false;
+    const paint = () => { veil.alpha = Math.max(hush, ashen ? ASHEN : 0); };
     const fit = (w, h) => {
         // Con margen: la escena tiembla con los golpes.
         veil.position.set(-40, -40);
@@ -28,7 +33,12 @@ export function createHushLayer(def, view) {
             fit(width, height);
         },
         light(state) {
-            veil.alpha = state.arc.hush;
+            hush = state.arc.hush;
+            paint();
+        },
+        setAshen(on) {
+            ashen = on;
+            paint();
         },
         setVisible(id, on) {
             if (id === def.id) container.renderable = on;

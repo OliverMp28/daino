@@ -76,7 +76,6 @@ import { prewarm } from './systems/prewarm.js';
 import { createBeatClock } from './systems/beatClock.js';
 import { createSongDirector } from './systems/songDirector.js';
 import { createSpeedCues } from './systems/speedCues.js';
-import { playEndSec } from './systems/runEnd.js';
 import { SCORE_VERSION, createScore, scoreTargets, triggerTimes } from './systems/scoring.js';
 import { VERDICTS, beatMarksOf, markToExplain } from './systems/beatMarks.js';
 import { createStreak } from './systems/streak.js';
@@ -94,6 +93,7 @@ import { planRifts, riftAt, riftSong } from './scenes/rifts.js';
 import { createStoryLights } from './entities/StoryLights.js';
 import { createStoryCalls, planStoryCalls } from './systems/storyCalls.js';
 import { resolveScene, sceneCycle } from './scenes/registry.js';
+import { levelEndSec } from './scenes/stories/index.js';
 import { speedProfileOf } from './systems/speedProfile.js';
 import { obstacleEvents } from './levels/chartFormat.js';
 import { createBurstEmitter } from './entities/ParticleLayer.js';
@@ -149,6 +149,9 @@ const RIFT_LEAD_S = 0.05;
 /** Lo que se queda el nombre de la otra era: en plena carrera no se lee de un vistazo. */
 const RIFT_BANNER_S = 2.6;
 
+/** Más despacio que esto no se levanta polvo. */
+const DUST_MIN_PXS = 60;
+
 /** Seguir dentro de lo mismo (una hilera larga) es un solo choque. */
 const BUMP_GAP_S = 0.25;
 
@@ -174,6 +177,8 @@ export class GameSession {
      * @param {(era: string) => void} [cfg.onCall]  Has contestado a la llamada de una era (T18).
      * @param {{ rival: import('./entities/Ghost.js').Rival | null, fallen: Array<{ name: string, t: number }> } | null} [cfg.challenge]
      *        Un reto (T20): contra quién se corre, y dónde cayeron los demás.
+     * @param {{ create: typeof import('./Finale.js').createFinale, music: AudioBuffer | null, falls: { count: number, outfits: string[] } } | null} [cfg.finale]
+     *        El último tramo de una historia que lo tiene (T21.5).
      * @param {() => void} [cfg.onGameOver]   Callback cuando el run termina (lose/win).
      */
     constructor(cfg) {
@@ -204,6 +209,10 @@ export class GameSession {
         this._verdict = null;
         /** …y cuándo se dice (T22.7): aprendiendo y en práctica. */
         this._coach = createCoach({ practice: cfg.practice === true, learned: getBeatHits });
+        /** El último tramo de La primera canción (T21.5), y si su marca ya está guardada. */
+        this._finaleParts = cfg.finale ?? null;
+        this._finale = null;
+        this._saved = false;
         /** Con qué chocó (el kind del obstáculo; null, el túnel del vuelo): lo explica el panel. */
         this._hitKind = null;
         this.onGameOver = cfg.onGameOver ?? (() => {});
@@ -257,7 +266,8 @@ export class GameSession {
         // Lo que dura el NIVEL: hasta un momento después del último obstáculo
         // (systems/runEnd.js). Lo que la canción dure de más suena bajo el panel de
         // resultados; la barra, el porcentaje y la victoria se miden con esto.
-        this._playEndSec = playEndSec(this.chart, this._durationSec);
+        this._homeScene = this.engine.getScene?.() ?? resolveScene();
+        this._playEndSec = levelEndSec(this.chart, this._durationSec, this._homeScene);
         // Pulso: los beats reales si el chart los trae (formato 2); si no, los
         // obstáculos, que ya caen sobre golpes (Ola 3).
         const beats = this.chart.music.beats ?? [];
@@ -277,10 +287,9 @@ export class GameSession {
                 modes: this.chart.events.filter((e) => e.type === 'mode'),
                 durationSec: this._playEndSec,
             },
-            sceneCycle(this.engine.getScene?.() ?? resolveScene()),
+            sceneCycle(this._homeScene),
         );
         /** Las grietas (T17): cuándo se rasga el cielo y se pasa a otra era. Vacío, si no hay. */
-        this._homeScene = this.engine.getScene?.() ?? resolveScene();
         this._rifts = planRifts(riftSong(this.chart, this._playEndSec), this._homeScene, this._sky);
         /** La visita en la que se está (null: en casa). */
         this._riftAway = null;
@@ -360,10 +369,9 @@ export class GameSession {
         /** La llamada de lejos (T18): cuándo, y si se le contesta. */
         this._calls = createFarCall(planCalls({ ...riftSong(this.chart, this._playEndSec), beats: this.chart.music.beats }, this._homeScene, { sky: this._sky, rifts: this._rifts, targets: this._targets.map((x) => x.t) }));
         /** Quienes llaman en una historia de autor (T21.4), y las luces que se lleva de ellos. */
-        const { callers = [], moments = [] } = this._sky.story ?? {};
+        const { callers = [] } = this._sky.story ?? {};
         this._storyCalls = callers.length === 0 ? null : createStoryCalls(planStoryCalls(callers, this.chart.music.beats, this.chart.music.beatPeriodS), this.startAt);
         this._lights = null;
-        this._sunriseT = moments.find((m) => m.id === 'sunrise')?.t ?? Infinity;
         this._scoring = createScore(this._targets, { triggers: triggerTimes(this.chart) });
         /** Golpes clavados seguidos (T15.3): el mundo despierta con ellos. */
         this._streak = createStreak(this._targets.length);
@@ -399,7 +407,6 @@ export class GameSession {
         // Dino, con el color y la ropa que lleva («Tu Dino»).
         // El aspecto de la época (T12): otro dibujo para lo mismo.
         const look = this.engine.getLook?.() ?? BASE_LOOK;
-        this._look = look;
         // La otra era, si esta canción tiene grietas y el equipo puede (engine.prepareRift).
         if (this._rifts.length > 0 && this.engine.prepareRift?.(this._rifts) !== true) this._rifts = [];
         const farLooks = new Map(this._rifts.map((r) => [r.to, lookOf(resolveScene(r.to))]));
@@ -408,6 +415,7 @@ export class GameSession {
         // Un obstáculo es de la era en la que se le va a encontrar: por eso los de la otra
         // asoman un poco antes de que el cielo se abra.
         const lookAt = (t) => farLooks.get(eraAt(t)) ?? look;
+        this._lookAt = lookAt;
         this.dino = new Dino({ skinId: this.skinId, outfitId: this.outfitId, reducedMotion: this.engine.reducedMotion, look });
         this.dino.y = groundY - DINO_SIZE.h;
         layers.gameLayer.addChild(this.dino);
@@ -495,10 +503,9 @@ export class GameSession {
         this._callView = createFarCallView({ still: this.engine.reducedMotion === true });
         layers.gameLayer.addChildAt(this._callView.container, 0);
         this.engine.setMet?.(this._storyCalls?.met ?? []);
-        if (this._storyCalls !== null && this.startAt < this._sunriseT) {
-            this._lights = createStoryLights({ still: this.engine.reducedMotion === true, sunAt: () => this.engine.getSunSpot() });
+        if (this._storyCalls !== null) {
+            this._lights = createStoryLights({ still: this.engine.reducedMotion === true });
             layers.gameLayer.addChildAt(this._lights.container, layers.gameLayer.getChildIndex(this.dino));
-            for (const who of this._storyCalls.met) this._lights.gain(who, null);
         }
         // La ola de las grietas (T17.6), solo si las hay.
         if (this._rifts.length > 0) {
@@ -541,6 +548,8 @@ export class GameSession {
         this.hud.setRival?.(this._ghost?.scored ? this._challenge.rival.name : null);
         this.hud.update(0, this.startAt, this._playEndSec);
         if (this.title) this.hud.setSong(this.title);
+        this._startFinale();
+        for (const who of this._storyCalls?.met ?? []) if (this._finale?.hasFreed(who) !== true) this._lights.gain(who, null);
         // Reintento: "Intento N" al arrancar (se retira solo en `_tick`).
         // La primera vez se lee dónde estás: la era de este escenario (T12).
         const era = eraOf(this.engine.getScene?.())?.label ?? '';
@@ -682,7 +691,7 @@ export class GameSession {
         if (this._ended) {
             this._bursts?.tick(dt);
             if (this.dino !== null) this._verdict?.tick(dt, this.dino, { groundY: this._groundY, still: true });
-            this.dino?.tickVisual(dt, SCENERY.menuSpeed * 2);
+            this.dino?.tickVisual(dt, this._finale !== null ? 1 : SCENERY.menuSpeed * 2);
             this._tickMount(this._finalSongTime, dt, SCENERY.menuSpeed * 2);
             this._ghost?.idle(dt, SCENERY.menuSpeed * 2);
             this._fossils?.tick(this._finalSongTime, dt, this._view());
@@ -725,6 +734,18 @@ export class GameSession {
                     this._end('collision');
                 }
             }
+            return;
+        }
+
+        // ---------- La canción se ha acabado, y la historia no (T21.5) ----------
+        if (this._finale?.inCoda) {
+            const { groundY } = this._view();
+            if (groundY !== this._groundY) this.dino.y += groundY - this._groundY;
+            this._groundY = groundY;
+            this._bursts.tick(dt);
+            const over = this._finale.tickCoda(dt, { groundY });
+            this._skyHourNow = this._finale.hour ?? this._skyHourNow;
+            if (over) this._end('win');
             return;
         }
 
@@ -784,7 +805,7 @@ export class GameSession {
         }
 
         // Velocidad del mundo en este instante (portales de velocidad, Ola 5).
-        this._speedPxS = this._speed.speedAt(shownTime);
+        this._speedPxS = this._speed.speedAt(shownTime) * (this._finale?.pace(shownTime) ?? 1);
         this.engine.setWorldSpeed(this._speedPxS);
 
         // Visual del Dino (frames de carrera, squash) y bursts vivos.
@@ -803,7 +824,7 @@ export class GameSession {
         // Polvo al correr: motita en los pies a intervalo fijo mientras pisa una
         // superficie — vende la velocidad sin coste (1 sprite por emisión).
         // Cabeza abajo, el polvo cae hacia el techo.
-        if (this.dino.grounded) {
+        if (this.dino.grounded && !this.dino.resting && this._speedPxS > DUST_MIN_PXS) {
             this._dustT += dt;
             if (this._dustT >= RUN_DUST.periodS) {
                 this._dustT = 0;
@@ -840,7 +861,8 @@ export class GameSession {
         // Faith eran 14 s mirando al Dino correr por un nivel ya superado.
         if (songTime >= this._playEndSec && !this.spawner.hasPendingCrossing(songTime) && songTime >= this._course.lastEnd) {
             this._finalSongTime = this._playEndSec;
-            this._end('win');
+            if (this._finale === null || this.practice) this._end('win');
+            else this._startCoda();
         }
     }
 
@@ -1135,9 +1157,10 @@ export class GameSession {
      * estocada del mamut, el polvo y un golpe de cámara según lo alto que era. Sin
      * destello: son varios por segundo.
      */
-    _onSmash({ def, x }, groundY) {
+    _onSmash({ def, x, t }, groundY) {
         this._mount?.onSmash();
         this._sound('smash');
+        this._finale?.onSmash(t, { x: x + def.smash.faceX, up: def.h * 0.4 });
         if (this.engine.reducedMotion) return;
         this._smashT = 0;
         this._smashKick = SMASH_FX.kickPx * (def.h / (WALL.heights.tall * PIXEL_SCALE)) ** 2;
@@ -1238,7 +1261,11 @@ export class GameSession {
      */
     _lesson() {
         const touch = isTouch();
-        const hint = this._hitKind === null ? undefined : this._look.hint(this._hitKind);
+        // Como se llama donde se ha chocado: de visita en otra era, lo de allí.
+        const hint = this._hitKind === null ? undefined : this._lookAt(this._finalSongTime).hint(this._hitKind);
+        if (hint?.air !== undefined && !this.dino.grounded) {
+            return { id: `${hint.id ?? this._hitKind}:air`, label: hint.label, text: touch ? hint.air.touch : hint.air.keys };
+        }
         if (hint !== undefined) {
             const early = hint.early !== undefined && (this.dino.chargeT >= 0 || this.dino.restT > 0);
             return { id: hint.id ?? this._hitKind, label: hint.label, text: early ? hint.early : touch ? hint.touch : hint.keys };
@@ -1252,6 +1279,8 @@ export class GameSession {
     /** Pasado el último obstáculo: rótulo y estallido de celebración. */
     _onCleared() {
         this._cleared = true;
+        // Donde aún queda lo que ver, sin rótulo ni confeti.
+        if (this._finale !== null) return;
         this.hud.setBanner?.('¡Superado!');
         if (this._silent !== null) {
             // El color vuelve, y se queda.
@@ -1298,8 +1327,9 @@ export class GameSession {
         });
     }
 
-    /** Escribe cómo ha caído una pulsación, si toca (systems/coach.js). */
+    /** Escribe cómo ha caído una pulsación, si toca (systems/coach.js) y no tapa a quien acaba de salir (T21.5). */
     _say(verdict, t, opts) {
+        if (this._finale?.frees(t) === true) return;
         if (this._coach.speaks(verdict, this.dino?.mode ?? DEFAULT_MODE, t)) this._verdict?.say(verdict, opts);
     }
 
@@ -1342,13 +1372,42 @@ export class GameSession {
             if (act !== 'answered') return;
             this._callView.answered(4);
             this._callView.take(this.dino);
-            this.engine.endCall?.(true);
+            this.engine.endCall?.(true, true);
             this.engine.answerWorld?.(4);
             this._lights?.gain(who, spot ?? { x: this.dino.x, y: this.dino.y });
+            // Detrás de él ahora va alguien: la estela los taparía.
+            if (this._wake !== null) this._wake.container.alpha = GHOST.wakeAlpha;
         });
-        if (this._lights === null) return;
-        if (t >= this._sunriseT) this._lights.rise();
-        this._lights.tick(dt, this.dino, { phase: this._beatClock.phaseAt(t) });
+        this._finale?.tick(t, { groundY: this._groundY, speed: this._speed.speedAt(t) });
+        this._lights?.tick(dt, this.dino, { phase: this._beatClock.phaseAt(t), speed: this._speedPxS });
+    }
+
+    /** Lo que solo tiene el final de esta historia (game/Finale.js), si se ha podido cargar. */
+    _startFinale() {
+        const { story } = this._sky;
+        const def = this._homeScene.story?.finale ?? null;
+        if (this._finaleParts === null || def === null || !story) return;
+        const { create, music, falls } = this._finaleParts;
+        const outfits = [...new Set([this.outfitId, null, ...falls.outfits])];
+        this._finale = create({
+            engine: this.engine, audio: this.audioEngine, hud: this.hud, dino: this.dino, lights: this._lights,
+            callView: this._callView, bursts: this._bursts, story, def, chart: this.chart, music,
+            mine: { count: falls.count, looks: outfits.map((outfit) => ({ skin: this.skinId, outfit })) },
+            still: this.engine.reducedMotion === true, startAt: this.startAt, layer: this._layers.gameLayer,
+            day: { from: this._sky.hourAt(this._playEndSec), to: this._homeScene.story.epilogueHour - 0.6 },
+        });
+    }
+
+    /** La canción se apaga: el nivel ya está superado, y se guarda antes de lo que queda por ver. */
+    _startCoda() {
+        this._speedPxS = 0;
+        this.engine.setWorldSpeed(0);
+        this.engine.setMusic?.({ pulse: 0, worldPulse: 0, accent: 0, lines: 0, flash: 0, build: 0, hush: 0, clearAbove: 0 });
+        this.hud.setCaption?.('');
+        if (this._wake !== null) this._wake.container.alpha = 0;
+        this._scoring?.finish();
+        this._save(100);
+        this._finale.startCoda();
     }
 
     /** Cuatro seguidos: te ha oído, y corre un rato contigo (scenery/Kin.js). */
@@ -1437,6 +1496,11 @@ export class GameSession {
         // registra, o un botón soltado durante la pausa quedaría "pulsado".
         const starts = action === 'jump' || action === 'duckStart';
         if (starts && (this._isPaused || this._dying)) return;
+        if (this._finale?.inCoda) {
+            if (starts) this._finale.press();
+            else this.dino.input(action);
+            return;
+        }
 
         const nowMs = performance.now();
         const at = songT ?? songTimeOfEvent(
@@ -1496,6 +1560,7 @@ export class GameSession {
     /** Lo que se ve y se oye de cada gesto del Dino, pulsado ahora o guardado de antes. */
     _onGesture(name) {
         this.dino.onGesture(name);
+        if (name === 'jump') this._finale?.onJump();
         if (name === 'roar') this._duel?.roar();
         else if (name === 'ring') this._onTriggerFired();
     }
@@ -1684,7 +1749,8 @@ export class GameSession {
         // el suelo sigue corriendo al ritmo del menú. El tick propio sigue vivo
         // solo para lo visual (ver `_tick`) hasta `stop()`.
         this._ended = reason !== 'stopped';
-        this.engine.setWorldSpeed(reason === 'collision' ? 0 : SCENERY.menuSpeed);
+        // Donde la historia se ha parado, parado se queda.
+        this.engine.setWorldSpeed(reason === 'collision' || this._finale !== null ? 0 : SCENERY.menuSpeed);
         // Tras superar el nivel, el cielo sigue bajo el panel al paso que llevaba y se
         // va parando; tras chocar, se queda donde caíste.
         // Arranca de la hora que se está viendo: al salir ganando desde la pausa
@@ -1713,33 +1779,7 @@ export class GameSession {
         if (import.meta.env?.DEV && timing !== null) {
             console.info(`[Daino] Precisión de la partida: ±${timing.sigmaMs} ms de dispersión, ${timing.biasMs >= 0 ? '+' : ''}${timing.biasMs} ms de media (${timing.presses} pulsaciones).`);
         }
-        const levelId = this.levelId;
-        if (levelId !== null && this.counts && (reason === 'win' || reason === 'collision')) {
-            apiRequest('POST', '/api/progress', {
-                body: {
-                    level_id: levelId,
-                    percentage,
-                    points: this.score,
-                    scoring: SCORE_VERSION,
-                    // Con qué aspecto se llegó (T21.4).
-                    skin: this.skinId,
-                    outfit: this.outfitId,
-                    // Los que se tienen de este nivel: el servidor los suma a los suyos.
-                    ...(this._fossilsHad !== null ? { fossils: this._fossilsHad | this._fossilsFound } : {}),
-                },
-            }).then((res) => {
-                if (!res.ok) {
-                    console.warn('[GameSession] POST /api/progress falló:', res.status, res.data);
-                    return;
-                }
-                // Ola 2: la marca y los jugadores del catálogo pueden haber
-                // cambiado. Se avisa DESPUÉS de guardar para que quien revalide
-                // no lea el estado anterior.
-                window.dispatchEvent(new CustomEvent('daino:progress-saved', { detail: { levelId } }));
-            }).catch((err) => {
-                console.warn('[GameSession] POST /api/progress error:', err);
-            });
-        }
+        if (reason === 'win' || reason === 'collision') this._save(percentage);
 
         // Bloque 6: dispatch desacoplado para que el AppController orqueste
         // la transición a MENU sin acoplarse al callback. `onGameOver` se
@@ -1771,6 +1811,37 @@ export class GameSession {
         this.onGameOver({ reason, score: this.score });
     }
 
+    /** La marca de este intento, al servidor: una vez, si hay cuenta y si cuenta. */
+    _save(percentage) {
+        const { levelId } = this;
+        if (this._saved || levelId === null || !this.counts) return;
+        this._saved = true;
+        apiRequest('POST', '/api/progress', {
+            body: {
+                level_id: levelId,
+                percentage,
+                points: this.score,
+                scoring: SCORE_VERSION,
+                // Con qué aspecto se llegó (T21.4).
+                skin: this.skinId,
+                outfit: this.outfitId,
+                // Los que se tienen de este nivel: el servidor los suma a los suyos.
+                ...(this._fossilsHad !== null ? { fossils: this._fossilsHad | this._fossilsFound } : {}),
+            },
+        }).then((res) => {
+            if (!res.ok) {
+                console.warn('[GameSession] POST /api/progress falló:', res.status, res.data);
+                return;
+            }
+            // Ola 2: la marca y los jugadores del catálogo pueden haber
+            // cambiado. Se avisa DESPUÉS de guardar para que quien revalide
+            // no lea el estado anterior.
+            window.dispatchEvent(new CustomEvent('daino:progress-saved', { detail: { levelId } }));
+        }).catch((err) => {
+            console.warn('[GameSession] POST /api/progress error:', err);
+        });
+    }
+
     /**
      * Cuánto se apartan los efectos en un instante clave de la historia (T02.6):
      * 1 dentro de su ventana (cámara lenta o rótulo), con medio segundo de rampa a
@@ -1792,7 +1863,7 @@ export class GameSession {
         let active = -1;
         for (let i = 0; i < this._captions.length; i++) {
             const c = this._captions[i];
-            if (t >= c.t && t < c.t + c.holdS) active = i;
+            if (t >= c.t && t < c.t + c.holdS && (c.only === undefined || this._finale?.says(c.only) === true)) active = i;
         }
         if (active === this._captionAt) return;
         this._captionAt = active;
@@ -1863,6 +1934,8 @@ export class GameSession {
         }
         this._ended = false;
         this._skyEpilogue = null;
+        this._finale?.dispose();
+        this._finale = null;
         this.engine.clearVeil?.();
         this.engine.clearRift?.();
         this.engine.clearCall?.();

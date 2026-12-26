@@ -208,17 +208,18 @@ export function runPanelView(run) {
 }
 
 /**
- * El final de La primera canción (T21.4): de quién son los Dinos que han llegado al alba. Nunca
- * se dice que hay alguien si no lo hay.
+ * El final de La primera canción (T21.4): lo que queda dicho, y de quién son los Dinos que había
+ * junto al fuego. Nunca se dice que hay alguien si no lo hay.
  *
  * @param {{ total: number | null, signedIn: boolean }} ending  `total`: cuántas personas habían
  *        llegado antes; null, no se sabe (sin conexión).
  */
 export function endingText({ total, signedIn }) {
-    const mine = signedIn ? 'A partir de ahora, el tuyo sale en el amanecer de quien venga detrás.' : 'Juégalo con tu cuenta y el tuyo saldrá en el amanecer de quien venga detrás.';
-    if (total === null) return mine;
-    if (total === 0) return `Nadie más ha llegado aún hasta aquí. ${mine}`;
-    return `${total === 1 ? 'El Dino que ha llegado al alba es de otra persona que también los encontró' : `Los Dinos que han llegado al alba son de otras ${total} personas que también los encontraron`}. ${mine}`;
+    const lore = 'Desde entonces, el tiempo solo corre mientras suena una canción.';
+    const mine = signedIn ? 'El tuyo se queda allí, para quien venga detrás.' : 'Juégalo con tu cuenta y el tuyo se quedará allí, para quien venga detrás.';
+    if (total === null) return lore;
+    if (total === 0) return `${lore} Nadie había llegado antes a ese fuego. ${mine}`;
+    return `${lore} ${total === 1 ? 'El Dino que esperaba junto al fuego es de otra persona que también los encontró' : `Los Dinos que esperaban junto al fuego son de otras personas que también los encontraron: ya van ${total.toLocaleString('es-ES')}`}. ${mine}`;
 }
 
 /**

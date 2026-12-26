@@ -197,6 +197,7 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 - Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
 - T14: nada más que la migración. El gorro de Navidad se quita solo el 5 de enero; si se despliega más tarde, nadie lo verá puesto hasta el diciembre siguiente (sigue en «Tu Dino»).
 - T08: PHP 8.5.14, nginx 1.30.9 y el ffmpeg nuevo del analizador van dentro de las imágenes; no hay nada que hacer a mano. Después, `https://daino.vout.cloud/api/health` debe decir `8.5.14`.
+- T21.5 sube el charter a 19: lo trae el mismo `--rechart` de arriba (cambia Running With the Wolves y el último nivel).
 - T13 (el mamut) cambia el formato de chart (6) y el charter (17): no hay nada más que hacer, el `--rechart` de arriba ya los trae. Desplegando todo junto, el ranking se reinicia una sola vez. Los niveles publicados por jugadores siguen como están, sin mamut; una canción nueva o vuelta a subir puede tenerlo.
 
 - T20: los topes por conexión se cuentan con la IP de quien juega, que en producción llega por Cloudflare y nginx (`real_ip`): si alguien ve «Demasiados intentos seguidos desde esta conexión» sin motivo, mirar primero eso. Un reto lleva el nivel exacto con el que se hizo: tras un `--rechart`, los retos de antes se ven y ya no se juegan (al estrenarlo no hay ninguno).

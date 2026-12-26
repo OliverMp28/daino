@@ -165,7 +165,7 @@ Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic
 
 ### T21 — La primera canción
 
-Un tema original, y el final de la historia. **Hecho; el último nivel lo tiene que jugar el user.**
+Un tema original, y el final de la historia. **Hecho; el user lo ha jugado una vez y falta que vea el final nuevo (T21.5).**
 
 - [x] **T21.1 El tema y la pieza larga** (`scripts/music/`; la segunda versión, en T21.2). El user pidió que la música tuviera dirección y base: una melodía que se oye de varias formas (casa, dolor, esperanza que duele, fuerza, épica), con identidad de videojuego y sin que la tapen las canciones de los niveles.
   - **Las cuatro notas del principio (sol-do-re-sol) no cambian nunca; cambia lo que suena debajo.** No llevan la tercera, que es la nota que dice si algo es triste o alegre.
@@ -192,6 +192,15 @@ Un tema original, y el final de la historia. **Hecho; el último nivel lo tiene 
   - **De quien lo termina con su cuenta se guarda el color y la ropa que llevaba** (migración 025). El servidor dice cuántos son y cómo iban los últimos, nunca quiénes; si no hay nadie, no se inventa a nadie.
   - **Donde el equipo va justo** o se pide menos movimiento, no se viaja: la historia se cuenta entera sin salir de casa.
   - La canción va en el repositorio (`database/seeds/official/audio/`): es nuestra, y así el sembrador no necesita que nadie suba el MP3.
+- [x] **T21.5 Lo que salió al jugarlo** (26 dic 2026). El user lo acabó con «Sin colisiones»: había dobles saltos que parecían imposibles. La historia se entendía a medias, no estaba claro qué eran las luces que siguen a Daino y el final se quedaba corto.
+  - **Los dobles saltos: tenía razón** (`CHARTER_VERSION` 19, `PAIR_GAP` en `levels/patterns.js`). Había un pterodáctilo medio segundo después de aterrizar, y solo se pasaba con ↓ en el aire, que hace caer de golpe y no se enseña en ninguna parte. Regla nueva: **nadie tiene que saber ese truco; siempre cabe esperar a pisar y agacharse**, y de Normal para abajo, también dejando pulsado el salto. Un test lo mira en todos los oficiales. Solo cambian el último nivel y Running With the Wolves. Y si alguien choca así, el panel le cuenta el truco.
+  - **Las luces tienen forma**: cada una es quien se la dio, y salta y se agacha donde lo ha hecho Daino (`entities/StoryLights.js`).
+  - **El final, rehecho** (`game/Finale.js`, bajo demanda). Aquí, cómo está hecho; lo que se cuenta, jugándolo:
+    - Una historia de autor puede decir cuándo acaba su nivel (`finale.endS`, `levelEndSec`): los demás acaban con el último obstáculo. Desde el alba no hay nada que esquivar, así que se puede mirar.
+    - **Se sigue jugando hasta el último segundo, con la tecla de siempre**, y no se puede fallar. Si nadie pulsa, sigue solo. No es un vídeo.
+    - Quienes corren al lado de Daino van por su mismo suelo y a su mismo tamaño (`scenery/packPlan.js`, `Pack.js`), con las reglas de siempre: nadie aparece de la nada, nadie estorba mientras hay algo que esquivar y nunca se inventa a nadie. Lo que se ve depende de lo que haya vivido quien juega.
+    - La marca se guarda en cuanto se acaba la canción. Salir o reintentar desde la pausa durante el final también cuenta como superado, aquí y en cualquier nivel.
+    - La última pieza de música (`resources/audio/answer.mp3`, `cues.py`) no suena encima de ninguna canción: la de este nivel ya se ha callado.
 
 ### T22 — Que se entienda
 

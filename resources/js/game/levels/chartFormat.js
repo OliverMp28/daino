@@ -154,9 +154,11 @@ export const CHART_FORMAT_VERSION = 7;
  * más deprisa, y rompe un muro en cada golpe. La tienen todas las dificultades (es el
  * primer modo de Relajado), puede ser el clímax y puede acabar con la canción. 18: el
  * duelo de ecos (T16): donde la canción repite un ritmo de una frase a otra, un gigante lo
- * toca y hay que devolvérselo (echoCharter.js). De Fácil en adelante, y nunca el clímax.
+ * toca y hay que devolvérselo (echoCharter.js). De Fácil en adelante, y nunca el clímax. 19: tras un salto o un doble
+ * salto da tiempo a pisar antes de agacharse (patterns.js, PAIR_GAP): caer antes con ↓ en
+ * el aire ayuda, pero ningún nivel lo exige.
  */
-export const CHARTER_VERSION = 18;
+export const CHARTER_VERSION = 19;
 export const CHARTER_NAME = 'daino-charter';
 
 /** Techo defensivo de eventos: ~20 min de canción a 16 eventos/s. */

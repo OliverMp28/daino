@@ -2,14 +2,16 @@
 //
 // Pasa en el valle (registry.js, `first-song`) y se cuenta sin explicarla: aquí solo está
 // cuándo ocurre cada cosa. Los momentos se anclan a la estructura de la canción, como los de
-// One Day; quién hace qué, en entities/scenery/crewPlan.js.
+// One Day; quién hace qué, en entities/scenery/crewPlan.js y, desde el clímax, en game/Finale.js.
 //
-//   callers   Quién llama y en qué momento. Se le contesta sin tener que hacer nada: su luz se
-//             queda con Daino hasta el final (entities/StoryLights.js).
+//   callers   Quién llama y en qué momento. Se le contesta sin tener que hacer nada: le da su luz
+//             a Daino (entities/StoryLights.js).
 //   visits    Las eras por las que se pasa (rifts.js): cada una dura de un momento a otro, y se
 //             va de una a la siguiente sin volver a casa. Donde el equipo no llega no las hay,
 //             y quien llama viene al valle.
 //   modes     Solo el mamut: un vuelo en mitad de esta historia la cortaría.
+//   finale    El último tramo (T21.5): cuándo se ve a cada uno de los cuatro, cuándo se para el
+//             mundo y cuándo acaba el nivel, que aquí no es con el último obstáculo.
 
 /** Un compás de la canción (126 pulsos por minuto). */
 const BAR_S = 1.905;
@@ -39,21 +41,32 @@ export const FIRST_SONG_STORY = Object.freeze({
             id: 'root', label: 'Cuarta luz', hour: 24.4,
             at: (o) => o.first(o.lifts, 0.4 * o.D, 0.6 * o.D) ?? o.nearest(o.bounds, 0.5 * o.D, 0.42 * o.D, 0.58 * o.D) ?? 0.5 * o.D,
         },
-        { id: 'all', label: 'Los cinco', hour: 25.2, at: (o, m) => m('root') + 7.5 * BAR_S },
+        { id: 'all', label: 'A oscuras', hour: 25.2, at: (o, m) => m('root') + 7.5 * BAR_S },
+        // Las cuatro frases a la vez.
+        { id: 'back', label: 'Da la vuelta', hour: 27.2, at: (o, m) => m('call') - 4 * BAR_S },
         // El clímax (158,1 s) y, seis compases después, la nota que faltaba.
         { id: 'call', label: 'La llamada', hour: 28.6, at: (o) => o.climax?.start ?? 0.76 * o.D },
         { id: 'sunrise', label: 'Sale el sol', hour: { limb: 'rise', dh: 0.05 }, at: (o, m) => m('call') + 6 * BAR_S },
-        { id: 'dawn', label: 'Quienes llegan', hour: 31, at: (o, m) => m('call') + 11 * BAR_S },
-        { id: 'end', label: 'Fin', hour: 31.7, at: (o) => o.D },
+        { id: 'dawn', label: 'Quienes llegan', hour: 30.25, at: (o, m) => m('call') + 11 * BAR_S },
+        // La última nota del tema.
+        { id: 'rest', label: 'Se para', hour: 30.5, at: (o, m) => m('call') + 19 * BAR_S },
+        { id: 'end', label: 'Fin', hour: 30.6, at: (o) => o.D },
     ]),
     holds: Object.freeze([]),
     modes: Object.freeze(['charge']),
-    // El golpe hay que poder mirarlo.
-    breaths: Object.freeze([{ at: 'fell', beforeS: 0.9, afterS: 1.6 }]),
+    // El golpe hay que poder mirarlo; y desde el alba no hay nada que esquivar.
+    breaths: Object.freeze([{ at: 'fell', beforeS: 0.9, afterS: 1.6 }, { at: 'dawn', beforeS: 0.2, afterS: 60 }]),
     captions: Object.freeze([
         { at: 'day', afterS: 6, holdS: 5, text: 'Eran cinco.' },
         { at: 'alone', afterS: 1, holdS: 5.5, text: 'Echó a correr y no miró atrás.' },
-        { at: 'dawn', afterS: 1, holdS: 6, text: 'Ya no corre para escapar.' },
+        { at: 'all', afterS: 1.5, holdS: 5.5, text: 'Le dieron su luz y se quedaron a oscuras.' },
+        { at: 'back', afterS: 0.4, holdS: 5, text: 'Esta vez no huye.' },
+        // `only`: según quién juegue (game/Finale.js).
+        { at: 'dawn', afterS: 2.4, holdS: 4.8, text: 'Cada vez que caíste, uno se quedó atrás.', only: 'fallen' },
+        { at: 'dawn', afterS: 7.8, holdS: 4.6, text: 'Hoy han vuelto todos.', only: 'fallen' },
+        { at: 'dawn', afterS: 4, holdS: 5, text: 'Ya no corre para escapar.', only: 'unfallen' },
+        { at: 'rest', afterS: 0.6, holdS: 4.4, text: 'Alguien había dejado el fuego encendido.', only: 'arrived' },
+        { at: 'rest', afterS: 0.6, holdS: 4.4, text: 'Dejan un fuego encendido, por si viene alguien.', only: 'first' },
     ]),
     callers: Object.freeze([
         { at: 'ember', who: 'ice' },
@@ -66,6 +79,18 @@ export const FIRST_SONG_STORY = Object.freeze({
         { from: 'tide', until: 'spark', to: 'coast', hour: 21.5 },
         { from: 'spark', until: 'root', to: 'city', hour: 20.6 },
     ]),
+    finale: Object.freeze({
+        // En qué compás, desde el clímax, sale cada uno: con las notas largas de la melodía.
+        frees: Object.freeze([{ who: 'ice', bar: 1 }, { who: 'pirate', bar: 2 }, { who: 'city', bar: 4 }, { who: 'prehistory', bar: 5 }]),
+        // La llamada, y quién la contesta en cada compás.
+        calls: 14,
+        answers: Object.freeze([{ who: 'prehistory', bar: 15 }, { who: 'ice', bar: 16 }, { who: 'pirate', bar: 17 }, { who: 'city', bar: 17.5 }]),
+        // De correr a pararse.
+        slowsFrom: 16.4,
+        barS: BAR_S,
+        // Cuando la canción se apaga del todo.
+        endS: (climaxS) => climaxS + 21.8 * BAR_S,
+    }),
     tracks: Object.freeze({}),
     epilogueHour: 32.2,
 });

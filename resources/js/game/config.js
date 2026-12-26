@@ -622,7 +622,11 @@ export const OBSTACLE_KIND = Object.freeze({
         hitPad: { top: 20, right: 20, bottom: 10, left: 6 },
         // Desde el charter 16 llega en el primer minuto también en Relajado: las teclas del
         // principio ya no están en pantalla y saltarlo es lo que sale solo.
-        hint: { label: 'Ptero', keys: 'Pulsa ↓ para pasar por debajo', touch: 'Toca la mitad derecha para agacharte', color: 0xff5d7e },
+        // `air`: lo que se dice a quien se lo ha llevado por delante cayendo de un salto.
+        hint: {
+            label: 'Ptero', keys: 'Pulsa ↓ para pasar por debajo', touch: 'Toca la mitad derecha para agacharte', color: 0xff5d7e,
+            air: { keys: 'En el aire, ↓ te baja de golpe', touch: 'En el aire, tocar a la derecha te baja de golpe' },
+        },
     },
     CRYSTAL_FLOOR: { w: 52, h: 64, altitude: 0, sprites: ['crystal'], mode: 'flip', surface: 'floor', action: 'flip', role: 'flip', weight: 1, hitParts: CRYSTAL_HIT_PARTS },
     CRYSTAL_CEIL: { w: 52, h: 64, altitude: 0, sprites: ['crystal'], mode: 'flip', surface: 'ceiling', action: 'flip', role: 'flip', weight: 1, hitParts: CRYSTAL_HIT_PARTS },

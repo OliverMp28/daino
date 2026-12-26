@@ -100,6 +100,8 @@ export class Dino extends Container {
         this._flameFrame = 0;
         /** Segundos desde que empezó la voltereta del doble salto (∞ = ninguna). */
         this._spinT = Infinity;
+        /** Sentado (T21.5): solo cuando no hay nada que esquivar. */
+        this.resting = false;
         /** Segundos desde el último rugido (∞ = ninguno a la vista). */
         this._roarT = Infinity;
     }
@@ -172,6 +174,11 @@ export class Dino extends Container {
             default:
                 break;
         }
+    }
+
+    /** Se sienta, o se levanta. */
+    rest(on) {
+        this.resting = on;
     }
 
     /**
@@ -250,7 +257,9 @@ export class Dino extends Container {
                     this._runT -= period;
                     this._runFrame = 1 - this._runFrame;
                 }
-                if (this.ducking) {
+                if (this.resting) {
+                    this._pose('dinoSit');
+                } else if (this.ducking) {
                     this._pose(this._runFrame === 0 ? 'dinoDuckA' : 'dinoDuckB');
                 } else {
                     this._roarT += dt;

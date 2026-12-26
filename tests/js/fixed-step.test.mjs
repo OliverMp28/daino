@@ -16,10 +16,11 @@ import { createFixedStepper } from '../../resources/js/game/systems/fixedStep.js
 import { createInputTimeline, songTimeOfEvent } from '../../resources/js/game/systems/inputTimeline.js';
 import { createSpawner } from '../../resources/js/game/systems/spawner.js';
 import {
-    applyInput, bodyFigure, bodyHitbox, bodyState, enterMode, integrateBody, settlePosture,
+    applyInput, bodyFigure, bodyHitbox, bodyState, integrateBody,
 } from '../../resources/js/game/systems/physics.js';
 import { MAX_PHYSICS_CATCHUP_S, PHYSICS_STEP_S } from '../../resources/js/game/config.js';
 import { buildChart } from '../../resources/js/game/levels/charter.js';
+import { createRunStep } from '../../resources/js/game/systems/runStep.js';
 import { speedProfileOf } from '../../resources/js/game/systems/speedProfile.js';
 import { toSimHolds, toSimModes, toSimObstacles } from '../../resources/js/game/systems/playability.js';
 import { virtualPlayerScript } from '../../resources/js/game/systems/virtualPlayer.js';
@@ -90,9 +91,9 @@ function playLikeTheGame(chart, frameMs) {
     const spawner = fakeSpawner(chart);
     const body = bodyState(GROUND);
     const stepper = createFixedStepper({ stepS: PHYSICS_STEP_S, maxCatchUpS: MAX_PHYSICS_CATCHUP_S });
-    const box = { x: 0, y: 0, w: 0, h: 0 };
+    const read = [];
+    const run = createRunStep({ body, world: spawner, changes: modes, drain: (_t, apply) => { while (read.length > 0) apply(read.shift()); } });
     let next = 0;
-    let modeIdx = 0;
     let songTime = 0;
     let frame = 0;
     const end = chart.audio.durationSec;
@@ -101,16 +102,13 @@ function playLikeTheGame(chart, frameMs) {
         songTime += frameMs(frame++) / 1000;
 
         // Entrada del jugador (entre frames, como los eventos de teclado).
-        while (next < script.length && script[next].at <= songTime) applyInput(body, script[next++].input);
+        while (next < script.length && script[next].at <= songTime) read.push(script[next++].input);
 
-        // Igual que GameSession: física a paso fijo (portales en su instante), luego el spawner.
+        // El mismo paso que la partida (systems/runStep.js), luego el spawner.
         let hitAt = null;
         stepper.advance(songTime, (t) => {
-            while (modeIdx < modes.length && modes[modeIdx].t <= t) enterMode(body, modes[modeIdx++].mode);
-            integrateBody(body, PHYSICS_STEP_S, GROUND);
-            settlePosture(body, (b, figure) => spawner.collisionAt(b, t, GROUND, figure) !== null);
-            spawner.strikeAt(body, t);
-            if (spawner.collisionAt(bodyHitbox(body, box), t, GROUND, bodyFigure(body)) !== null || hits(box, t)) { hitAt = t; return true; }
+            run.step(t, GROUND);
+            if (spawner.collisionAt(run.box, t, GROUND, bodyFigure(body)) !== null || hits(run.box, t)) { hitAt = t; return true; }
             return false;
         });
         if (hitAt !== null) return { ok: false, at: hitAt };
@@ -221,9 +219,8 @@ function runWithTimestampedInputs(chart, frameMs) {
     const body = bodyState(GROUND);
     const stepper = createFixedStepper({ stepS: PHYSICS_STEP_S, maxCatchUpS: MAX_PHYSICS_CATCHUP_S });
     const inputs = createInputTimeline();
-    const box = { x: 0, y: 0, w: 0, h: 0 };
+    const run = createRunStep({ body, world: spawner, changes: modes, drain: (t, apply) => inputs.drainUntil(t, apply) });
     let next = 0;
-    let modeIdx = 0;
     let songTime = 0;
     let frame = 0;
     while (songTime < chart.audio.durationSec) {
@@ -235,12 +232,8 @@ function runWithTimestampedInputs(chart, frameMs) {
         }
         let hit = false;
         stepper.advance(songTime, (t) => {
-            while (modeIdx < modes.length && modes[modeIdx].t <= t) enterMode(body, modes[modeIdx++].mode);
-            inputs.drainUntil(t, (a) => applyInput(body, a));
-            integrateBody(body, PHYSICS_STEP_S, GROUND);
-            settlePosture(body, (b, figure) => spawner.collisionAt(b, t, GROUND, figure) !== null);
-            spawner.strikeAt(body, t);
-            if (spawner.collisionAt(bodyHitbox(body, box), t, GROUND, bodyFigure(body)) !== null || hits(box, t)) { hit = true; return true; }
+            run.step(t, GROUND);
+            if (spawner.collisionAt(run.box, t, GROUND, bodyFigure(body)) !== null || hits(run.box, t)) { hit = true; return true; }
             return false;
         });
         if (hit) return false;

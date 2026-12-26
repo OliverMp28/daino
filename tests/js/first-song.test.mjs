@@ -3,20 +3,20 @@
 //
 // Se mira con la canción entera, fotograma a fotograma y sin navegador: lo que tiene que
 // cumplirse es que nadie aparezca de la nada, que se vea a quien hay que ver y que el juego
-// siga siendo justo.
+// siga siendo justo. El último tramo, en finale.test.mjs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { KIN } from '../../resources/js/game/assets/kin.js';
-import { CREW, CREW_MOVE, arrivalSpots, createCrewWalk } from '../../resources/js/game/entities/scenery/crewPlan.js';
+import { CREW, createCrewWalk } from '../../resources/js/game/entities/scenery/crewPlan.js';
 import { VALLEY_LAND } from '../../resources/js/game/entities/scenery/valleyPlan.js';
 import { normalizeChart } from '../../resources/js/game/levels/chartFormat.js';
 import { SCENES, SELECTABLE_SCENES, sceneCycle } from '../../resources/js/game/scenes/registry.js';
 import { planRifts, riftAt, riftScenesOf, riftSong } from '../../resources/js/game/scenes/rifts.js';
 import { planSky } from '../../resources/js/game/scenes/skyClock.js';
-import { playEndSec } from '../../resources/js/game/systems/runEnd.js';
+import { levelEndSec } from '../../resources/js/game/scenes/stories/index.js';
 import { STORY_CALL, createStoryCalls, planStoryCalls } from '../../resources/js/game/systems/storyCalls.js';
 import { COVER, renderCover } from '../../resources/js/ui/pixel/cover.js';
 import { RUN_ACTION, endingText, runPanelView } from '../../resources/js/ui/runPanelModel.js';
@@ -24,8 +24,8 @@ import { RUN_ACTION, endingText, runPanelView } from '../../resources/js/ui/runP
 const read = (p) => JSON.parse(readFileSync(new URL(`../../database/seeds/official/${p}`, import.meta.url)));
 const baked = read('baked/first-song.json');
 const chart = normalizeChart(baked.chart).chart;
-const D = playEndSec(chart, baked.audio.durationSec);
 const SCENE = SCENES['first-song'];
+const D = levelEndSec(chart, baked.audio.durationSec, SCENE);
 const song = riftSong(chart, D);
 const sky = planSky(song, sceneCycle(SCENE));
 const at = Object.fromEntries(sky.story.moments.map((m) => [m.id, m.t]));
@@ -35,9 +35,8 @@ const W = 747;
 const FLOW = 480 * 0.03;
 
 /** La canción entera a 60 fotogramas; `see` mira cada uno. */
-function watch({ guests = 0, W: width = W, trips = rifts, see = () => {} } = {}) {
+function watch({ W: width = W, trips = rifts, see = () => {} } = {}) {
     const walk = createCrewWalk({ beats: SCENE.story.moments.map(({ id, hour }) => ({ id, hour: sky.story.moments.find((m) => m.id === id).hour ?? hour })), halfW: 32 });
-    walk.setGuests(guests);
     const calls = createStoryCalls(planStoryCalls(sky.story.callers, chart.music.beats, chart.music.beatPeriodS));
     for (let i = 0; i / 60 < D; i++) {
         const t = i / 60;
@@ -108,13 +107,14 @@ test('cada llamada, con los golpes de la canción, y contestada antes de irse de
     assert.equal(new Set(planStoryCalls([{ t: 5, who: 'ice' }], [])[0].notes).size, 4);
 });
 
-test('quienes corren: nadie aparece de la nada, se van con el golpe y vuelven los cuatro', () => {
+test('quienes corren: nadie aparece de la nada, se van con el golpe y quien da su luz se queda', () => {
     for (const width of [640, W, 980]) {
         const last = new Map();
+        const gave = new Set();
         let wasAway = false;
-        watch({ guests: 9, W: width, see: (t, walk, away) => {
+        watch({ W: width, see: (t, walk, away) => {
             if (away) { wasAway = true; return; }
-            for (const r of [...walk.crew, ...walk.guests]) {
+            for (const r of walk.crew) {
                 const shown = r.state !== 'gone' && r.x > -20 && r.x < width + 20;
                 const before = last.get(r.who);
                 // Al volver a casa se los encuentra ya en su sitio: detrás de la raja no se veía.
@@ -122,45 +122,41 @@ test('quienes corren: nadie aparece de la nada, se van con el golpe y vuelven lo
                     assert.ok(before.shown ? Math.abs(r.x - before.x) < 8 : r.x < 24 || r.x > width - 24, `${r.who} aparece en ${r.x.toFixed(0)} a los ${t.toFixed(2)}`);
                 }
                 if (!shown && before?.shown && !wasAway) assert.ok(before.x < 0 || before.x > width, `${r.who} se esfuma a los ${t.toFixed(2)}`);
+                if (r.state === 'stays') {
+                    gave.add(r.who);
+                    assert.ok(!r.lit && r.coldS !== null, `${r.who} ya no lleva su luz`);
+                }
                 last.set(r.who, { shown, x: r.x });
             }
             wasAway = false;
             if (t > 3 && t < at.fell) assert.ok(walk.crew.every((r) => r.state === 'along'), 'de día corren los cinco');
             if (t > at.alone && t < at.ember) assert.ok(walk.crew.every((r) => r.state === 'gone'), 'a solas');
-            if (t > at.all) assert.ok(walk.crew.every((r) => r.state === 'along' && r.lit && r.x > 0 && r.x < width), `los cuatro, a los ${t.toFixed(1)}`);
+            if (t > at.back) assert.ok(walk.crew.every((r) => r.state === 'gone'), `nadie más en la orilla, a los ${t.toFixed(1)}`);
         } });
+        // A los otros tres se les encuentra en su era (scenery/Kin.js).
+        assert.deepEqual([...gave], ['prehistory']);
     }
 });
 
 test('donde el equipo no llega no se viaja, y cada quien viene a casa a su hora', () => {
     const plan = planStoryCalls(sky.story.callers, chart.music.beats, chart.music.beatPeriodS);
     const last = new Map();
+    const gave = new Set();
     watch({ trips: [], see: (t, walk, away) => {
         assert.equal(away, false);
         for (const r of walk.crew) {
             const shown = r.state !== 'gone' && r.x > -20 && r.x < W + 20;
             const before = last.get(r.who);
             if (shown && before !== undefined) assert.ok(before.shown ? Math.abs(r.x - before.x) < 8 : r.x < 24 || r.x > W - 24, `${r.who} aparece en ${r.x.toFixed(0)} a los ${t.toFixed(2)}`);
+            if (r.state === 'stays') gave.add(r.who);
             last.set(r.who, { shown, x: r.x });
         }
-        // Cuando enciende sus luces ya se le ve, y después no se va.
+        // Cuando enciende sus luces ya se le ve, y hasta que se le contesta no se va.
         plan.forEach((c, i) => {
-            if (t > c.notes[0] && t < D) assert.ok(last.get(CREW[i]).shown, `${c.who} no está a los ${t.toFixed(1)}`);
+            if (t > c.notes[0] && t < c.answerT) assert.ok(last.get(CREW[i]).shown && walk.crew[i].lit, `${c.who} no está a los ${t.toFixed(1)}`);
         });
     } });
-});
-
-test('quienes llegan al alba: tantos como haya habido, y si no ha habido nadie, nadie', () => {
-    const alone = watch({ guests: 0 });
-    assert.equal(alone.guests.length, 0);
-    const crowd = watch({ guests: 40, see: (t, walk) => { if (t < at.dawn) assert.ok(walk.guests.every((r) => r.state === 'gone'), 'antes del alba no hay nadie'); } });
-    assert.equal(crowd.guests.length, CREW_MOVE.arrivals, 'los que caben');
-    for (const r of crowd.guests) assert.ok(r.state === 'along' && r.x > 0 && r.x < W, `${r.who} se queda por el camino: ${r.state}`);
-    // Repartidos: ninguno encima de otro ni de los cuatro.
-    const spots = arrivalSpots(CREW_MOVE.arrivals);
-    const [a, b] = [CREW_MOVE.spots[0], CREW_MOVE.spots.at(-1)];
-    for (const s of spots) assert.ok(s >= CREW_MOVE.from - 1e-9 && s <= CREW_MOVE.to + 1e-9 && (s < a || s > b), `${s}`);
-    for (let i = 0; i < spots.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.abs(spots[i] - spots[j]) > 0.02, `${i} y ${j} en el mismo sitio`);
+    assert.deepEqual([...gave], CREW, 'los cuatro se quedan atrás');
 });
 
 test('practicando desde la mitad de un momento, quien ya estaba está', () => {
@@ -168,10 +164,11 @@ test('practicando desde la mitad de un momento, quien ya estaba está', () => {
         const walk = createCrewWalk({ beats: SCENE.story.moments.map(({ id }) => ({ id, hour: sky.story.moments.find((m) => m.id === id).hour })), halfW: 32 });
         walk.setMet(met);
         walk.advance(sky.hourAt(t), 1 / 60, { W, flow: FLOW });
-        return walk.crew.filter((r) => r.state === 'along').map((r) => r.who);
+        return walk.crew.filter((r) => r.state === 'stays').map((r) => r.who);
     };
-    assert.deepEqual(start(at.root + 8, CREW), CREW);
-    assert.deepEqual(start(at.root, CREW.slice(0, 3)), CREW.slice(0, 3), 'quien aún tiene que llegar, no');
+    assert.deepEqual(start(at.root + 8, CREW), ['prehistory'], 'quien acaba de darle su luz');
+    assert.deepEqual(start(at.root, CREW.slice(0, 3)), [], 'quien aún tiene que llegar, no');
+    assert.deepEqual(start(at.back + 1, CREW), []);
 });
 
 test('con movimiento reducido cada uno está donde toca, quieto', () => {
@@ -179,9 +176,9 @@ test('con movimiento reducido cada uno está donde toca, quieto', () => {
     walk.advance(sky.hourAt(at.alone + 3), 0, { W, flow: 0, still: true });
     assert.ok(walk.crew.every((r) => r.state === 'gone'));
     walk.advance(sky.hourAt(at.tide + 2), 0, { W, flow: 0, still: true });
-    assert.deepEqual(walk.crew.map((r) => r.state), ['along', 'along', 'gone', 'gone'], 'a quien llama se le ve');
-    walk.advance(sky.hourAt(at.all + 3), 0, { W, flow: 0, still: true });
-    assert.ok(walk.crew.every((r) => r.state === 'along' && r.lit));
+    assert.deepEqual(walk.crew.map((r) => r.state), ['gone', 'stays', 'gone', 'gone'], 'a quien llama se le ve');
+    walk.advance(sky.hourAt(at.back + 3), 0, { W, flow: 0, still: true });
+    assert.ok(walk.crew.every((r) => r.state === 'gone'));
 });
 
 test('la vista, libre: en las eras por las que pasa, al llegar; y en la orilla, cuando corren', () => {
@@ -193,7 +190,7 @@ test('la vista, libre: en las eras por las que pasa, al llegar; y en la orilla, 
     assert.ok(usual.length > 0 && usual.every((r) => r.clear !== true));
     for (const l of SCENE.layers.filter((x) => x.type === 'valley' && VALLEY_LAND.lanes[x.params.lane].yields)) {
         const open = (h) => l.params.open.some(([a, b]) => h >= a && h <= b);
-        for (const id of ['shadow', 'fell', 'ember', 'tide', 'spark', 'root', 'all', 'call', 'sunrise', 'dawn', 'end']) assert.ok(open(sky.story.moments.find((m) => m.id === id).hour), `${l.id} tapa ${id}`);
+        for (const id of ['shadow', 'fell', 'ember', 'tide', 'spark', 'root', 'all', 'back', 'call', 'sunrise', 'dawn', 'end']) assert.ok(open(sky.story.moments.find((m) => m.id === id).hour), `${l.id} tapa ${id}`);
     }
     // El valle de siempre no cambia.
     for (const l of SCENES.valley.layers.filter((x) => x.type === 'valley')) assert.equal(l.params.open, undefined);
@@ -223,19 +220,19 @@ test('su portada enseña a los cuatro, cada uno de su color', () => {
     assert.equal(new Set(Object.values(KIN).map((k) => k.inks.W)).size, 4);
 });
 
-test('el panel del final dice la verdad: cuántos han llegado, y si el tuyo va a salir', () => {
-    assert.match(endingText({ total: 0, signedIn: true }), /^Nadie más ha llegado aún/);
+test('el panel del final dice la verdad: cuántos habían llegado, y si el tuyo se queda', () => {
+    assert.match(endingText({ total: 0, signedIn: true }), /Nadie había llegado antes/);
     assert.match(endingText({ total: 1, signedIn: true }), /otra persona/);
-    assert.match(endingText({ total: 27, signedIn: true }), /otras 27 personas/);
-    // Sin conexión no se sabe, y no se dice.
-    assert.doesNotMatch(endingText({ total: null, signedIn: true }), /Nadie|personas/);
+    assert.match(endingText({ total: 27, signedIn: true }), /ya van 27/);
+    // Sin conexión no se sabe, y no se dice; tampoco se promete nada.
+    assert.doesNotMatch(endingText({ total: null, signedIn: true }), /Nadie|personas|El tuyo/);
     assert.match(endingText({ total: 3, signedIn: false }), /Juégalo con tu cuenta/);
     const run = { mode: 'results', percentage: 100, points: 100, reachedSec: 199, durationSec: 199, attempt: 1, previousBest: null, title: 'x', sections: [], ending: { total: 2, signedIn: true } };
     const win = runPanelView({ ...run, kind: 'win' });
     assert.equal(win.heading, 'Otra vez cinco');
-    assert.match(win.note, /otras 2 personas/);
+    assert.match(win.note, /ya van 2/);
     assert.ok(!win.secondary.some((b) => b.action === RUN_ACTION.DARE));
     // Quien se cae a mitad no se entera de cómo acaba.
     const fell = runPanelView({ ...run, kind: 'collision', percentage: 40 });
-    assert.doesNotMatch(`${fell.heading} ${fell.note ?? ''}`, /cinco|personas/);
+    assert.doesNotMatch(`${fell.heading} ${fell.note ?? ''}`, /cinco|personas|fuego/);
 });

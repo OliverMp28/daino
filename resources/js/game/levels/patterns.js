@@ -53,7 +53,7 @@ const MODE_INTRO_GAP_S = MODE_RULES.introGapS;
  * tras el playtest de la 6b):
  *
  *   salto → salto        0.68 (±40) · 0.70 (±47) · 0.71 (±55) · 0.73 (±65) · 0.76 (±80) s, sin depender de la velocidad
- *   salto → agachado     0.48 a 300 px/s · 0.26-0.30 a 600 · 0.23-0.27 a 900 · 0.22-0.26 a 1100 (fast-fall + agachado)
+ *   salto → agachado     0.53 a 350 px/s · 0.48 a 550 · 0.45 a 736 · 0.42 a 1000 (agachándose al pisar)
  *   agachado → salto     0.60-0.64 a 300 px/s · 0.50-0.54 a 600 · 0.46-0.50 a 1100
  *   agachado → agachado  0.06-0.17 s (se sigue agachado)
  *   inversión → inversión (suelo, techo, suelo…) 0.27-0.30 a 300 px/s · 0.22-0.26 a 450 · 0.21-0.26 a 600-1100
@@ -61,7 +61,11 @@ const MODE_INTRO_GAP_S = MODE_RULES.introGapS;
  *                        que sin el anillo no se salva: suelto desde ~0.24 s, hilera de 88-288 antes);
  *                        la ventana del charter se queda en 0.66 (a 0.72 el Dino roza el aro al aterrizar)
  *   anillo → salto       0.74 (±40) · 0.75 (±47) · 0.77 (±55) s, sin depender de la velocidad
- *   anillo → agachado    0.51 a 350 px/s · 0.41 a 500 · 0.36 a 650 · 0.30-0.32 a 800-1100
+ *   anillo → agachado    0.62 a 350 px/s · 0.56 a 550 · 0.54 a 736 · 0.52 a 1000 (agachándose al pisar, ±40)
+ *
+ * Agacharse se mide para quien espera a pisar el suelo (charter 19). Con ↓ en el aire se cae
+ * antes y cabía a la mitad, pero eso no se lo enseña nadie a quien juega: un ptero medio
+ * segundo después de un doble salto parecía imposible. Sigue valiendo, y ya nunca hace falta.
  *
  * Las fórmulas quedan por ENCIMA de lo medido en todo el rango (margen de
  * 0-80 ms): el validador final comprueba cada chart de verdad, así que aquí
@@ -69,14 +73,15 @@ const MODE_INTRO_GAP_S = MODE_RULES.introGapS;
  */
 export const PAIR_GAP = Object.freeze({
     jumpJump: (_speed, tol) => 0.61 + 2 * tol,
-    jumpDuck: (speed, tol) => 150 / speed + tol + 0.05,
+    /** De Normal para abajo cabe también para quien deja pulsado el salto, que tarda 75 ms más en caer. */
+    jumpDuck: (speed, tol) => 0.375 + 58 / speed + (tol > 0.05 ? 0.075 : 0),
     duckJump: (speed, tol) => 0.40 + 55 / speed + 0.9 * tol,
     duckDuck: (_speed, tol) => 0.20 + tol,
     flipFlip: (speed, tol) => 0.16 + 1.2 * tol + 36 / speed,
     /** Ventana entre un salto y su anillo (el anillo no cabe sin el Dino en el aire). */
     jumpRing: Object.freeze({ min: (_speed, _tol) => 0.15, max: (_speed, _tol) => 0.66 }),
     ringJump: (_speed, tol) => 0.67 + 2 * tol,
-    ringDuck: (speed, tol) => 0.2 + 110 / speed + tol,
+    ringDuck: (speed, tol) => 0.425 + 58 / speed + tol,
     // Romper un muro no cansa: solo hay que poder soltar y volver a pulsar (T13).
     chargeCharge: (_speed, tol) => 0.12 + 2 * tol,
     // Devolver una roca tampoco (T16).

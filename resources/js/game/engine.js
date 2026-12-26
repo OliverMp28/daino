@@ -608,7 +608,7 @@ function tick(ticker) {
 
     // Scenery: vivo salvo reduced motion o presupuesto que lo congele
     // (LOADING, PAUSED, modal abierto).
-    if (!REDUCED_MOTION && budget.sceneryAnimated) {
+    if (!REDUCED_MOTION && budget.sceneryAnimated && !worldHeld) {
         scenery.tick(dt, worldSpeed);
         speedLines?.tick(dt, worldSpeed);
     }
@@ -854,16 +854,17 @@ const onScreen = (x, y) => ({ x: (x * view.scale) / view.screenWidth, y: (y * vi
 /**
  * El Silencio se come el mundo desde un punto (en unidades de mundo). Lo que se juega se
  * queda en la foto; las chispas y el HUD siguen por encima.
+ * @param {{ lengthS?: number }} [o]  Lo que tarda en llegar a todo.
  * @returns {boolean} false si aquí no hay velo (movimiento reducido).
  */
-export function silenceWorld(x, y) {
+export function silenceWorld(x, y, { lengthS = ASHEN_S } = {}) {
     if (veil === null || view === null) return false;
     pendingOpen = null;
     veil.clear();
     photographCrash();
     app.stage.addChildAt(veil.view, app.stage.getChildIndex(burstRoot));
     veil.view.position.set(0, 0);
-    veil.start({ kind: 'ashen', ...onScreen(x, y), lengthS: ASHEN_S });
+    veil.start({ kind: 'ashen', ...onScreen(x, y), lengthS });
     showWorld(false);
     return true;
 }
@@ -1278,23 +1279,28 @@ export function setCompany(on) {
     scenery?.setCompany(on);
 }
 
-/** Se ha contestado a quien llamaba, o se le ha dejado pasar. @param {boolean} heard */
-export function endCall(heard) {
-    scenery?.endCall(heard);
+/** Se ha contestado a quien llamaba, o se le ha dejado pasar. @param {boolean} heard @param {boolean} [stays]  Da su luz y se queda. */
+export function endCall(heard, stays = false) {
+    scenery?.endCall(heard, stays);
 }
+
+/** Quienes corren al lado de Daino al final de su historia (T21.5): en casa, no en otra era. */
+export function getPack() {
+    return (rift?.near ?? scenery)?.pack ?? null;
+}
+
+/** El mundo se detiene, o vuelve a andar: ni el fuego se mueve (T21.5). */
+export function holdWorld(on) {
+    worldHeld = on;
+    // Con menos movimiento no hay velo que lo ponga gris: se apaga, sin más.
+    if (veil === null) scenery?.setAshen(on);
+}
+let worldHeld = false;
 
 /** Empieza o acaba un intento: no hay nadie llamando. */
 export function clearCall() {
     for (const s of sceneries()) s.clearCall();
 }
-
-/** Dónde está el sol, en unidades de mundo. */
-export function getSunSpot() {
-    sunSpot.x = skyState.sun.pos[0] * view.width;
-    sunSpot.y = skyState.sun.pos[1] * (view.groundY - scene.horizonRise);
-    return sunSpot;
-}
-const sunSpot = { x: 0, y: 0 };
 
 /** De dónde sale esa llamada, o null si no se ve a nadie. */
 export function getCallSpot() {
@@ -1320,12 +1326,13 @@ function getApi() {
         callWorld,
         setMet,
         endCall,
+        getPack,
+        holdWorld,
         clearCall,
         getCallSpot,
         setFallen,
         setArrivals,
         setCompany,
-        getSunSpot,
         setMenuSky,
         restDino,
         silenceWorld,

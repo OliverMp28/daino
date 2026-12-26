@@ -510,6 +510,20 @@ body[data-app-state="PAUSED"] .daino-hud__caption {
     opacity: 0;
 }
 
+/* Ya no hay nada que contar (T21.5): solo quedan la pausa y lo que se lee. Se va en tres saltos
+   y sin transición: una de opacidad pide capa nueva en plena carrera (100 ms sin fotograma). */
+.daino-hud[data-quiet="1"] .daino-hud__top {
+    opacity: 0.6;
+}
+
+.daino-hud[data-quiet="2"] .daino-hud__top {
+    opacity: 0.25;
+}
+
+.daino-hud[data-quiet="3"] .daino-hud__top {
+    visibility: hidden;
+}
+
 /* ----- Pantallas pequeñas ----- */
 
 @media (max-width: 640px) {
