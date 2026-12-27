@@ -58,6 +58,7 @@ def assemble(piece, out, drive):
         y = master(total, drive=drive)[n:2 * n]
     else:
         y = master(total, drive=drive)
+    y = y[int(PIECES[piece].skip * 60 / info['bpm'] * SR):]
     sf.write(Path(out) / f'{piece}.wav', y.astype(np.float32), SR, subtype='PCM_24')
     (Path(out) / f'{piece}.json').write_text(json.dumps({
         'bpm': info['bpm'], 'bars': info['bars'], 'parts': PIECES[piece].parts, 'score': score}), encoding='utf-8')

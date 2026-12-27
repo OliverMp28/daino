@@ -4,26 +4,24 @@
 //
 // Va por delante del suelo y detrás de todo lo que se juega.
 //
-// Coste: un sprite por cabeza con sus posturas en una sola textura, y unas pocas chispas. Hasta
-// que hacen falta no se pinta nada.
+// Coste: un sprite por cabeza con sus posturas en una sola textura, otro con su filo a contraluz, y
+// unas pocas chispas. Hasta que hacen falta no se pinta nada.
 
 import { Container, Sprite } from 'pixi.js';
 import { PIXEL_SCALE } from '../../config.js';
-import { KIN, KIN_LIGHT, kinRows, outlinedRows } from '../../assets/kin.js';
-import { dressedRows } from '../../assets/outfits.js';
-import { OUTLINE_INK } from '../../assets/palette.js';
-import { artSheet, outlinedTexture, packTextures } from '../../assets/pixelart.js';
-import { SPRITES } from '../../assets/sprites.js';
-import { stoneRows } from '../../assets/stone.js';
+import { outlinedRows } from '../../assets/kin.js';
+import { artSheet } from '../../assets/pixelart.js';
 import { rgbToNumber } from '../../scenes/color.js';
 import { FIRE_FRAMES } from './hearthArt.js';
-import { FLICKER_S, GLOW, HALO, HOLD, LIGHTS, NIGHT_TINT } from './Kin.js';
+import { FLICKER_S, GLOW, HOLD, NIGHT_TINT } from './Kin.js';
+import { kinSheet, lookSheet, shaded } from './packArt.js';
 import { PACK, campAt, createPackWalk } from './packPlan.js';
 
-const POSES = Object.freeze({ a: 'dinoRunA', b: 'dinoRunB', air: 'dinoJump', sit: 'dinoSit', sing: 'dinoRoarA' });
 const HALF_W = 13 * PIXEL_SCALE;
 /** Los de atrás, más apagados: se ve a quién hay que ver. */
 const ROW_TINT = Object.freeze([[1, 1, 1], [0.84, 0.88, 0.96], [0.66, 0.72, 0.86]]);
+/** Y lo que se les ve el filo a contraluz. */
+const RIM = Object.freeze([1, 0.8, 0.55]);
 /** Lo que brilla la luz de cada uno: de noche, de día, y al cantar. */
 const SHINE = Object.freeze({ night: 0.4, day: 0.16, sing: 0.42, size: 0.8 });
 /** Las celdas del fuego son más grandes: se tiene que ver desde lejos. */
@@ -35,30 +33,6 @@ const FIRE_HALO = Object.freeze(Array.from({ length: 81 }, (_, y) => Array.from(
     return v < 0.5 ? '.' : v < 1.5 ? 'q' : v < 2.5 ? 'o' : 'O';
 }).join('')));
 const EMBERS = Object.freeze({ count: 14, everyS: 0.16, lifeS: 1.7, rise: 150, drift: 26 });
-
-const sheets = new Map();
-/** Las posturas de un Dino con su color y su ropa, de carne y de piedra, en una textura. */
-function lookSheet({ skin, outfit }) {
-    const key = `${skin}/${outfit ?? ''}`;
-    if (!sheets.has(key)) {
-        const drawn = Object.entries(POSES).flatMap(([k, pose]) => {
-            const rows = dressedRows(pose, SPRITES[pose], outfit);
-            return [
-                [k, outlinedTexture(`${pose}/${outfit ?? ''}`, rows, OUTLINE_INK, skin)],
-                [`${k}Stone`, outlinedTexture(`stone:${pose}/${outfit ?? ''}`, stoneRows(rows), OUTLINE_INK)],
-            ];
-        });
-        sheets.set(key, packTextures(Object.fromEntries(drawn)));
-    }
-    return sheets.get(key);
-}
-const kinSheet = (who) => artSheet(`scene:pack:${who}`, {
-    ...Object.fromEntries(Object.entries(POSES).flatMap(([k, pose]) => {
-        const rows = kinRows(who, pose);
-        return [[k, outlinedRows(rows)], [`${k}Stone`, outlinedRows(stoneRows(rows))]];
-    })),
-    light0: outlinedRows(LIGHTS[KIN[who].light][0]), light1: outlinedRows(LIGHTS[KIN[who].light][1]), halo: HALO,
-});
 
 /**
  * @param {{ id: string, params: { who: ReadonlyArray<string> } }} def  Los cuatro, en su orden.
@@ -99,7 +73,7 @@ export function createPackLayer(def, view) {
             halo.tint = GLOW;
             halo.blendMode = 'add';
         }
-        return { r, art, halo, body: make(row, art.a), light: r.kind === 'friend' ? make(row, art.light0) : null, flash: 0 };
+        return { r, art, halo, body: make(row, art.a), rim: make(row, art.aRim), light: r.kind === 'friend' ? make(row, art.light0) : null, flash: 0 };
     };
     const friends = walk.friends.map((r) => nodeOf(r, kinSheet(r.who)));
     let mine = [];
@@ -110,25 +84,32 @@ export function createPackLayer(def, view) {
     let night = 0;
     /** Todos de gris y el fuego apagado: así se para el mundo con movimiento reducido. */
     let ashen = false;
+    /** Cuánto tienen el sol detrás, de 0 a 1. */
+    let backlit = 0;
     let tints = [0xffffff, 0xffffff, 0xffffff];
+    const dye = () => {
+        tints = ROW_TINT.map((row) => rgbToNumber(shaded(NIGHT_TINT.map((c, i) => row[i] * (1 + (c - 1) * night)), backlit)));
+        for (const { body, r } of all()) body.tint = tints[r.row];
+    };
 
     const all = () => [...friends, ...mine, ...seated];
     const poseOf = (r) => (r.state === 'thrown' || r.hop > 8 ? 'air' : r.sings ? 'sing' : r.sat ? 'sit' : r.moving ? (r.stride < 1 ? 'a' : 'b') : 'a');
 
     function hide(node) {
         if (node.body.alpha === 0) return;
-        node.body.alpha = 0;
+        node.body.alpha = node.rim.alpha = 0;
         if (node.halo !== null) node.halo.alpha = node.light.alpha = 0;
     }
 
     function draw(dt) {
         for (const node of all()) {
-            const { r, art, body, halo, light } = node;
+            const { r, art, body, rim, halo, light } = node;
             if (r.state === 'gone' || r.x < -120 || r.x > W + 120) {
                 hide(node);
                 continue;
             }
-            const tex = art[`${poseOf(r)}${r.warm && !ashen ? '' : 'Stone'}`];
+            const pose = poseOf(r);
+            const tex = art[`${pose}${r.warm && !ashen ? '' : 'Stone'}`];
             if (body.texture !== tex) body.texture = tex;
             const up = r.y + r.hop + (r.state === 'thrown' ? 0 : PACK.rowUp[r.row]);
             const spun = r.spin !== 0;
@@ -141,6 +122,13 @@ export function createPackLayer(def, view) {
             // Por el aire se le tiene que ver: el gris, a plena luz.
             body.tint = r.state === 'thrown' ? 0xffffff : tints[r.row];
             body.alpha = 1;
+            rim.alpha = spun || ashen ? 0 : backlit * RIM[r.row];
+            if (rim.alpha > 0) {
+                const edge = art[`${pose}${r.face > 0 ? 'Rim' : 'RimL'}`];
+                if (rim.texture !== edge) rim.texture = edge;
+                rim.scale.x = body.scale.x;
+                rim.position.copyFrom(body.position);
+            }
             if (halo === null) continue;
             const on = r.warm && !spun && !ashen ? 1 : 0;
             node.flash = view.still ? 0 : Math.max(0, node.flash - dt / 0.5);
@@ -148,7 +136,7 @@ export function createPackLayer(def, view) {
             halo.alpha = on * (SHINE.day + (SHINE.night - SHINE.day) * night + SHINE.sing * node.flash);
             if (on === 0) continue;
             light.texture = art[Math.floor(clock / FLICKER_S + r.i) % 2 === 0 || view.still ? 'light0' : 'light1'];
-            const low = poseOf(r) === 'sit' ? 3 : 0;
+            const low = pose === 'sit' ? 3 : 0;
             light.position.set(x + r.face * HOLD.x * PIXEL_SCALE, y - PIXEL_SCALE - (HOLD.up - low) * PIXEL_SCALE);
             halo.position.set(light.x, light.y - 5 * PIXEL_SCALE);
             halo.scale.set(PIXEL_SCALE * (SHINE.size + 0.5 * node.flash));
@@ -190,7 +178,10 @@ export function createPackLayer(def, view) {
     }
 
     const seat = (list, looks) => {
-        for (const n of list) n.body.destroy();
+        for (const n of list) {
+            n.body.destroy();
+            n.rim.destroy();
+        }
         return (r) => r.map((m, i) => {
             const node = nodeOf(m, lookSheet(looks[i % looks.length]));
             node.body.tint = tints[m.row];
@@ -205,6 +196,7 @@ export function createPackLayer(def, view) {
             lit = false;
             burning = 0;
             for (const n of friends) n.flash = 0;
+            for (const row of rows) row.alpha = 1;
             draw(0);
         },
         /** Cuántos salen además de los cuatro, y cómo son. @param {number} count @param {Array<{ skin: string, outfit: string | null }>} looks */
@@ -241,14 +233,22 @@ export function createPackLayer(def, view) {
             node.r.sings = on;
             if (on) walk.hopOne(node.r, 1);
         },
-        /** Todos a la vez. */
+        /** Todos a la vez, donde estén. */
         singAll(on) {
             for (const n of all()) n.r.sings = on;
         },
-        /** La cabeza de cada uno, los cuatro primero y cada uno con su color. @param {{ x: number, y: number }} first */
-        heads(first) {
-            const seen = all().filter(({ r }) => r.state !== 'gone' && r.x > -20 && r.x < W + 20);
-            return [first, ...seen.map(({ r }) => ({ x: r.x + r.face * 20, y: groundY - PACK.rowUp[r.row] - 78, ...(r.kind === 'friend' ? { tint: KIN_LIGHT[r.who] } : {}) }))];
+        /** Se van todos, por la derecha. */
+        leave: () => walk.leave(),
+        /** Y con movimiento reducido, donde están. @param {number} k  Lo que se les ve todavía. */
+        fade(k) {
+            for (const row of rows) row.alpha = k;
+        },
+        get gone() { return walk.gone; },
+        /** Con el sol detrás. @param {number} k  De 0 a 1. */
+        backlight(k) {
+            if (k === backlit) return;
+            backlit = k;
+            dye();
         },
         flash(name) {
             for (const n of friends) if (name === undefined || n.r.who === name) n.flash = 1;
@@ -279,15 +279,14 @@ export function createPackLayer(def, view) {
         /** @param {ReturnType<import('../../scenes/skyModel.js').createSkyState>} state */
         light(state) {
             night = state.night;
-            tints = ROW_TINT.map((row) => rgbToNumber(NIGHT_TINT.map((c, i) => row[i] * (1 + (c - 1) * night))));
-            for (const { body, r } of all()) body.tint = tints[r.row];
+            dye();
         },
         /** Quienes habían llegado antes que tú: ya están sentados al fuego. @param {Array<{ skin: string, outfit: string | null }>} list */
         setArrivals(list) {
             walk.setSeated(list.length);
             seated = seat(seated, list.length > 0 ? list : [{ skin: 'classic', outfit: null }])(walk.seated);
         },
-        prewarm: () => [...camp.children, ...all().flatMap((n) => [n.body, n.halo, n.light].filter(Boolean))],
+        prewarm: () => [...camp.children, ...all().flatMap((n) => [n.body, n.rim, n.halo, n.light].filter(Boolean))],
         setAshen(on) {
             ashen = on;
             draw(0);

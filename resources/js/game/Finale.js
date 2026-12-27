@@ -6,19 +6,23 @@
 //   el alba     no hay nada que esquivar: por fin se les ve a todos, y el mundo va frenando;
 //   se para     donde hay un fuego. Es la única vez que Daino deja de correr;
 //   la coda     se acaba la canción. No es otra pantalla ni un vídeo: se sigue jugando, con la
-//               única tecla de siempre, y no se puede fallar.
+//               única tecla de siempre, y no se puede fallar;
+//   se van      todos, por la derecha. El último, Daino, cuando lo diga quien juega (T21.6).
 //
-// Quién corre y dónde, en entities/scenery/packPlan.js. Se carga bajo demanda, con su nivel.
+// Quién corre y dónde, en entities/scenery/packPlan.js y crowdPlan.js. Se carga bajo demanda, con
+// su nivel.
 
 import { DINO_SIZE, OBSTACLE_KIND, PHYSICS_STEP_S } from './config.js';
 import { answerChord, callNote } from './audio/motif.js';
+import { rimOf, shaded } from './entities/scenery/packArt.js';
 import { PACK } from './entities/scenery/packPlan.js';
-import { CODA, FINALE, paceAt, planFrees } from './systems/finalePlan.js';
+import { rgbToNumber } from './scenes/color.js';
+import { BACKLIGHT, CODA, FINALE, exitX, paceAt, planFrees } from './systems/finalePlan.js';
 import { BODY_EVENT, integrateBody } from './systems/physics.js';
-import { createConstellation } from './entities/Constellation.js';
 import { keycap } from '../ui/kit.js';
 
 const GOLD = 0xffd24a;
+const DUST = 0xd9a488;
 
 /**
  * @param {object} o
@@ -32,15 +36,16 @@ const GOLD = 0xffd24a;
  * @param {object} o.chart
  * @param {{ count: number, looks: Array<{ skin: string, outfit: string | null }> }} o.mine
  * @param {AudioBuffer | null} o.music   Lo que suena al contestar todos; null, no ha llegado.
+ * @param {AudioBuffer | null} o.farewell  Y al irse él.
  * @param {boolean} o.still         Movimiento reducido.
  * @param {number} o.startAt
- * @param {import('pixi.js').Container} o.layer  Donde se juega.
  * @param {{ from: number, to: number }} o.day  La hora a la que se acaba la canción, y la que llega después.
  * @returns {object | null}         null si el escenario no lo tiene.
  */
-export function createFinale({ engine, audio, hud, dino, lights, callView, bursts, story, def, chart, mine, music, still, startAt, layer, day }) {
+export function createFinale({ engine, audio, hud, dino, lights, callView, bursts, story, def, chart, mine, music, farewell, still, startAt, day }) {
     const pack = engine.getPack?.() ?? null;
     if (pack === null) return null;
+    const crowd = engine.getCrowd?.() ?? null;
     const at = Object.fromEntries(story.moments.map((m) => [m.id, m.t]));
     const bar = (n) => at.call + n * def.barS;
     const beatS = def.barS / 4;
@@ -57,10 +62,24 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
         if (!still) bursts.burst({ x, y, count, color, speedMin: 80, speedMax: 300, gravity: 260, lifeS: 0.6, upBias: 0.4 });
     };
 
-    const figure = createConstellation({ still });
-    layer.addChildAt(figure.container, 0);
+    const smooth = (k) => { const u = Math.max(0, Math.min(1, k)); return u * u * (3 - 2 * u); };
+    /** Cuánto sol tienen detrás, él y los demás. */
+    let shade = -1;
+    function backlight(k) {
+        // A escalones: cambiar el color de todos en cada fotograma no se nota y cuesta.
+        const step = Math.round(k * 24) / 24;
+        if (step === shade) return;
+        shade = step;
+        pack.backlight(step);
+        dino.backlight(step, rgbToNumber(shaded([1, 1, 1], step)), rimOf(dino.outfitId));
+    }
+    backlight(0);
     pack.reset();
-    pack.setMine(Math.min(mine.count, PACK.mine), mine.looks);
+    // Los que no caben a su lado van por la otra orilla.
+    const near = Math.min(mine.count, PACK.mine);
+    pack.setMine(near, mine.looks);
+    crowd?.setCount(mine.count - near, mine.looks.map((l) => l.outfit));
+    crowd?.reset();
     pack.settle({ who: gone.filter((p) => p.who !== null).map((p) => p.who), count: gone.filter((p) => p.who === null).length });
     // Si alguien llegó antes, el fuego ya arde cuando se ve.
     pack.light(pack.seated > 0);
@@ -94,10 +113,12 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
         engine.openWorld?.(x, y, { delayS: 0, lengthS: 0.9 });
         for (const [count, color] of [[18, GOLD], [12, 0xffffff]]) spark(x, y, count, color);
         pack.flash();
-        pack.cheer(x, 2);
     });
     for (const step of [1, 2, 3]) when(at.dawn + (step - 1) * 0.16, () => hud.setQuiet?.(step));
-    when(at.dawn + FINALE.wideS, () => pack.wide());
+    when(at.dawn + FINALE.wideS, () => {
+        pack.wide();
+        crowd?.enter();
+    });
     // Esta vez llama él: cuatro luces vacías en el cielo, y cada quien llena la suya.
     for (let i = 0; i < 4; i++) {
         when(bar(def.calls) + i * beatS, () => {
@@ -133,7 +154,7 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
     const clock = { t: startAt, groundY: 0 };
 
     // ---------- La coda ----------
-    /** @type {null | { s: number, stage: 'grey' | 'waits' | 'sings', notes: number, lastS: number, sungS: number, step: number, said: boolean, sat: boolean, grey: boolean, idle: boolean }} */
+    /** @type {null | { s: number, stage: 'grey' | 'waits' | 'sings' | 'alone' | 'leaves', notes: number, lastS: number, sungS: number, goS: number, step: number, dustT: number, fromX: number, grey: boolean, idle: boolean }} */
     let coda = null;
     let bed = null;
     let hint = null;
@@ -170,23 +191,44 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
         engine.holdWorld?.(false);
         const [x, y] = center();
         engine.openWorld?.(x, y, { delayS: 0, lengthS: CODA.bloomS, all: true });
-        const f = pack.fireSpot();
-        for (const [count, color] of [[26, GOLD], [14, 0xffffff]]) spark(f.x, f.y, count, color);
+        engine.answerWorld?.(4);
         pack.singAll(true);
         pack.flash();
-        pack.cheer(x, 3);
         dino.input('jump');
+    }
+
+    /** Y el último. */
+    function go() {
+        coda.stage = 'leaves';
+        coda.goS = 0;
+        coda.fromX = dino.x;
+        showHint(false);
+        bed?.stop(0.5);
+        bed = farewell === null ? null : audio.playBed(farewell);
+        if (bed === null) audio.sound('bloom', { notes: answerChord() });
+        dino.input('jump');
+    }
+
+    /** Es la única vez que cruza la pantalla. */
+    function runsOff(dt) {
+        const { width } = engine.getView();
+        if (dino.x > width + DINO_SIZE.w) return;
+        dino.x = exitX(coda.goS, { from: coda.fromX, to: width + DINO_SIZE.w * 0.5 });
+        coda.dustT += dt;
+        if (coda.dustT < 0.06 || !dino.grounded) return;
+        coda.dustT = 0;
+        bursts.burst({ x: dino.x + 16, y: clock.groundY - 2, count: 2, color: DUST, speedMin: 20, speedMax: 90, gravity: 200, lifeS: 0.4, upBias: 0.4 });
     }
 
     return {
         /** La hora del cielo mientras dura la coda; null, la de la canción. */
         get hour() {
-            if (coda === null || coda.stage !== 'sings') return null;
-            const k = Math.min(1, coda.sungS / CODA.dayS);
-            return day.from + (day.to - day.from) * k * k * (3 - 2 * k);
+            if (coda === null || coda.sungS === 0) return null;
+            return day.from + (day.to - day.from) * smooth(coda.sungS / CODA.dayS);
         },
         /** Lo de la historia que depende de quién juega. */
-        says: (only) => ({ fallen: mine.count > 0, unfallen: mine.count === 0, arrived: pack.seated > 0, first: pack.seated === 0 })[only] === true,
+        says: (only) => ({ fallen: mine.count > 1, once: mine.count === 1, unfallen: mine.count === 0, arrived: pack.seated > 0, first: pack.seated === 0 })[only] === true,
+        tells: (text) => text.replace('{n}', mine.count.toLocaleString('es-ES')),
         /** ¿Ya ha recogido uno de los cuatro su luz? */
         hasFreed: (who) => gone.some((p) => p.who === who),
         pace: (t) => paceAt(t, times).k,
@@ -219,21 +261,26 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
             }
             const { leftS } = paceAt(t, times);
             if (leftS !== null) pack.nears(leftS * speed);
+            backlight(BACKLIGHT.rest * smooth((t - at.dawn) / BACKLIGHT.inS));
             if (still) pack.arrange();
         },
 
         // ---------- Se acaba la canción ----------
         get inCoda() { return coda !== null; },
         startCoda() {
-            coda = { s: 0, stage: 'grey', notes: 0, lastS: 0, sungS: 0, step: 0, said: false, sat: false, grey: false, idle: false };
+            coda = { s: 0, stage: 'grey', notes: 0, lastS: 0, sungS: 0, goS: 0, step: 0, dustT: 0, fromX: 0, grey: false, idle: false };
             engine.holdWorld?.(true);
             coda.grey = engine.silenceWorld?.(-30, clock.groundY - DINO_SIZE.h / 2, { lengthS: CODA.greyS }) === true;
         },
         /** Da igual qué se pulse: aquí solo hay una cosa que hacer. */
         press() {
             if (coda === null || !dino.grounded) return;
-            if (coda.stage === 'sings') {
-                if (dino.input('jump') !== null) pack.cheer(dino.x);
+            if (coda.stage === 'alone') {
+                go();
+                return;
+            }
+            if (coda.stage === 'sings' || coda.stage === 'leaves') {
+                dino.input('jump');
                 return;
             }
             if (coda.stage !== 'waits' || coda.notes >= CODA.pulse.length) return;
@@ -254,9 +301,11 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
                 coda.step -= PHYSICS_STEP_S;
                 if (integrateBody(dino, PHYSICS_STEP_S, groundY) & BODY_EVENT.LANDED) dino.onLand();
             }
-            dino.tickVisual(dt, 1);
+            // De pie y quieto, o a la carrera.
+            dino.tickVisual(dt, coda.stage === 'leaves' ? 560 : 1);
+            const frozen = coda.stage === 'grey' || coda.stage === 'waits';
             if (still) pack.arrange();
-            else if (coda.stage !== 'sings') pack.tick(dt);
+            else if (frozen) pack.tick(dt);
             if (coda.stage === 'grey' && coda.s >= CODA.waitS) {
                 coda.stage = 'waits';
                 coda.lastS = coda.s;
@@ -273,26 +322,37 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
                 }
                 return false;
             }
-            if (coda.stage !== 'sings') return false;
+            if (frozen) return false;
             const was = coda.sungS;
             coda.sungS += dt;
             engine.setSkyHour?.(this.hour);
-            figure.tick(dt, engine.getView());
+            backlight(BACKLIGHT.rest + (BACKLIGHT.coda - BACKLIGHT.rest) * smooth(coda.sungS / BACKLIGHT.codaS));
             const reached = (s) => was < s && coda.sungS >= s;
-            if (reached(CODA.lineS)) hud.setCaption?.(CODA.line);
-            if (reached(CODA.lineS + CODA.lineHoldS)) hud.setCaption?.('');
-            if (reached(CODA.lightsS)) figure.start(pack.heads({ x: dino.x + DINO_SIZE.w * 0.75, y: groundY - DINO_SIZE.h }));
-            if (reached(1.2)) {
-                pack.cheer(dino.x, 1);
-                hint?.parentElement?.remove();
+            if (reached(CODA.singS)) pack.singAll(false);
+            if (still) {
+                const k = 1 - smooth((coda.sungS - CODA.leaveS) / CODA.fadeS);
+                pack.fade(k);
+                crowd?.fade(k);
+            } else {
+                if (reached(CODA.leaveS)) pack.leave();
+                if (reached(CODA.farS)) crowd?.leave();
+            }
+            if (coda.stage === 'sings' && coda.sungS >= CODA.aloneS) coda.stage = 'alone';
+            if (coda.stage === 'alone') {
+                const waited = coda.sungS - CODA.aloneS;
+                showHint(waited > 0.5 && dino.grounded);
+                if (waited > CODA.turnS && dino.grounded) go();
+                return false;
+            }
+            if (coda.stage !== 'leaves') return false;
+            coda.goS += dt;
+            if (hint !== null && coda.goS > 0.6) {
+                hint.parentElement.remove();
                 hint = null;
             }
-            if (reached(2.6)) pack.singAll(false);
-            if (reached(CODA.sitS)) {
-                pack.rest();
-                dino.rest(true);
-            }
-            return coda.sungS >= CODA.endS;
+            if (still) dino.alpha = Math.max(0, 1 - coda.goS / CODA.runUpS);
+            else runsOff(dt);
+            return coda.goS >= CODA.endS;
         },
 
         dispose() {
@@ -300,10 +360,10 @@ export function createFinale({ engine, audio, hud, dino, lights, callView, burst
             hint = null;
             bed?.stop(0.4);
             bed = null;
-            figure.dispose();
             hud.setQuiet?.(0);
             engine.holdWorld?.(false);
             pack.reset();
+            crowd?.reset();
         },
     };
 }

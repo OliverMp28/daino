@@ -1288,6 +1288,10 @@ export function endCall(heard, stays = false) {
 export function getPack() {
     return (rift?.near ?? scenery)?.pack ?? null;
 }
+/** Y los de la otra orilla (T21.6), o null. */
+export function getCrowd() {
+    return (rift?.near ?? scenery)?.crowd ?? null;
+}
 
 /** El mundo se detiene, o vuelve a andar: ni el fuego se mueve (T21.5). */
 export function holdWorld(on) {
@@ -1327,6 +1331,7 @@ function getApi() {
         setMet,
         endCall,
         getPack,
+        getCrowd,
         holdWorld,
         clearCall,
         getCallSpot,

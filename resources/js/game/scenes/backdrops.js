@@ -275,6 +275,7 @@ export const LAYER_BACKDROPS = Object.freeze({
     /** Un gris oscuro que se mezcla con todo lo de detrás: lo que se juega, perfilado y en color, se ve más y no menos. */
     hush: () => null,
     pack: () => null,
+    crowd: () => null,
     /** Siempre por encima de lo que se juega (`clearancePx`, con su propio test). */
     clouds: () => null,
     /** Silueta fina, del color de las montañas, que sale por encima de donde vuela el ptero. */

@@ -165,7 +165,7 @@ Un enlace que abre el nivel con tu carrera al lado. Decidido con el user (25 dic
 
 ### T21 — La primera canción
 
-Un tema original, y el final de la historia. **Hecho; el user lo ha jugado una vez y falta que vea el final nuevo (T21.5).**
+Un tema original, y el final de la historia. **Hecho; el user ha jugado el final del T21.5 y falta que vea el del T21.6.**
 
 - [x] **T21.1 El tema y la pieza larga** (`scripts/music/`; la segunda versión, en T21.2). El user pidió que la música tuviera dirección y base: una melodía que se oye de varias formas (casa, dolor, esperanza que duele, fuerza, épica), con identidad de videojuego y sin que la tapen las canciones de los niveles.
   - **Las cuatro notas del principio (sol-do-re-sol) no cambian nunca; cambia lo que suena debajo.** No llevan la tercera, que es la nota que dice si algo es triste o alegre.
@@ -201,6 +201,13 @@ Un tema original, y el final de la historia. **Hecho; el user lo ha jugado una v
     - Quienes corren al lado de Daino van por su mismo suelo y a su mismo tamaño (`scenery/packPlan.js`, `Pack.js`), con las reglas de siempre: nadie aparece de la nada, nadie estorba mientras hay algo que esquivar y nunca se inventa a nadie. Lo que se ve depende de lo que haya vivido quien juega.
     - La marca se guarda en cuanto se acaba la canción. Salir o reintentar desde la pausa durante el final también cuenta como superado, aquí y en cualquier nivel.
     - La última pieza de música (`resources/audio/answer.mp3`, `cues.py`) no suena encima de ninguna canción: la de este nivel ya se ha callado.
+- [x] **T21.6 Un final sobrio** (26 dic 2026). El user entendió el final y sabía qué hacer, pero algo le sonaba cursi y no sabía decir qué. Era la suma de los adornos: mucho color a la vez, todos moviéndose a la vez, un cielo de postal y una frase de cierre; y en la música, coro, arpa, campanitas y la misma despedida dulce tres veces. Aquí, cómo está hecho; lo que se cuenta, jugándolo:
+  - **A contraluz** (`assets/rim.js`, `scenery/packArt.js`): con el sol detrás, de cada uno se ve la sombra y el filo que le da la luz. Se pinta una vez por postura y se enciende con la hora; no hay filtros. Solo cuando ya no hay nada que esquivar.
+  - **Un amanecer propio** para esta escena (paleta `homecoming`), y el cielo se queda ahí: no llega a hacerse de día.
+  - **La otra orilla** (`scenery/crowdPlan.js`, `Crowd.js`), con las reglas de siempre: se entra y se sale por los bordes, y nunca hay nadie de más.
+  - **Lo que se dice, en pocas palabras y sin explicar lo que hay que sentir.**
+  - **La música:** la canción se apaga antes de acabar la frase, y lo que falta suena una sola vez, al final y con una sola voz. La respuesta (`answer`) es una nota en todas las octavas y su quinta, sin acorde alegre; `leave` es la última. Las dos en `scripts/music/cues.py`.
+  - Al cambiar el MP3, el nivel se ha vuelto a analizar y a generar: mismas reglas, otros obstáculos en algunos sitios.
 
 ### T22 — Que se entienda
 

@@ -6,13 +6,14 @@
 //   mine     los que diga `setMine`;
 //   seated   los de `setArrivals`, que ya estaban allí. Si no hay nadie, no hay nadie.
 //
-// Nadie aparece de la nada: salen de un sitio (`free`) o entran por el borde izquierdo.
+// Nadie aparece de la nada: salen de un sitio (`free`) o entran por el borde izquierdo, y al irse
+// (`leave`) salen corriendo por la derecha.
 //
 // Puro y sin Pixi: lo dibuja Pack.js.
 
 export const PACK = Object.freeze({
     /** Cuántos caben de cada clase, además de los cuatro. */
-    mine: 20,
+    mine: 12,
     seated: 12,
     /** Lo que tarda en caer quien sale despedido, y lo que sube. */
     throwS: 0.86,
@@ -51,6 +52,12 @@ export const PACK = Object.freeze({
     strideS: 0.115,
     /** Al sentarse, uno detrás de otro. */
     sitS: 0.55,
+    /** Al irse: entre qué velocidades y con qué arranque. Primero los demás, repartidos en estos segundos; los cuatro, después y de uno en uno. */
+    leaves: Object.freeze([430, 560]),
+    leavesAccel: 620,
+    lateS: 2.6,
+    friendsS: 4.5,
+    friendGapS: 0.24,
 });
 
 /** Reparte `n` sitios entre `a` y `b` sin que dos seguidos caigan juntos (razón áurea). */
@@ -66,8 +73,8 @@ export function campAt(W, M = PACK) {
  */
 export function createPackWalk({ who: names, halfW }, M = PACK) {
     const runner = (kind, i, row) => ({
-        kind, i, row, /** @type {'gone' | 'thrown' | 'along' | 'sits'} */ state: 'gone',
-        x: 0, y: 0, v: 0, t: 0, fromX: 0, fromUp: 0, toX: 0, face: 1, hop: 0, hopT: Infinity, hops: 0,
+        kind, i, row, /** @type {'gone' | 'thrown' | 'along' | 'sits' | 'leaves'} */ state: 'gone',
+        x: 0, y: 0, v: 0, t: 0, late: 0, fromX: 0, fromUp: 0, toX: 0, face: 1, hop: 0, hopT: Infinity, hops: 0,
         moving: false, stride: i * 0.37, warm: false, sat: false, sings: false, spin: 0,
     });
     const friends = names.map((who, i) => ({ ...runner('friend', i, 0), who }));
@@ -128,6 +135,19 @@ export function createPackWalk({ who: names, halfW }, M = PACK) {
             return;
         }
         if (r.state === 'sits' && r.kind === 'seated') return;
+        if (r.state === 'leaves') {
+            r.late -= dt;
+            const chance = (r.i * 0.6180339887 + (r.kind === 'mine' ? 0.4 : 0)) % 1;
+            if (r.late <= 0) r.v = Math.min(M.leaves[0] + (M.leaves[1] - M.leaves[0]) * chance, r.v + M.leavesAccel * dt);
+            r.x += r.v * dt;
+            r.moving = r.v > 12;
+            // Se levantan y miran adónde van antes de echar a correr.
+            if (r.late < 0.5) r.sat = false;
+            if (r.late < 0.35) r.face = 1;
+            if (r.moving) r.stride = (r.stride + (dt / M.strideS) * Math.max(0.5, r.v / 440)) % 2;
+            if (r.x > W + halfW * 1.5) r.state = 'gone';
+            return;
+        }
         const sway = flow > 1 && place !== 'behind' ? M.sway * Math.sin((clock / M.swayS + r.i * 0.29) * Math.PI * 2) : 0;
         const gap = spotOf(r, W) + sway - r.x;
         const top = flow > 1 ? M.surge : M.walks;
@@ -155,7 +175,8 @@ export function createPackWalk({ who: names, halfW }, M = PACK) {
             place = 'behind';
             left = null;
             restT = Infinity;
-            for (const r of all()) Object.assign(r, { state: 'gone', warm: false, sat: false, sings: false, hop: 0, hopT: Infinity, spin: 0, y: 0 });
+            for (const r of all()) Object.assign(r, { state: 'gone', warm: false, sat: false, sings: false, hop: 0, hopT: Infinity, spin: 0, y: 0, v: 0 });
+            for (const r of seated) Object.assign(r, { state: 'sits', sat: true, face: -1, v: 0, moving: false });
         },
         setMine(count) {
             mine = Array.from({ length: Math.min(count, M.mine) }, (_, i) => runner('mine', i, count < M.crowd ? 1 : 1 + (i % (M.rows - 1))));
@@ -219,6 +240,16 @@ export function createPackWalk({ who: names, halfW }, M = PACK) {
         rise() {
             restT = Infinity;
         },
+        /** Se van todos, por la derecha. */
+        leave() {
+            for (const r of [...all(), ...seated]) {
+                if (r.state === 'gone') continue;
+                const late = r.kind === 'friend' ? M.friendsS + r.i * M.friendGapS : M.lateS * ((r.i * 0.5698402910 + (r.kind === 'mine' ? 0 : 0.3)) % 1);
+                Object.assign(r, { state: 'leaves', late, v: 0, sings: false });
+            }
+        },
+        /** ¿Queda alguien a la vista? */
+        get gone() { return [...all(), ...seated].every((r) => r.state === 'gone'); },
         /** Un brinco que corre desde `x`. */
         cheer(x, hops = 1) {
             for (const r of [...all(), ...seated]) if (r.hopT >= M.hopS) jump(r, Math.abs(r.x - x) * M.waveS, hops);
@@ -229,7 +260,7 @@ export function createPackWalk({ who: names, halfW }, M = PACK) {
             clock += dt;
             for (const r of all()) step(r, dt, view);
             for (const r of seated) {
-                r.x = spotOf(r, view.W) + (left ?? Infinity);
+                if (r.state === 'sits') r.x = spotOf(r, view.W) + (left ?? Infinity);
                 step(r, dt, view);
             }
         },

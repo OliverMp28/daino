@@ -216,7 +216,7 @@ export function runPanelView(run) {
  */
 export function endingText({ total, signedIn }) {
     const lore = 'Desde entonces, el tiempo solo corre mientras suena una canción.';
-    const mine = signedIn ? 'El tuyo se queda allí, para quien venga detrás.' : 'Juégalo con tu cuenta y el tuyo se quedará allí, para quien venga detrás.';
+    const mine = signedIn ? 'Quien llegue después encontrará allí al tuyo.' : 'Juégalo con tu cuenta y quien llegue después encontrará allí al tuyo.';
     if (total === null) return lore;
     if (total === 0) return `${lore} Nadie había llegado antes a ese fuego. ${mine}`;
     return `${lore} ${total === 1 ? 'El Dino que esperaba junto al fuego es de otra persona que también los encontró' : `Los Dinos que esperaban junto al fuego son de otras personas que también los encontraron: ya van ${total.toLocaleString('es-ES')}`}. ${mine}`;

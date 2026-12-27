@@ -169,7 +169,7 @@ let leavingTo = null;
 /** Lo que se espera a saber quién mira antes de abrir un enlace («Míos», un nivel propio sin publicar). */
 const INITIAL_AUTH_WAIT_MS = 4000;
 /** Lo que suena al final de La primera canción (T21.5; scripts/music/cues.py, `answer`). */
-const FINALE_MUSIC = new URL('../../audio/answer.mp3', import.meta.url).href;
+const FINALE_MUSIC = [new URL('../../audio/answer.mp3', import.meta.url).href, new URL('../../audio/leave.mp3', import.meta.url).href];
 /** Lo que se espera, como mucho, a saber quién ha llegado al final de un nivel (T21.4). */
 const ARRIVALS_WAIT_MS = 1200;
 
@@ -1298,8 +1298,8 @@ function loadArrivals(id) {
 /** Lo que solo tiene el final de La primera canción (T21.5). Si no llega, se corre hasta el amanecer y ya está. */
 async function loadFinale() {
     try {
-        const [{ createFinale }, music] = await Promise.all([import('../game/Finale.js'), loadMusic(FINALE_MUSIC).catch(() => null)]);
-        return { create: createFinale, music };
+        const [{ createFinale }, music, farewell] = await Promise.all([import('../game/Finale.js'), ...FINALE_MUSIC.map((url) => loadMusic(url).catch(() => null))]);
+        return { create: createFinale, music, farewell };
     } catch {
         return null;
     }

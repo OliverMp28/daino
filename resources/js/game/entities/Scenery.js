@@ -316,6 +316,10 @@ export function createScenery(viewport, scene, opts = {}) {
         get pack() {
             return layers.find((l) => l.pack !== undefined)?.pack ?? null;
         },
+        /** Y los de la otra orilla (T21.6, scenery/Crowd.js), o null. */
+        get crowd() {
+            return layers.find((l) => l.crowd !== undefined)?.crowd ?? null;
+        },
         /** Otro intento, u otra era: aquí no ha llamado nadie. */
         clearCall() {
             for (const l of layers) l.clearCall?.();

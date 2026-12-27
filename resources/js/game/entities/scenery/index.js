@@ -16,6 +16,7 @@
 //       endCall?(heard), clearCall?(),    …si se le ha contestado, y otro intento
 //       setArrivals?(looks),              quienes han llegado antes hasta aquí (T21.4, Pack.js)
 //       pack?,                            quienes corren a su lado al final (T21.5): lo dirige game/Finale.js
+//       crowd?,                           y quienes corren por la otra orilla (T21.6, Crowd.js)
 //       quake?(),                         cuánto hace temblar al fondo, en unidades (T12.9)
 //       prewarm?(),                       nodos que saldrán a mitad de canción (systems/prewarm.js)
 //       setDetail?(ratio),                presupuesto de render: lluvia y nieve
@@ -66,6 +67,7 @@ export const LAZY_LAYER_TYPES = Object.freeze({
     crew: () => import('./Crew.js').then((m) => m.createCrewLayer),
     hush: () => import('./Hush.js').then((m) => m.createHushLayer),
     pack: () => import('./Pack.js').then((m) => m.createPackLayer),
+    crowd: () => import('./Crowd.js').then((m) => m.createCrowdLayer),
     cove: () => import('./Cove.js').then((m) => m.createCoveLayer),
     fleet: () => import('./SeaFolk.js').then((m) => m.createFleetLayer),
     seaLife: () => import('./SeaFolk.js').then((m) => m.createSeaLifeLayer),

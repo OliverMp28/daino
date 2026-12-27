@@ -5,7 +5,7 @@
     a solas           28-43   el mismo tema, con el lamento debajo
     luces             44-63   el lamento del revés; se suma una voz cada cuatro compases
     todos             64-95   el tema con todo, las cuatro frases a la vez y la nota que faltaba
-    alba              96-105  la llamada, y esta vez contestan
+    alba              96-105  la llamada, y esta vez contestan; se apaga a una nota del final
 """
 
 import orchestra as o
@@ -439,26 +439,28 @@ def home(s):
 
 
 def dawn(s):
+    """El suelo se queda y lo demás se va. Llama, le contestan, y la canción se apaga a una nota del final."""
     k = s.tracks
-    s.ride((96, 3), (104, 3), (106, -3), (107.5, -14), (109.5, -45))
-    for b in range(96, 103):
-        k['kalimba'].play(kalimba, WALK, b, 0.44 - 0.02 * (b - 96), loose=0.006)
-    pad(s, 'G3+C4+E4:8 | G3+C4+E4:4 | G3+D4:4 | A3+C4+F4:4 | G3+C4+D4:2 G3+B3+D4:2 | G3+C4+E4:2 G3+B3+F4:2 | G3+C4+E4:14', 96, 0.32, 0.26, release=1.2)
-    k['basses'].play(basses, 'C2:8 | C2:4 | B1:4 | A1:4 | G1:4 | G1:4 | C2:14', 96, 0.36, swell=0.2, release=1.2)
-    for i, n in enumerate(('C3 G3 C4 E4', 'C3 G3 C4 E4', 'C3 G3 C4 E4', 'B2 G3 B3 D4', 'A2 F3 A3 C4', 'G2 D3 G3 B3', 'G2 E3 G3 B3')):
-        k['harp'].play(harp, ' '.join(f'{p}:1' for p in n.split()), 96 + i, 0.36, loose=0.01)
+    s.ride((96, 2), (102, 2.5), (103, 1), (105, -7), (107.5, -18), (109.5, -45))
+    # El bajo de casa, que baja do-si-la-sol. Falta el do.
+    k['basses'].play(basses, 'C2:12 | Ab1:4 | Bb1:4 | C2:2 B1:2 | A1:2 G1:13', 96, 0.44, 0.36, swell=0.15, hold=1.02, release=1.4)
+    k['violas'].play(violas, '-:8 | G3:4 | Eb3+C4:4 | F3+D4:4 | G3+C4:2 G3+D4:2 | E3+C4:2 G3+C4:13', 96, 0.26, 0.24, swell=0.2, hold=1.02, release=1.4)
+    # Una quinta desnuda: nada que diga si esto es alegre.
+    k['cellos'].play(cellos, 'C3+G3:12', 96, 0.34, 0.26, swell=0.2, release=0.9)
+    # El paso, cada vez más lento, hasta que se para.
+    for n, (bar, beat) in enumerate(((96, 2), (97, 0), (97, 2), (98, 0), (98, 2), (99, 0), (99, 2.5), (100, 1), (101, 0), (101, 3), (102, 2), (103, 2))):
+        v = 0.62 - 0.03 * n
+        k['sub'].play(sub, 'C2:.35', bar, v, beat=beat, drop=7, loose=0)
+        k['hand'].put(o.hit('frame', 'HDrumL_HitMuted_v2', v * 0.8, seed=n, tune=-5), s.at(bar, beat))
     # Llama. Y ahora contestan, de uno en uno.
-    k['dino'].play(chip, CALL, 98, 0.48, loose=0, soft=0.8, release=0.4)
-    k['ocarina'].play(ocarina, CALL, 99, 0.5, hold=0.97, release=0.5)
-    k['cellos'].play(cellos, CALL, 100, 0.5, up=-12, hold=1.02, release=0.6)
-    k['horns'].play(horns, CALL, 101, 0.4, up=-12, players=2, hold=1.02, release=0.7)
-    k['neon'].play(neon, CALL, 101, 0.34, up=12, beat=0.5, attack=0.03)
-    # Las tres últimas notas del tema, sin prisa.
-    for name, voice, v in (('dino', chip, 0.46), ('ocarina', ocarina, 0.42), ('violins', violins, 0.3)):
-        k[name].play(voice, 'E5:2 D5:2 | C5:11', 102, v, hold=0.98, release=1.2, **({'loose': 0, 'soft': 0.85} if name == 'dino' else {}))
-    k['harp'].play(harp, 'C2+C3:.25 G3:.25 C4:.25 E4:.25 G4:.25 D5:.25 G5:.25 C6:10', 103, 0.42, loose=0.01)
-    k['glock'].play(glock, '-:2 G5:1 C6:1 | D6:1 G6:6', 103, 0.34)
-    k['choir'].play(choir, 'G4+C5+E5:13', 103, 0.24, vowel='u', attack=1.5, release=2.5)
+    k['dino'].play(chip, CALL, 98, 0.46, loose=0, soft=0.9, release=0.5)
+    k['ocarina'].play(ocarina, CALL, 99, 0.44, hold=0.97, release=0.5)
+    k['cellos'].play(cellos, CALL, 100, 0.56, up=-12, hold=1.02, release=0.6)
+    k['horns'].play(horns, CALL, 101, 0.44, up=-12, players=2, hold=1.02, release=0.7)
+    k['neon'].play(neon, CALL, 101, 0.3, beat=0.5, attack=0.03)
+    # Las tres últimas notas del tema. Suenan dos.
+    k['cellos'].play(cellos, 'E4:2 D4:12', 102, 0.6, 0.5, players=2, spread=0.1, hold=1.0, swell=0.12, release=2.2)
+    k['dino'].play(chip, 'E4:2 D4:8', 102, 0.34, loose=0, soft=1.0, release=1.6)
 
 
 PIECE = Piece(bpm=126, bars=105, tail=8, parts=PARTS, takes=[

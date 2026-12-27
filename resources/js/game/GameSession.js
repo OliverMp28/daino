@@ -177,7 +177,7 @@ export class GameSession {
      * @param {(era: string) => void} [cfg.onCall]  Has contestado a la llamada de una era (T18).
      * @param {{ rival: import('./entities/Ghost.js').Rival | null, fallen: Array<{ name: string, t: number }> } | null} [cfg.challenge]
      *        Un reto (T20): contra quién se corre, y dónde cayeron los demás.
-     * @param {{ create: typeof import('./Finale.js').createFinale, music: AudioBuffer | null, falls: { count: number, outfits: string[] } } | null} [cfg.finale]
+     * @param {{ create: typeof import('./Finale.js').createFinale, music: AudioBuffer | null, farewell: AudioBuffer | null, falls: { count: number, outfits: string[] } } | null} [cfg.finale]
      *        El último tramo de una historia que lo tiene (T21.5).
      * @param {() => void} [cfg.onGameOver]   Callback cuando el run termina (lose/win).
      */
@@ -1387,14 +1387,14 @@ export class GameSession {
         const { story } = this._sky;
         const def = this._homeScene.story?.finale ?? null;
         if (this._finaleParts === null || def === null || !story) return;
-        const { create, music, falls } = this._finaleParts;
+        const { create, music, farewell, falls } = this._finaleParts;
         const outfits = [...new Set([this.outfitId, null, ...falls.outfits])];
         this._finale = create({
             engine: this.engine, audio: this.audioEngine, hud: this.hud, dino: this.dino, lights: this._lights,
-            callView: this._callView, bursts: this._bursts, story, def, chart: this.chart, music,
+            callView: this._callView, bursts: this._bursts, story, def, chart: this.chart, music, farewell,
             mine: { count: falls.count, looks: outfits.map((outfit) => ({ skin: this.skinId, outfit })) },
-            still: this.engine.reducedMotion === true, startAt: this.startAt, layer: this._layers.gameLayer,
-            day: { from: this._sky.hourAt(this._playEndSec), to: this._homeScene.story.epilogueHour - 0.6 },
+            still: this.engine.reducedMotion === true, startAt: this.startAt,
+            day: { from: this._sky.hourAt(this._playEndSec), to: this._homeScene.story.epilogueHour },
         });
     }
 
@@ -1867,7 +1867,8 @@ export class GameSession {
         }
         if (active === this._captionAt) return;
         this._captionAt = active;
-        this.hud.setCaption?.(active >= 0 ? this._captions[active].text : '');
+        const text = active >= 0 ? this._captions[active].text : '';
+        this.hud.setCaption?.(this._finale?.tells(text) ?? text);
     }
 
     /** La hora del cielo: la del nivel o, en la otra era, la suya, que está quieta. */

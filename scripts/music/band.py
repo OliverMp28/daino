@@ -31,6 +31,7 @@ class Piece:
     tail: float = 6.0
     drive: float = 4.5
     loop: bool = False
+    skip: float = 0  # Pulsos que se quitan del principio.
 
     def build(self, take):
         first, last, write, _ = self.takes[take]

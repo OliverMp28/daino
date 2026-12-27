@@ -117,6 +117,23 @@ export class Dino extends Container {
     /** Pone el cuerpo en una postura, con su color y su ropa. */
     _pose(name) {
         this._sprite.texture = this._look.texture(name, this.skinId, this.outfitId);
+        if (this._rim) this._rim.texture = this._rimOf(name);
+    }
+
+    /**
+     * Con el sol detrás (T21.6): el cuerpo, en sombra, y el filo que le da la luz.
+     * @param {number} k  De 0 a 1.
+     * @param {number} tint  El color de la sombra a esa altura.
+     * @param {(pose: string) => import('pixi.js').Texture} rimOf
+     */
+    backlight(k, tint, rimOf) {
+        if (!this._rim) {
+            this._rimOf = rimOf;
+            this._rim = this._layer('dinoRunA');
+            this._pose('dinoRunA');
+        }
+        this._rim.alpha = k;
+        this._sprite.tint = tint;
     }
 
     /**

@@ -31,16 +31,35 @@ export const CODA = Object.freeze({
     /** De la tercera nota a la cuarta. */
     answerS: 0.78,
     bloomS: 1,
-    /** Desde que contestan: sus luces, la frase, cuándo se vuelven a sentar y cuándo acaba. */
-    lightsS: 0.45,
-    lineS: 3.9,
-    lineHoldS: 6,
-    sitS: 5.2,
-    endS: 11,
-    /** Y el tiempo vuelve a correr: lo que tarda en hacerse de día. */
-    dayS: 9.5,
-    line: 'Y esa fue la primera canción.',
+    /**
+     * Desde la cuarta nota, con los compases de su música (scripts/music/cues.py, `answer`): lo que
+     * dura cantada, cuándo echan a correr los de su orilla y los de la otra, y cuándo ya no queda
+     * nadie más que él.
+     */
+    singS: 1.3,
+    leaveS: 1.9,
+    farS: 2.4,
+    aloneS: 9.6,
+    /** Con movimiento reducido no corre nadie: lo que tardan en dejar de verse. */
+    fadeS: 3,
+    /** Le toca a él. Si nadie pulsa, se va solo. */
+    turnS: 6,
+    /** Se va (`leave`): lo que tarda en coger carrera, cuándo sale de la pantalla y cuándo acaba todo. */
+    runUpS: 0.95,
+    goneS: 2.8,
+    endS: 9,
+    /** Y el tiempo vuelve a correr: lo que tarda el sol en despegar. */
+    dayS: 15,
 });
+
+/** Lo que se oscurece quien tiene el sol detrás: desde el alba, y cuando el mundo echa a andar otra vez. */
+export const BACKLIGHT = Object.freeze({ inS: 4.5, rest: 0.8, coda: 1, codaS: 3 });
+
+/** Por dónde va al irse, `s` segundos después: arranca, y a `goneS` ya no se le ve. Pura. */
+export function exitX(s, { from, to }, C = CODA) {
+    const v = (to - from) / (C.goneS - C.runUpS / 2);
+    return from + v * (s < C.runUpS ? (s * s) / (2 * C.runUpS) : s - C.runUpS / 2);
+}
 
 /**
  * Qué sale de cada muro: los cuatro, con las notas largas de la melodía; y desde que sale el

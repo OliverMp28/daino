@@ -48,7 +48,7 @@ export const FIRST_SONG_STORY = Object.freeze({
         { id: 'call', label: 'La llamada', hour: 28.6, at: (o) => o.climax?.start ?? 0.76 * o.D },
         { id: 'sunrise', label: 'Sale el sol', hour: { limb: 'rise', dh: 0.05 }, at: (o, m) => m('call') + 6 * BAR_S },
         { id: 'dawn', label: 'Quienes llegan', hour: 30.25, at: (o, m) => m('call') + 11 * BAR_S },
-        // La última nota del tema.
+        // La canción se queda a una nota del final.
         { id: 'rest', label: 'Se para', hour: 30.5, at: (o, m) => m('call') + 19 * BAR_S },
         { id: 'end', label: 'Fin', hour: 30.6, at: (o) => o.D },
     ]),
@@ -61,9 +61,10 @@ export const FIRST_SONG_STORY = Object.freeze({
         { at: 'alone', afterS: 1, holdS: 5.5, text: 'Echó a correr y no miró atrás.' },
         { at: 'all', afterS: 1.5, holdS: 5.5, text: 'Le dieron su luz y se quedaron a oscuras.' },
         { at: 'back', afterS: 0.4, holdS: 5, text: 'Esta vez no huye.' },
-        // `only`: según quién juegue (game/Finale.js).
-        { at: 'dawn', afterS: 2.4, holdS: 4.8, text: 'Cada vez que caíste, uno se quedó atrás.', only: 'fallen' },
-        { at: 'dawn', afterS: 7.8, holdS: 4.6, text: 'Hoy han vuelto todos.', only: 'fallen' },
+        // `only`: según quién juegue; `{n}`, sus choques (game/Finale.js).
+        { at: 'dawn', afterS: 2, holdS: 4.6, text: 'Te has caído {n} veces.', only: 'fallen' },
+        { at: 'dawn', afterS: 2, holdS: 4.6, text: 'Te has caído una vez.', only: 'once' },
+        { at: 'dawn', afterS: 7.4, holdS: 4.6, text: 'Han vuelto todas.', only: 'fallen' },
         { at: 'dawn', afterS: 4, holdS: 5, text: 'Ya no corre para escapar.', only: 'unfallen' },
         { at: 'rest', afterS: 0.6, holdS: 4.4, text: 'Alguien había dejado el fuego encendido.', only: 'arrived' },
         { at: 'rest', afterS: 0.6, holdS: 4.4, text: 'Dejan un fuego encendido, por si viene alguien.', only: 'first' },
@@ -92,5 +93,6 @@ export const FIRST_SONG_STORY = Object.freeze({
         endS: (climaxS) => climaxS + 21.8 * BAR_S,
     }),
     tracks: Object.freeze({}),
-    epilogueHour: 32.2,
+    // El sol, recién despegado: hasta ahí, y ni un paso más.
+    epilogueHour: 30.8,
 });

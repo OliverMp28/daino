@@ -12,13 +12,15 @@ import { DINO_SIZE, OBSTACLE_KIND } from '../../resources/js/game/config.js';
 import { PALETTE } from '../../resources/js/game/assets/palette.js';
 import { SPRITES } from '../../resources/js/game/assets/sprites.js';
 import { stoneRows } from '../../resources/js/game/assets/stone.js';
+import { rimRows, backlitRows } from '../../resources/js/game/assets/rim.js';
+import { CROWD, createCrowdWalk } from '../../resources/js/game/entities/scenery/crowdPlan.js';
 import { PACK, campAt, createPackWalk } from '../../resources/js/game/entities/scenery/packPlan.js';
 import { normalizeChart } from '../../resources/js/game/levels/chartFormat.js';
 import { SCENES, sceneCycle } from '../../resources/js/game/scenes/registry.js';
 import { riftSong } from '../../resources/js/game/scenes/rifts.js';
 import { planSky } from '../../resources/js/game/scenes/skyClock.js';
 import { levelEndSec } from '../../resources/js/game/scenes/stories/index.js';
-import { CODA, FINALE, paceAt, planFrees } from '../../resources/js/game/systems/finalePlan.js';
+import { CODA, FINALE, exitX, paceAt, planFrees } from '../../resources/js/game/systems/finalePlan.js';
 import { playEndSec } from '../../resources/js/game/systems/runEnd.js';
 import { speedProfileOf } from '../../resources/js/game/systems/speedProfile.js';
 
@@ -172,10 +174,10 @@ test('practicando desde la mitad y con movimiento reducido, quien ya había sali
 });
 
 test('lo que se dice al final depende de quién juega, y nunca dos cosas a la vez', () => {
-    const cast = { fallen: 'unfallen', unfallen: 'fallen', arrived: 'first', first: 'arrived' };
+    const cast = { fallen: 'unfallen', once: 'fallen', unfallen: 'fallen', arrived: 'first', first: 'arrived' };
     const { captions } = sky.story;
     for (const c of captions) if (c.only !== undefined) assert.ok(c.only in cast, c.only);
-    for (const who of [['fallen', 'arrived'], ['fallen', 'first'], ['unfallen', 'arrived'], ['unfallen', 'first']]) {
+    for (const who of [['fallen', 'arrived'], ['fallen', 'first'], ['once', 'first'], ['unfallen', 'arrived'], ['unfallen', 'first']]) {
         const seen = captions.filter((c) => c.only === undefined || who.includes(c.only));
         for (let i = 1; i < seen.length; i++) assert.ok(seen[i].t >= seen[i - 1].t + seen[i - 1].holdS, `«${seen[i - 1].text}» y «${seen[i].text}»`);
         assert.ok(seen.at(-1).t + seen.at(-1).holdS <= D + 0.01, who.join());
@@ -187,9 +189,114 @@ test('la coda: tres notas de quien juega, y si no pulsa nadie sigue sola', () =>
     assert.equal(CODA.pulse.length, 3);
     for (let i = 1; i < 3; i++) assert.ok(CODA.pulse[i] > CODA.pulse[i - 1], 'cada nota llega más lejos');
     assert.ok(CODA.waitS >= CODA.greyS, 'no se pide nada hasta que todo está quieto');
-    // Sin pulsar, entera en menos de medio minuto; pulsando, en unos quince segundos.
-    assert.ok(CODA.waitS + CODA.idleS + 2 * CODA.everyS + CODA.answerS + CODA.endS < 30);
-    assert.ok(CODA.lineS + CODA.lineHoldS <= CODA.endS, 'da tiempo a leerlo');
+    // Sin pulsar nada llega sola al final; pulsando, en menos de medio minuto.
+    const song = CODA.aloneS + CODA.endS;
+    assert.ok(CODA.waitS + CODA.idleS + 2 * CODA.everyS + CODA.answerS + CODA.turnS + song < 42);
+    assert.ok(CODA.waitS + 3 + CODA.answerS + 1.5 + song < 30);
+});
+
+test('se van todos: por la derecha, nadie se esfuma, y los cuatro los últimos', () => {
+    for (const W of [827, 1102, 1470]) {
+        const walk = watch({ mine: 60, seated: 40, W });
+        const everyone = [...walk.friends, ...walk.mine, ...walk.seated];
+        const from = new Map(everyone.map((r) => [r, r.x]));
+        const gone = new Map();
+        walk.leave();
+        for (let s = 0; s < CODA.aloneS - CODA.leaveS; s += 1 / 60) {
+            walk.advance(1 / 60, { W, flow: 0 });
+            for (const r of everyone) {
+                if (r.state === 'gone') {
+                    if (!gone.has(r)) gone.set(r, s);
+                    continue;
+                }
+                assert.ok(r.x >= from.get(r) - 1e-9 && r.x - from.get(r) < 12, `${r.kind} ${r.i}: de ${from.get(r)} a ${r.x}`);
+                from.set(r, r.x);
+            }
+        }
+        assert.ok(walk.gone, 'cuando le toca a él no queda nadie');
+        for (const r of everyone) assert.ok(from.get(r) > W, `${r.kind} ${r.i} se esfuma en ${from.get(r).toFixed(0)}`);
+        const last = Math.max(...everyone.filter((r) => r.kind !== 'friend').map((r) => gone.get(r)));
+        for (const f of walk.friends) assert.ok(gone.get(f) > last, `${f.who} se va antes que los demás`);
+        // Otro intento empieza con quienes ya estaban junto al fuego.
+        walk.reset();
+        assert.ok(walk.seated.every((r) => r.state === 'sits' && r.sat));
+    }
+});
+
+test('por la otra orilla corren los que no caben a su lado: ni uno de más, y entran y salen por los bordes', () => {
+    for (const [n, W] of [[1, 1102], [40, 827], [131, 1102], [600, 1470]]) {
+        const walk = createCrowdWalk({ halfW: 22 });
+        walk.setCount(n);
+        assert.equal(walk.crowd.length, Math.min(n, CROWD.shown));
+        assert.ok(walk.gone);
+        walk.enter();
+        const was = new Map();
+        const seen = new Set();
+        let passed = 0;
+        const run = (seconds, flow) => {
+            for (let s = 0; s < seconds; s += 1 / 60) {
+                walk.advance(1 / 60, { W, flow });
+                for (const r of walk.crowd) {
+                    const x = was.get(r);
+                    if (r.state !== 'gone' && r.x > -22) {
+                        if (x === undefined || x > r.x + 200) {
+                            passed++;
+                            assert.ok(r.x < 24, `aparece en ${r.x.toFixed(0)}`);
+                        } else assert.ok(Math.abs(r.x - x) < 12, `salta de ${x.toFixed(0)} a ${r.x.toFixed(0)}`);
+                        seen.add(r);
+                        was.set(r, r.x);
+                    }
+                }
+            }
+        };
+        run(at.rest - at.dawn - FINALE.wideS, 480);
+        assert.equal(seen.size, walk.crowd.length);
+        run(1.5, 0);
+        assert.ok(walk.crowd.every((r) => r.state === 'along' && !r.moving), 'con el mundo parado, parados');
+        assert.equal(walk.rush, 0);
+        walk.leave();
+        run(CODA.aloneS - CODA.farS, 0);
+        assert.ok(walk.gone, `${n} en ${W}: queda alguien`);
+        assert.ok(passed <= n, `pasan ${passed} de ${n}`);
+        assert.equal(walk.rush, 0, 'y el suelo se queda quieto');
+    }
+    const none = createCrowdWalk({ halfW: 22 });
+    none.setCount(0);
+    none.enter();
+    none.leave();
+    none.advance(1, { W: 1102, flow: 0 });
+    assert.ok(none.gone && none.rush === 0);
+});
+
+test('el último en irse cruza la pantalla sin saltos, y ya no está cuando se corta la música', () => {
+    for (const to of [869, 1144, 1512]) {
+        let x = exitX(0, { from: 120, to });
+        assert.equal(x, 120);
+        for (let s = 1 / 60; s <= CODA.goneS; s += 1 / 60) {
+            const next = exitX(s, { from: 120, to });
+            assert.ok(next >= x && next - x < 12, `${x} a ${next}`);
+            x = next;
+        }
+        assert.ok(Math.abs(exitX(CODA.goneS, { from: 120, to }) - to) < 1e-6);
+    }
+    assert.ok(CODA.endS > CODA.goneS + 4, 'y queda un rato el fuego solo');
+});
+
+test('a contraluz se ve la silueta entera, y la luz le da por un lado', () => {
+    const rows = SPRITES.dinoRunA;
+    for (const side of [1, -1]) {
+        const rim = rimRows(rows, side);
+        const far = backlitRows(rows, '3', side);
+        let lit = 0;
+        rows.forEach((row, y) => [...row].forEach((c, x) => {
+            assert.equal(far[y][x] === '.', c === '.', 'la misma silueta');
+            if (rim[y][x] === '.') return;
+            lit++;
+            assert.notEqual(c, '.');
+            if (rim[y][x] === 'l') assert.equal(row[x + side] ?? '.', '.', 'donde nada le tapa la luz');
+        }));
+        assert.ok(lit > 20);
+    }
 });
 
 test('en piedra, cualquiera conserva su silueta y pierde el color', () => {

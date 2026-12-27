@@ -695,6 +695,38 @@ const J_MORNING = {
     far: '#4f689e', near: '#324a74', rim: '#ffe4bc', rimAmt: 0.25,
     ground: '#fffaf2',
 };
+// EL AMANECER de La primera canción (T21.6): sale por donde se corre, enorme y de oro, y deja a
+// contraluz a quien tiene delante.
+const H_PINK_DAWN = {
+    ...J_PINK_DAWN,
+    top: '#1c2a66', mid: '#4a3a82', horizon: '#9a4a66', haze: '#ffa468', hazeAmt: 0.26,
+    sunCore: '#fff0b8', sunEdge: '#ff9c50', sunGlow: '#ffa85c', sunSize: 0.13, sunHalo: 0.5, sunGlowAmt: 0.4,
+    cloudBody: '#5e4678', cloudRimTop: '#ffc8b0', cloudRimTopAmt: 0.16, cloudRimBottom: '#ffb068', cloudRimBottomAmt: 0.95, cloudCover: 0.8,
+    far: '#4a3060', near: '#2e2046', rim: '#ffa85c', rimAmt: 0.6,
+    ground: '#f0cdb8',
+    vignette: 0.2,
+};
+const H_SUNRISE = {
+    ...H_PINK_DAWN,
+    elev: 3.5,
+    top: '#2c3e88', mid: '#6c4a8c', horizon: '#b45c68', haze: '#ffb662', hazeAmt: 0.32,
+    sunCore: '#fff6cc', sunEdge: '#ffb458', sunGlow: '#ffbc68', sunSize: 0.14, sunHalo: 0.55, sunGlowAmt: 0.42,
+    stars: 0,
+    cloudBody: '#8e6688', cloudRimTopAmt: 0.3, cloudRimBottom: '#ffc27c', cloudCover: 0.85,
+    far: '#5c4068', near: '#3c2a4c', rim: '#ffb868', rimAmt: 0.65,
+    ground: '#f4d2b8',
+    vignette: 0.18,
+};
+const H_GOLDEN = {
+    ...H_SUNRISE,
+    elev: 9,
+    top: '#4460aa', mid: '#6e5c9e', horizon: '#ba6e78', haze: '#ffca80', hazeAmt: 0.28,
+    sunCore: '#fffadc', sunEdge: '#ffd084', sunGlow: '#ffd490', sunSize: 0.11,
+    cloudBody: '#c49cac', cloudRimTopAmt: 0.45,
+    far: '#6a5680', near: '#463a62',
+    ground: '#fae0c8',
+    vignette: 0.14,
+};
 const J_LATE_MORNING = { ...J_AFTERNOON, elev: 24, top: '#3f86d0', horizon: '#547fbc', haze: '#fff0c8', hazeAmt: 0.1 };
 // EL ALBA DE CENIZA (T12.10), la de la Prehistoria: allí solo amanece después de la Roca. El
 // humo tapa el cielo, el sol sale rojo y sin fuerza, y no llega a hacerse de día. (Un rojo
@@ -836,7 +868,7 @@ const U_LATE_MORNING = { ...U_AFTERNOON, elev: 24, top: '#3e88d4', horizon: '#4e
  *   golden     La de One Day (T02.6): teal y oro, sol sin rendijas.
  *   glacial    La de la Era glacial (T12.2): día celeste, ocaso rosa, noche de luna.
  *   amber      La de la Prehistoria (T12.5): día dorado, ocaso naranja, noche con brasas, alba de ceniza.
- *   homecoming La misma, con el alba de melocotón: la de La primera canción (T21.4).
+ *   homecoming La misma, con un amanecer de oro: la de La primera canción (T21.6).
  *   urban      La de la Ciudad (T12.8): día de verano, ocaso de melocotón, noche azul marino.
  */
 export const SKY_PALETTES = Object.freeze({
@@ -858,7 +890,7 @@ export const SKY_PALETTES = Object.freeze({
     }),
     homecoming: compilePalette({
         evening: [J_NIGHT, J_DUSK, J_BLUE_HOUR, J_SUN_DOWN, J_SUNSET, J_GOLDEN, J_LATE_AFTERNOON, J_AFTERNOON, J_NOON],
-        morning: [J_NIGHT, J_FIRST_LIGHT, J_BLUE_DAWN, J_PINK_DAWN, J_SUNRISE, J_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
+        morning: [J_NIGHT, J_FIRST_LIGHT, J_BLUE_DAWN, H_PINK_DAWN, H_SUNRISE, H_GOLDEN, J_MORNING, J_LATE_MORNING, J_AFTERNOON, J_NOON],
     }),
     urban: compilePalette({
         evening: [U_NIGHT, U_DUSK, U_BLUE_HOUR, U_SUN_DOWN, U_SUNSET, U_GOLDEN, U_LATE_AFTERNOON, U_AFTERNOON, U_NOON],

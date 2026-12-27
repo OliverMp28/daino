@@ -242,7 +242,7 @@ function valleyLayers({ cast = 'valley', people, above = [], open }) {
         { type: 'valley', id: 'valleyJungle', label: 'Selva del fondo', params: { lane: 'jungle' } },
         { type: 'valley', id: 'valleyShore', label: 'Orilla', params: { lane: 'shore' } },
         { type: 'dinosaurs', id: 'dinosaurs', label: 'Dinosaurios', params: { cast } },
-        people,
+        ...people,
         SEA,
         { type: 'rock', id: 'rockGlint', label: 'La Roca en el agua', params: { water: true } },
         { type: 'valley', id: 'valleyLagoon', label: 'Islotes', params: { lane: 'lagoon', open } },
@@ -430,7 +430,7 @@ export const SCENES = deepFreeze({
         // Y sale entre el volcán y donde cae la Roca: el haz del golpe no la cruza (T12.9).
         moon: { ...MOON, rise: 15, set: 36, riseX: 0.43, setX: 0.54 },
         starRotPerHour: 0.006,
-        layers: valleyLayers({ people: kin('prehistory', { footing: 'valleyShore', parallax: 0.03 }) }),
+        layers: valleyLayers({ people: [kin('prehistory', { footing: 'valleyShore', parallax: 0.03 })] }),
     },
     // Ciudad (T02.4; con día desde el T12.8). Hasta entonces era una noche entera de neón:
     // el user la vio "muy Blade Runner". Ahora cuenta la canción como las demás: calles al
@@ -567,7 +567,10 @@ export const SCENES = deepFreeze({
         },
         layers: [...valleyLayers({
             cast: 'firstSong',
-            people: { type: 'crew', id: 'crew', label: 'Quienes corren con él', params: { footing: 'valleyShore', parallax: 0.03, beats: FIRST_SONG.moments.map(({ id, hour }) => ({ id, hour })) } },
+            people: [
+                { type: 'crew', id: 'crew', label: 'Quienes corren con él', params: { footing: 'valleyShore', parallax: 0.03, beats: FIRST_SONG.moments.map(({ id, hour }) => ({ id, hour })) } },
+                { type: 'crowd', id: 'crowd', label: 'Quienes corren por la otra orilla', params: { footing: 'valleyShore' } },
+            ],
             above: [{ type: 'hush', id: 'hush', label: 'El silencio' }],
             open: [[18, 19.9], [22.4, 33]],
         }), { type: 'pack', id: 'pack', label: 'Quienes corren a su lado', params: { who: FIRST_SONG.callers.map((c) => c.who) } }],
