@@ -22,6 +22,10 @@ require __DIR__ . '/../app/bootstrap.php';
 
 use App\Core\Database;
 
+// El manejador de la web contesta en JSON y sale con código 0: con la base de datos caída, el
+// arranque del contenedor (docker/php/entrypoint.prod.sh) daba las migraciones por hechas.
+restore_exception_handler();
+
 const MIGRATIONS_DIR = __DIR__ . '/../database/migrations';
 
 $action = $argv[1] ?? 'run';

@@ -170,9 +170,13 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 **El orden:**
 1. **Desplegar Vout primero.** Lleva el arreglo de la vuelta al juego: al entrar desde Daino, tras un formulario suyo (correo y contraseña, doble factor, condiciones) el usuario se quedaba en la página de Vout. Hecho y probado por Vout el 24 dic contra el Daino local (la vuelta desde Google de verdad, sin probar). El contrato no cambia.
 2. **En el admin de Vout**, mirar que Daino es app propia y que su origen es `https://daino.vout.cloud`. Lo demás ya lo comprobó Vout desde fuera: juego en "Cuenta opcional", dirección y vuelta correctas, y sin sesión se juega como invitado.
-3. **Copia de la base `daino`** en Coolify: la migración 018 vacía marcas y ranking.
-4. **`git push`**, esperar a que GitHub termine las tres imágenes y volver a desplegar Daino en Coolify.
+3. **Copia de la base `daino`** en Coolify, comprobada y **antes del push**: la migración 018 vacía marcas y ranking.
+4. **`git push`**, esperar a que GitHub termine las tres imágenes y volver a desplegar Daino en Coolify. Si `DAINO_IMAGE_TAG` está fijado a un `sha-…`, cambiarlo al nuevo.
 5. **Los dos comandos a mano** de más abajo.
+
+**Ensayado el 27 dic 2026** con la imagen que hay en producción, datos inventados y las imágenes nuevas: cuentas, comentarios, ajustes y niveles de jugadores salen idénticos; marcas y ranking, a cero, con su copia; el sembrador dice `1 created, 2 local-only, 7 recharted`. De ahí salió un arreglo: con la base de datos caída al arrancar, `scripts/migrate.php` salía sin error y el contenedor atendía sin migrar.
+
+**Si hay que volver atrás:** poner `DAINO_IMAGE_TAG=sha-0f602e9`, vaciar la base `daino` (borrar todas sus tablas: las nuevas no están en la copia) y restaurar la copia. También ensayado, y después se puede volver a subir sin problema.
 
 **Variables de entorno nuevas:** ninguna que haya que poner. El T23 añade dos con su valor ya puesto, por si algún día se quieren cambiar: `PUBLISH_MAX_MINUTES` (7; más pide dar memoria al analizador, que hoy tiene 1200 MB) y `LEVELS_MAX_PER_USER` (100).
 
