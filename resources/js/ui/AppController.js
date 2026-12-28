@@ -93,7 +93,7 @@ import {
     countLesson, getQuality, getVolume, setVolume, getAutoRetry, setAutoRetry, getPracticeSafe, setPracticeSafe, countRunAndShouldHint,
     getFxLevel, FX_LEVEL_EVENT, lastPlayed, markPlayed, openingSeen, getMenuMusic, setMenuMusic,
 } from './settings.js';
-import { openRunPanel, closeRunPanel } from './runPanel.js';
+import { openRunPanel, closeRunPanel, isRunPanelOpen } from './runPanel.js';
 import { RUN_ACTION, runPanelView, createAttemptCounter } from './runPanelModel.js';
 import { perfWanted } from './perfModel.js';
 import { isTouchPortrait, shouldSuggestRotation, waitForLandscape } from './orientation.js';
@@ -265,6 +265,8 @@ export function start(cfg) {
     // girarlo.
     onViewportChange = () => {
         if (state === STATE.PLAYING && shouldSuggestRotation()) handlePauseRequested();
+        // Ya en pausa, el panel dice lo que toca a cómo está el móvil ahora.
+        else if (state === STATE.PAUSED && isRunPanelOpen() && pausedPortrait !== isTouchPortrait()) openPausePanel();
     };
     window.addEventListener('resize', onViewportChange);
 
@@ -936,7 +938,11 @@ function handlePauseRequested() {
     openPausePanel();
 }
 
+/** ¿Estaba el móvil de pie al pintar el panel de pausa? */
+let pausedPortrait = false;
+
 function openPausePanel() {
+    pausedPortrait = isTouchPortrait();
     const durationSec = activeSession.lengthSec;
     const reachedSec = Math.min(durationSec, Math.max(0, lastAudioEngine.getSongTime()));
     showRunPanel(runPanelView({
@@ -951,7 +957,7 @@ function openPausePanel() {
         sections: run.sections,
         practice: run.practice !== null,
         checkpointSec: checkpointAt(reachedSec)?.at ?? null,
-        rotate: isTouchPortrait(),
+        rotate: pausedPortrait,
         inChallenge: run.challenge !== null,
     }), {
         onAction: (action) => handleRunAction(action, reachedSec),

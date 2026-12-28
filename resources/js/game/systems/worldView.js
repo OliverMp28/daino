@@ -29,6 +29,9 @@
 import { WORLD_VIEW, GROUND_OFFSET_PX, PIXEL_SCALE } from '../config.js';
 import { DINO_CENTER_X } from './physics.js';
 
+/** Evento con la vista nueva cuando cambia (tamaño, giro, zoom); lo lanza el engine. */
+export const VIEW_CHANGE_EVENT = 'daino:viewchange';
+
 /**
  * @typedef {Object} WorldView
  * @property {number} scale         Píxeles CSS por unidad de mundo.

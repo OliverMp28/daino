@@ -79,14 +79,14 @@ import { createFrameGovernor } from './systems/frameGovernor.js';
 import { createFramePacer, divisorFor } from './systems/framePacer.js';
 import { prewarm } from './systems/prewarm.js';
 import { skyBandCount, skyBufferFor } from './systems/skyGrid.js';
-import { computeWorldView, sameView } from './systems/worldView.js';
+import { VIEW_CHANGE_EVENT, computeWorldView, sameView } from './systems/worldView.js';
 import { DEFAULT_SCENE, RIFT_ELEMENT, SKY_ELEMENTS, resolveScene, sceneElements } from './scenes/registry.js';
 import { createSkyState, skyColorAt, skyStateAt } from './scenes/skyModel.js';
 import { rgbToHex } from './scenes/color.js';
 import { getAutoQuality, setAutoQuality } from '../ui/settings.js';
 
 /** Evento con la vista nueva cuando cambia (resize, rotación, zoom). */
-export const VIEW_CHANGE_EVENT = 'daino:viewchange';
+export { VIEW_CHANGE_EVENT };
 
 /** Cuánto conserva la gráfica lo que no se está pintando (ver `app.init`): más que una canción. */
 const GPU_KEEP_MS = 12 * 60 * 1000;
@@ -298,11 +298,12 @@ export async function startEngine(mountTarget = document.body) {
         skyStale = true;
         particleLayer.resize(next.width, next.height);
         speedLines?.resize(next.width, next.height, next.groundY);
-        refitVeil();
         // La vista también la usa el CSS: el HUD y los paneles pueden alinearse
         // con el suelo del mundo sin preguntar al engine.
         document.documentElement.style.setProperty('--daino-ground-offset', `${(h - next.screenGroundY).toFixed(1)}px`);
         window.dispatchEvent(new CustomEvent(VIEW_CHANGE_EVENT, { detail: next }));
+        // Lo último: la foto del choque se rehace con la partida ya en su suelo.
+        refitVeil();
     };
     fitViewport();
     refitView = fitViewport;

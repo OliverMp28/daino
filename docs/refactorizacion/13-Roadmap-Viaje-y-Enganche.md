@@ -163,47 +163,16 @@ El user lo dejó como lluvia de ideas ("tú verificas si eso es lo mejor… o si
 
 ## 5. Lista de despliegue
 
-> **Decisión del user (24 dic 2026): se despliega cuando esté todo, T11-T14 y T15-T21**, menos el T19, que el 25 dic quedó aplazado ([doc 14](14-Roadmap-El-Silencio.md)). Hechos, T08, T11-T18 y T20-T23. El T17 no pide nada al desplegar; el T18 y el T20, solo sus migraciones; el T23, nada. Se sigue de arriba abajo y, al acabar, se vacía.
+> **Desplegado el 28 dic 2026**: T08, T11-T18 y T20-T23 (commit `7c47ae5`), con Vout antes. Comprobado desde fuera: PHP 8.5.14, los oficiales con el charter 19 y su audio. Aquí se apunta lo que haga falta para el siguiente despliegue; al acabar, se vacía.
 >
-> Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**. Hasta entonces, solo commits locales.
+> Ojo: **un `git push` a `rewrite/v2` ya construye las imágenes de producción**.
 
-**El orden:**
-1. **Desplegar Vout primero.** Lleva el arreglo de la vuelta al juego: al entrar desde Daino, tras un formulario suyo (correo y contraseña, doble factor, condiciones) el usuario se quedaba en la página de Vout. Hecho y probado por Vout el 24 dic contra el Daino local (la vuelta desde Google de verdad, sin probar). El contrato no cambia.
-2. **En el admin de Vout**, mirar que Daino es app propia y que su origen es `https://daino.vout.cloud`. Lo demás ya lo comprobó Vout desde fuera: juego en "Cuenta opcional", dirección y vuelta correctas, y sin sesión se juega como invitado.
-3. **Copia de la base `daino`** en Coolify, comprobada y **antes del push**: la migración 018 vacía marcas y ranking.
-4. **`git push`**, esperar a que GitHub termine las tres imágenes y volver a desplegar Daino en Coolify. Si `DAINO_IMAGE_TAG` está fijado a un `sha-…`, cambiarlo al nuevo.
-5. **Los dos comandos a mano** de más abajo.
+**Pendiente de subir (28 dic 2026):** girar el móvil con la partida quieta. Solo cambia lo que corre en el navegador: ni migraciones, ni comandos, ni variables. Va ANTES que el cambio de Vout que agranda el iframe en móvil y tableta.
 
-**Ensayado el 27 dic 2026** con la imagen que hay en producción, datos inventados y las imágenes nuevas: cuentas, comentarios, ajustes y niveles de jugadores salen idénticos; marcas y ranking, a cero, con su copia; el sembrador dice `1 created, 2 local-only, 7 recharted`. De ahí salió un arreglo: con la base de datos caída al arrancar, `scripts/migrate.php` salía sin error y el contenedor atendía sin migrar.
+**Lo que sirve siempre:**
+- Con migraciones que borran o cambian datos: copia de la base `daino` comprobada **antes del push**, y ensayo en local con las imágenes de producción.
+- Si `DAINO_IMAGE_TAG` está fijado a un `sha-…` en Coolify, cambiarlo al nuevo.
+- Si cambia el charter: `php scripts/seed-official.php --rechart` en la Terminal de `daino-php`. Los niveles de jugadores no se tocan.
+- Los topes por conexión de los retos cuentan con la IP de quien juega, que llega por Cloudflare y nginx (`real_ip`): si alguien ve «Demasiados intentos seguidos desde esta conexión» sin motivo, mirar primero eso.
 
-**Si hay que volver atrás:** poner `DAINO_IMAGE_TAG=sha-0f602e9`, vaciar la base `daino` (borrar todas sus tablas: las nuevas no están en la copia) y restaurar la copia. También ensayado, y después se puede volver a subir sin problema.
-
-**Variables de entorno nuevas:** ninguna que haya que poner. El T23 añade dos con su valor ya puesto, por si algún día se quieren cambiar: `PUBLISH_MAX_MINUTES` (7; más pide dar memoria al analizador, que hoy tiene 1200 MB) y `LEVELS_MAX_PER_USER` (100).
-
-**Solo, al arrancar el contenedor** (migraciones):
-- `018_points_reset.sql`: vacía marcas y ranking (los puntos cambian de escala). Copia en la tabla `progress_before_points`.
-- `019_level_runs.sql`: tabla del contador anónimo de partidas.
-- `020_fossils.sql`: tabla de los fósiles de cada persona. Vacía; no toca nada más.
-- `021_level_tone.sql` (T15): la tonalidad de cada canción, una columna que la base de datos saca sola del análisis que ya tiene. Nada que repartir; un nivel sin análisis del servidor se queda sin nota afinada y suena un toque sin altura.
-- `022_finds.sql` (T18): tabla de lo que encuentra cada persona fuera de los niveles. Vacía; no toca nada más.
-- `023_challenges.sql` (T20): los retos, sus carreras y la cuenta de intentos por conexión. Tablas nuevas y vacías. Se limpian solas (30 días sin jugarse); en el peor caso, unos cientos de MB.
-- `024_guest_names.sql` (T20.9): el nombre que se pone quien juega un reto sin cuenta. Una columna vacía.
-- `025_arrivals.sql` (T21.4): qué niveles no salen en el catálogo, y el color y la ropa de quien termina un nivel. Columnas vacías.
-
-**A mano, en la Terminal de `daino-php` de Coolify, después de desplegar:**
-1. `php scripts/seed-official.php --rechart` — los oficiales con el charter nuevo y su escenario nuevo (los niveles de jugadores no se tocan). También crea el último nivel (T21.4), cuya canción va dentro de la imagen: tiene que decir `first-song … created`.
-2. `php scripts/moderator.php add <usuario>` — el permiso de moderar para la cuenta del user, si aún no lo tiene allí.
-
-**Opcional (T12):** los niveles de jugadores conservan el escenario que les tocó. Para que el automático pueda darles la Prehistoria hay que volver a repartir en el analizador (`python -m daino_analyzer cast`); solo cambia el fondo, no el chart ni las marcas.
-
-**A tener en cuenta:**
-- Last Christmas y Mi Fiesta no se publican: son canciones de prueba (`"local": true` en `database/seeds/official/manifest.json`) y fuera de local el sembrador las deja aparte (`local-only`), aunque estuviera su MP3. En producción hay siete oficiales a la vista, y el del T21.4, que hay que encontrar.
-- Las marcas guardadas en el navegador también empiezan de cero (`daino:bests:2`).
-- T14: nada más que la migración. El gorro de Navidad se quita solo el 5 de enero; si se despliega más tarde, nadie lo verá puesto hasta el diciembre siguiente (sigue en «Tu Dino»).
-- T08: PHP 8.5.14, nginx 1.30.9 y el ffmpeg nuevo del analizador van dentro de las imágenes; no hay nada que hacer a mano. Después, `https://daino.vout.cloud/api/health` debe decir `8.5.14`.
-- T21.5 sube el charter a 19: lo trae el mismo `--rechart` de arriba (cambia Running With the Wolves y el último nivel).
-- T13 (el mamut) cambia el formato de chart (6) y el charter (17): no hay nada más que hacer, el `--rechart` de arriba ya los trae. Desplegando todo junto, el ranking se reinicia una sola vez. Los niveles publicados por jugadores siguen como están, sin mamut; una canción nueva o vuelta a subir puede tenerlo.
-
-- T20: los topes por conexión se cuentan con la IP de quien juega, que en producción llega por Cloudflare y nginx (`real_ip`): si alguien ve «Demasiados intentos seguidos desde esta conexión» sin motivo, mirar primero eso. Un reto lleva el nivel exacto con el que se hizo: tras un `--rechart`, los retos de antes se ven y ya no se juegan (al estrenarlo no hay ninguno).
-
-**Después de desplegar, mirar:** mandarse un reto por WhatsApp (que salga la vista previa con quién reta y cuánto) y abrirlo en otro móvil, la ficha de la sesión al entrar (sale con la página), una partida entera con cuenta, "Moderar > Partidas" y, a la semana, hasta dónde llega la gente (T11.4).
+**Por mirar en producción:** mandarse un reto por WhatsApp (que salga la vista previa con quién reta y cuánto) y abrirlo en otro móvil, una partida entera con cuenta, «Moderar > Partidas» y, a la semana, hasta dónde llega la gente (T11.4).

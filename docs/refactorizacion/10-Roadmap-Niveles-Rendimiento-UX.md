@@ -2092,7 +2092,7 @@ Jugar no tiene dirección propia: se juega "encima" de la del nivel (o de la del
 
 ### T08 — Parches de seguridad de diciembre (completo, 24 dic 2026)
 
-> Trabajo **T08** del índice. Detectado el 22 dic 2026 al retomar el proyecto; hecho el 24, **sin desplegar**.
+> Trabajo **T08** del índice. Detectado el 22 dic 2026 al retomar el proyecto; hecho el 24, en producción desde el 28 dic.
 
 | Qué | Antes | Ahora | Por qué importa en Daino |
 |---|---|---|---|

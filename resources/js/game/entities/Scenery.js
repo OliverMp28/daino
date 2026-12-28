@@ -176,6 +176,9 @@ export function createScenery(viewport, scene, opts = {}) {
             H = height;
             groundY = H - GROUND_OFFSET_PX;
             for (const l of layers) l.resize(W, H, groundY);
+            // Lo que se rehace a otro ancho nace sin luz, y con el juego quieto (en pausa, tras un
+            // choque) nadie se la da hasta seguir: la ciudad salía blanca en pleno atardecer.
+            if (lastState !== null) for (const l of layers) l.light(lastState);
             layoutAmbientDino();
         },
 

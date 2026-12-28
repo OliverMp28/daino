@@ -114,6 +114,7 @@ import { createModeTimeline } from './systems/modeTimeline.js';
 import { DEFAULT_MODE, MOVEMENT_MODES, movementMode } from './systems/modes/index.js';
 import { DINO_CENTER_X } from './systems/geometry.js';
 import { createFixedStepper } from './systems/fixedStep.js';
+import { VIEW_CHANGE_EVENT } from './systems/worldView.js';
 import { createInputTimeline, songTimeOfEvent } from './systems/inputTimeline.js';
 import { addBeatHits, countMechanicSeen, countModeSeen, getBeatHits } from '../ui/settings.js';
 import { createCoach } from './systems/coach.js';
@@ -248,6 +249,9 @@ export class GameSession {
         this._ended = false;
         /** Suelo del frame anterior, en unidades de mundo (null antes de empezar). */
         this._groundY = null;
+        /** Lo que se ha movido el suelo desde que la partida se quedó quieta (`_refit`). */
+        this._groundShift = 0;
+        this._viewHandler = null;
         this._hintsShown = false;
         this._attemptBanner = false;
         /** La cuenta de puntos (systems/scoring.js); se crea al arrancar, con el chart. */
@@ -644,6 +648,8 @@ export class GameSession {
         };
         window.addEventListener('audio:pause', this._pauseHandler);
         window.addEventListener('audio:resume', this._resumeHandler);
+        this._viewHandler = () => this._refit();
+        window.addEventListener(VIEW_CHANGE_EVENT, this._viewHandler);
 
         // Precalentado (T05.3): esto corre bajo el fundido a negro. Lo que el nivel
         // enseñará más tarde —un obstáculo de cada tipo, los portales, los muros del
@@ -680,6 +686,35 @@ export class GameSession {
         return { width: window.innerWidth, height: window.innerHeight, groundY: computeGroundY(window.innerHeight), scale: 1 };
     }
 
+    /**
+     * La pantalla cambió de tamaño con la partida quieta (en pausa, en la cuenta atrás, tras
+     * un choque o bajo los resultados): nadie recoloca lo que se juega hasta el próximo paso,
+     * y al girar un móvil el Dino se quedaba fuera de la pantalla. Todo ello cuelga del suelo:
+     * se mueve la capa entera. Jugando, lo hace cada fotograma (`_followGround`).
+     */
+    _refit() {
+        if (this._groundY === null || !this._layers) return;
+        if (this._isRunning && !this._isPaused && !this._dying) return;
+        this._shiftGround(this._view().groundY - this._groundY);
+    }
+
+    _shiftGround(shift) {
+        if (shift === this._groundShift) return;
+        this._groundShift = shift;
+        this._layers.gameLayer.position.y = shift;
+        if (this._layers.burstLayer) this._layers.burstLayer.position.y = shift;
+    }
+
+    /**
+     * Jugando: el suelo se mueve en unidades de mundo y el Dino con él, en el aire o no. Sin
+     * esto, al subir el suelo quedaría enterrado un paso y al bajar caería solo.
+     */
+    _followGround(groundY) {
+        if (this._groundY !== null && groundY !== this._groundY) this.dino.y += groundY - this._groundY;
+        this._groundY = groundY;
+        this._shiftGround(0);
+    }
+
     _tick(tickerArg) {
         // Cap del dt — al volver de bg el deltaMS puede ser enorme y meter
         // al Dino bajo el suelo de un salto. DT_CAP_S protege la integración.
@@ -694,7 +729,7 @@ export class GameSession {
             this.dino?.tickVisual(dt, this._finale !== null ? 1 : SCENERY.menuSpeed * 2);
             this._tickMount(this._finalSongTime, dt, SCENERY.menuSpeed * 2);
             this._ghost?.idle(dt, SCENERY.menuSpeed * 2);
-            this._fossils?.tick(this._finalSongTime, dt, this._view());
+            this._fossils?.tick(this._finalSongTime, dt, { width: this._view().width, groundY: this._groundY });
             this._tickSkyEpilogue(dt);
             return;
         }
@@ -723,12 +758,12 @@ export class GameSession {
                 const mag = SHAKE.magnitudePx * k;
                 const dx = (Math.random() * 2 - 1) * mag;
                 const dy = (Math.random() * 2 - 1) * mag;
-                this._layers.gameLayer.position.set(dx, dy);
+                this._layers.gameLayer.position.set(dx, dy + this._groundShift);
                 this._layers.sceneryLayer.position.set(dx * 0.6, dy * 0.6);
                 this.engine.shakeVeil?.(dx, dy);
 
                 if (shakeT >= SHAKE.durationS) {
-                    this._layers.gameLayer.position.set(0, 0);
+                    this._layers.gameLayer.position.set(0, this._groundShift);
                     this._layers.sceneryLayer.position.set(0, 0);
                     this.engine.shakeVeil?.(0, 0);
                     this._end('collision');
@@ -740,8 +775,7 @@ export class GameSession {
         // ---------- La canción se ha acabado, y la historia no (T21.5) ----------
         if (this._finale?.inCoda) {
             const { groundY } = this._view();
-            if (groundY !== this._groundY) this.dino.y += groundY - this._groundY;
-            this._groundY = groundY;
+            this._followGround(groundY);
             this._bursts.tick(dt);
             const over = this._finale.tickCoda(dt, { groundY });
             this._skyHourNow = this._finale.hour ?? this._skyHourNow;
@@ -754,11 +788,7 @@ export class GameSession {
         const shownTime = Math.max(0, songTime);
         const view = this._view();
         const groundY = view.groundY;
-        // La vista cambió (resize, rotación): el suelo se mueve en unidades de
-        // mundo y el Dino se mueve con él, en el aire o no. Sin esto, al subir
-        // el suelo el Dino quedaría enterrado un paso y al bajar caería solo.
-        if (this._groundY !== null && groundY !== this._groundY) this.dino.y += groundY - this._groundY;
-        this._groundY = groundY;
+        this._followGround(groundY);
 
         // Rótulo del intento y controles: fuera antes de que llegue la primera acción.
         const sinceStart = shownTime - this.startAt;
@@ -1951,9 +1981,12 @@ export class GameSession {
         if (this._duckEndHandler) Input.off('duckEnd', this._duckEndHandler);
         if (this._pauseHandler) window.removeEventListener('audio:pause', this._pauseHandler);
         if (this._resumeHandler) window.removeEventListener('audio:resume', this._resumeHandler);
+        if (this._viewHandler) window.removeEventListener(VIEW_CHANGE_EVENT, this._viewHandler);
+        this._viewHandler = null;
 
         // Restaurar offsets del shake por si el stop llegó a mitad de secuencia.
         if (this._layers) {
+            this._shiftGround(0);
             this._layers.gameLayer.position.set(0, 0);
             this._layers.sceneryLayer.position.set(0, 0);
         }
